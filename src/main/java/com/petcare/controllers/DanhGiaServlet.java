@@ -39,8 +39,28 @@ public class DanhGiaServlet extends HttpServlet {
         request.setAttribute("selectedAppointmentId", request.getParameter("appointmentId"));
 
         try {
-            request.setAttribute("reviewableAppointments", reviewService.getReviewableAppointments(customerId));
-            request.setAttribute("myReviews", reviewService.getCustomerReviews(customerId));
+            java.util.List<com.petcare.models.Appointments> reviewable = reviewService.getReviewableAppointments(customerId);
+            java.util.List<com.petcare.models.Reviews> myReviews = reviewService.getCustomerReviews(customerId);
+            request.setAttribute("reviewableAppointments", reviewable);
+            request.setAttribute("myReviews", myReviews);
+            request.setAttribute("pendingReviewCount", reviewable != null ? reviewable.size() : 0);
+            request.setAttribute("reviewCount", myReviews != null ? myReviews.size() : 0);
+            if (myReviews != null && !myReviews.isEmpty()) {
+                double sum = 0;
+                int fiveStarCount = 0;
+                for (com.petcare.models.Reviews r : myReviews) {
+                    sum += r.getRating();
+                    if (r.getRating() == 5) {
+                        fiveStarCount++;
+                    }
+                }
+                double avg = sum / myReviews.size();
+                request.setAttribute("averageRatingFormatted", String.format(java.util.Locale.US, "%.1f / 5.0", avg));
+                request.setAttribute("fiveStarCount", fiveStarCount);
+            } else {
+                request.setAttribute("averageRatingFormatted", "—");
+                request.setAttribute("fiveStarCount", 0);
+            }
         } catch (SQLException e) {
             request.setAttribute("errorMessage", "Không tải được dữ liệu đánh giá: " + e.getMessage());
         }

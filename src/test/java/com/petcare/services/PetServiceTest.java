@@ -97,4 +97,25 @@ class PetServiceTest {
         SQLException ex = assertThrows(SQLException.class, () -> new PetService(failingDao).deletePet(5, 11));
         assertTrue(ex.getMessage().contains("lịch hẹn"));
     }
+
+    @Test
+    void formatsPetAgeDisplayAndKeepsCustomerPetServletRouteDistinct() {
+        Pets pet = new Pets();
+        assertEquals("", pet.getAgeDisplay());
+
+        pet.setBirthDate(java.sql.Date.valueOf(DateUtil.todayVn().minusYears(2).minusMonths(3)));
+        assertTrue(pet.getAgeDisplay().contains("2 tuổi"));
+
+        pet.setBirthDate(java.sql.Date.valueOf(DateUtil.todayVn().minusMonths(5)));
+        assertTrue(pet.getAgeDisplay().contains("5 tháng"));
+
+        jakarta.servlet.annotation.WebServlet customerRoute =
+                com.petcare.controllers.ThuCungKhachHangServlet.class.getAnnotation(jakarta.servlet.annotation.WebServlet.class);
+        jakarta.servlet.annotation.WebServlet adminRoute =
+                com.petcare.controllers.QuanLyThuCungServlet.class.getAnnotation(jakarta.servlet.annotation.WebServlet.class);
+        assertNotNull(customerRoute);
+        assertNotNull(adminRoute);
+        assertArrayEquals(new String[]{"/customer/thu-cung"}, customerRoute.urlPatterns());
+        assertArrayEquals(new String[]{"/admin/thu-cung"}, adminRoute.urlPatterns());
+    }
 }

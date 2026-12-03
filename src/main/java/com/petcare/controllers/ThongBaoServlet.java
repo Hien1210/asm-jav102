@@ -45,7 +45,30 @@ public class ThongBaoServlet extends HttpServlet {
         request.setAttribute("typeFilter", typeFilter);
 
         try {
-            request.setAttribute("notifications", notificationService.listUserNotifications(customerId, typeFilter));
+            java.util.List<com.petcare.models.Notifications> all = notificationService.listUserNotifications(customerId, "ALL");
+            int confirmCount = 0;
+            int reminderCount = 0;
+            int cancelCount = 0;
+            int otherCount = 0;
+            java.util.List<com.petcare.models.Notifications> filtered = new java.util.ArrayList<>();
+            for (com.petcare.models.Notifications n : all) {
+                String t = n.getType() == null ? "" : n.getType().trim().toUpperCase();
+                switch (t) {
+                    case com.petcare.models.Notifications.TYPE_CONFIRMATION -> confirmCount++;
+                    case com.petcare.models.Notifications.TYPE_REMINDER -> reminderCount++;
+                    case com.petcare.models.Notifications.TYPE_CANCELLATION -> cancelCount++;
+                    default -> otherCount++;
+                }
+                if ("ALL".equals(typeFilter) || typeFilter.equals(t)) {
+                    filtered.add(n);
+                }
+            }
+            request.setAttribute("totalCount", all.size());
+            request.setAttribute("confirmCount", confirmCount);
+            request.setAttribute("reminderCount", reminderCount);
+            request.setAttribute("cancelCount", cancelCount);
+            request.setAttribute("otherCount", otherCount);
+            request.setAttribute("notifications", filtered);
         } catch (SQLException e) {
             request.setAttribute("errorMessage", "Không tải được danh sách thông báo: " + e.getMessage());
         }
