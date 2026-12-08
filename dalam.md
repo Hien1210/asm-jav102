@@ -1,5 +1,16 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Xử lý lỗi cache Maven `angus-mail:2.0.3` — 28/11/2026
+
+- Kiểm tra lỗi `Cannot resolve org.eclipse.angus:angus-mail:2.0.3` khi Sync Maven trong IntelliJ: `pom.xml` hợp lệ, nguyên nhân do tải `angus-mail-2.0.3.jar` bị `Read timed out` tới `repo.maven.apache.org:443`, để lại file cache lỗi `C:\Users\ADMIN\.m2\repository\org\eclipse\angus\angus-mail\2.0.3\angus-mail-2.0.3.jar.lastUpdated`.
+- Đã xóa file `angus-mail-2.0.3.jar.lastUpdated` để IntelliJ/Maven có thể tải lại `angus-mail-2.0.3.jar` khi bấm Reload All Maven Projects.
+
+## Thống kê CRUD toàn hệ thống — 26/11/2026
+
+- Có 5 bảng nghiệp vụ với đủ thao tác thêm, đọc, sửa và xóa bản ghi qua chức năng web: `Services`, `Combos`, `Rooms`, `Shifts`, `Pets`.
+- Tính cả bảng liên kết được quản lý khi sửa combo thì có 6 bảng nghiệp vụ. `ComboServices` lưu thay đổi danh sách dịch vụ bằng cách xóa liên kết cũ và thêm liên kết mới.
+- Hai bảng token đặt lại mật khẩu và xác thực email có vòng đời tạo, đọc, cập nhật và dọn token tự động. Các bảng này thuộc luồng kỹ thuật xác thực.
+
 ## Review bản cập nhật GiaHung — 25/11/2026
 
 - Phạm vi review là các thay đổi của merge `91ade6f` so với parent thứ nhất. Maven có 101 test đạt và 3 test tích hợp bỏ qua, build WAR thành công. Kiểm tra cú pháp JavaScript trình sửa ảnh đạt.
@@ -491,6 +502,59 @@ Tiếp theo tính năng quên mật khẩu ở trên — theo yêu cầu ngườ
 - Test: 6 test mới trong `AuthServiceTest`. Maven 93 test: 90 đạt, 3 tích hợp DB bỏ qua; build WAR đạt.
 - **Đã commit và push lên `origin/Thanhhien`** (`f060a00`). Chi tiết & giới hạn đã biết (chưa có nút gửi lại email xác thực): docs/EMAIL_VERIFICATION.md.
 
+## Tổng hợp báo cáo PetCare giai đoạn 1 — 2026-11-26
+
+- Đã bổ sung giới thiệu, phạm vi, chức năng, Use Case, ERD ba mức và bốn ví dụ CRUD vào [báo cáo tổng hợp](https://docs.google.com/document/d/1Top9L6ZTsECizQXpI7fEzXNIo6A-lIyb0EBB8Rf49oU/edit). Có sáu hình và liên kết đến bốn báo cáo Lab, gồm từ điển dữ liệu và DDL ở Lab 3.
+- Đã đọc lại Google Docs để xác nhận đủ bảy mục, sáu hình, bốn ví dụ và bốn liên kết.
+
+## Bổ sung các chức năng làm thêm vào báo cáo — 2026-11-26
+
+- Đã thêm mục riêng gồm bảy nhóm chức năng mở rộng của PetCare vào Google Docs. Đã đối chiếu nội dung với tài liệu dự án và đọc lại đủ bảy nhóm sau khi lưu.
+- Đã ghi rõ tiêu đề Phần làm thêm 1 đến Phần làm thêm 7 trong báo cáo và kiểm tra đủ bảy tiêu đề.
+- Đã viết chi tiết cách thao tác, điều kiện và kết quả cho bảy phần làm thêm trong Google Docs. Đã đọc lại đủ bảy phần và xác nhận mục thiết kế Figma vẫn có trong báo cáo.
+- Đã thêm mục lục ở đầu báo cáo, gồm 16 liên kết nội bộ đến các mục chính, nhóm chức năng làm thêm, bảy phần làm thêm và thiết kế Figma. Đã kiểm tra từng liên kết trỏ tới đúng tiêu đề.
+- Đã chỉnh trình bày mục lục với tiêu đề xanh đậm, đường kẻ, nền nhạt theo nhóm và khoảng cách dòng dễ đọc. Đã kiểm tra đủ 16 liên kết nội bộ sau khi định dạng.
+- Đã thiết kế lại mục lục thành hai cột, dùng nền xanh nhạt và viền mảnh. Đã kiểm tra đủ 16 liên kết và bỏ danh sách mục lục cũ sau khi xác nhận nội dung khớp.
+
+## Kiểm tra kết nối DB ngày 2026-11-26
+- Compile các lớp ConfigUtil, DBUtil, DatabaseConnectionTest hiện tại vào target/db-check rồi chạy truy vấn chỉ đọc ngoài sandbox.
+- JDBC trực tiếp tới hung211.tail1f20d2.ts.net:1433 thất bại, SQLState 08S01: No such host is known (không phân giải được tên máy chủ). Chưa tới bước xác thực SQL.
+- DatabaseConnectionTest kết nối thành công bằng fallback SQL Server local, DB PetCare, COUNT dbo.Users = 17. Kết quả này chỉ xác nhận DB local, không xác nhận server Tailscale dùng chung hoạt động.
+- Không sửa cấu hình, quyền, schema hoặc dữ liệu trong lần kiểm tra này.
+
+## Đã tìm và xử lý nguyên nhân DNS SQL — 2026-11-26
+- Tailscale hiện Running; hostname Bunnny, DNS bunnny.tail1f20d2.ts.net, IP 100.90.157.31. Tên hung211.tail1f20d2.ts.net cũ không còn phân giải được.
+- SQL Server TCP Enabled, ListenOnAllIPs, 0.0.0.0:1433 LISTENING. DNS mới phân giải đúng về 100.90.157.31.
+- Đã thử JDBC trực tiếp bằng hostname mới: PetCare, server DESKTOP-VO3JCGJ\SQLEXPRESS, 17 tài khoản; không dùng fallback.
+- Đã thay hostname cũ bằng mới trong application-local.properties trên máy này (file gitignore); không đổi tài khoản, mật khẩu, TLS hoặc dữ liệu. Thành viên phải tự cập nhật file local/DB_URL vì file local không đi theo Git.
+- Khởi động lại Tomcat sau khi thay cấu hình để ConfigUtil nạp lại và xóa trạng thái circuit breaker cũ.
+
+## Bốn trang nhân viên theo Figma — 2026-11-28
+- Đối chiếu 4 frame staff: 95:1320, 95:2320, 95:2752, 96:3291 trong file C1YfkM54eOBDw7S4SVdBa4; dùng skill figma-design-to-code.
+- Sidebar xanh sáng/mint, đủ 4 menu; lọc lịch theo ngày/tìm kiếm/trạng thái, ghi chú sức khỏe; ca trực theo tuần/khoảng ngày kèm kỹ năng và giờ mở cửa; tóm tắt đơn quầy; tổng quan/list/history tiền mặt.
+- StaffViewPolicy + 8 test mới; StaffWorkspaceDAO chỉ SELECT. Không đổi quyền hoặc nghiệp vụ ghi thanh toán. Số thu hôm nay là toàn hệ thống vì schema chưa ghi cashier/shift.
+- Maven 112 test: 109 đạt, 3 tích hợp bỏ qua. 12 preview render và 16 tổ hợp responsive đạt; 4 truy vấn chỉ đọc chạy thành công. WAR build đạt; chưa deploy Tomcat chính.
+- Chi tiết các phần triển khai, chỗ điều chỉnh theo backend và bằng chứng: docs/STAFF_FIGMA_IMPLEMENTATION.md.
+
+## Chẩn đoán đăng nhập máy thành viên — 2026-11-28
+- Ảnh báo sai định danh/mật khẩu tương ứng AuthService không tìm thấy user hoặc BCrypt không khớp; chưa đủ chứng cứ xác định DB máy thành viên.
+- Kiểm tra JDBC từ máy này tới Bunnny\SQLEXPRESS / PetCare: staff@petcare.vn tồn tại, STAFF, active. Hash hiện tại không giống seed trong grant_auth_permissions.sql và không khớp Staff@123 hay Admin@123. Seed trong file SQL vẫn xác minh đúng Staff@123; không sửa seed hoặc reset tài khoản.
+- application-local.properties bị gitignore, template đóng WAR trỏ localhost; DAO có fallback SQL local khi lỗi kết nối. Thành viên cần xác nhận đúng host bunnny.tail1f20d2.ts.net và cấu hình Tomcat, không suy ra remote chạy được từ kết quả fallback.
+- DatabaseConnectionTest được bổ sung tên server và nhãn LOCAL FALLBACK để phân biệt kết nối; đã compile/chạy SELECT xác nhận output. Không thay cấu hình/quyền/dữ liệu. Cần chạy main này trong cùng cấu hình và working directory Tomcat trên máy thành viên để lấy bằng chứng tiếp theo.
+
+## Đối chiếu danh sách tài khoản test người dùng cung cấp — 2026-11-28
+- Người dùng bổ sung ảnh danh sách mật khẩu hiện tại, khác seed Staff@123. Chỉ kiểm tra BCrypt trên DB chung bằng JDBC, không reset tài khoản hoặc in hash/mật khẩu.
+- Cần đối chiếu kết quả server/database trên máy thành viên bằng DatabaseConnectionTest; ảnh console hiện tại chỉ xác nhận Tomcat khởi động, chưa phải kết quả kiểm tra DB.
+
+## Đồng bộ giao diện Admin/Staff và hồ sơ — 2026-11-28
+- workspace.css + workspaceBrand.jspf dùng chung màu xanh/mint, sidebar, font, logo, nút, input và menu responsive; nối vào 8 trang admin và 4 trang staff.
+- profile.jsp dùng shell theo role ADMIN/STAFF, giữ CUSTOMER ở bố cục website. Hồ sơ nhân viên bỏ palette navy, menu Hồ sơ active; form/media contracts giữ nguyên.
+- 15 render HTTP đạt; 42 kiểm tra responsive Admin/Staff tại 320/768/1440px không tràn. Đã thử mở/đóng modal ảnh, không gửi form hoặc ghi DB. Chi tiết/ảnh và giới hạn: docs/WORKSPACE_UI_UNIFICATION.md.
+
+## Popup cho thêm/sửa — 2026-11-28
+- workspace-dialog.js + workspace.css chuyển 5 form danh mục Admin, thêm/sửa/reset tài khoản và thêm thú cưng quầy thành native dialog; có X/Escape/backdrop, focus và giữ nội dung nhập.
+- Form/token/action/name không clone hoặc đổi; tự mở đúng editor khi sửa hoặc báo lỗi. Không lưu mật khẩu vào context khôi phục lỗi.
+- Kiểm tra browser 10 trường hợp 5 danh mục tại 320/1440px đạt; đã thử popup tài khoản, pet390px, tự mở khi lỗi và escape dữ liệu. Node syntax/build WAR/git diff check đạt. Chi tiết: docs/WORKSPACE_FORM_POPUPS.md.
 ## Mẫu email HTML thương hiệu PetCare — 21/11/2026
 
 - **`EmailTemplateUtil.java` (mới, `com.petcare.utils`)**:
