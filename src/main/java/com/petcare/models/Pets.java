@@ -102,6 +102,31 @@ public class Pets {
         return birthDate == null ? "" : DateUtil.formatDate(birthDate.toLocalDate());
     }
 
+    public String getAgeDisplay() {
+        if (birthDate == null) {
+            return "";
+        }
+        java.time.LocalDate dob = birthDate.toLocalDate();
+        java.time.LocalDate today = DateUtil.todayVn();
+        if (dob.isAfter(today)) {
+            return "";
+        }
+        java.time.Period period = java.time.Period.between(dob, today);
+        int years = period.getYears();
+        int months = period.getMonths();
+        if (years > 0 && months > 0) {
+            return years + " tuổi " + months + " tháng";
+        }
+        if (years > 0) {
+            return years + " tuổi";
+        }
+        if (months > 0) {
+            return months + " tháng tuổi";
+        }
+        long days = java.time.temporal.ChronoUnit.DAYS.between(dob, today);
+        return days <= 0 ? "Sơ sinh" : (days + " ngày tuổi");
+    }
+
     public String getBirthDateIso() {
         return birthDate == null ? "" : birthDate.toLocalDate().toString();
     }

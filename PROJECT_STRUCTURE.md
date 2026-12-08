@@ -25,9 +25,10 @@
 - QuanLyDichVuServlet.java
 - QuanLyPhongServlet.java
 - QuanLyTaiKhoanServlet.java (`/admin/tai-khoan`)
-- QuanLyThuCungServlet.java (`/customer/thu-cung`) — CRUD đầy đủ thú cưng của khách hàng (tên, loài, giống, cân nặng, ngày sinh, ghi chú sức khỏe).
+- QuanLyThuCungServlet.java (`/admin/thu-cung`) — quản lý danh mục thú cưng trong khu quản trị.
 - RegisterServlet.java
 - ThanhToanServlet.java (`/customer/thanh-toan`) — xem hóa đơn còn nợ, khởi tạo thanh toán `CASH`/`ONLINE` idempotent (`dbo.RecordPayment`), xác nhận giao dịch `ONLINE` (`PAID`) hoặc hủy yêu cầu `PENDING` (`FAILED`) qua `dbo.SetPaymentStatus`, lịch sử giao dịch & hoàn tiền.
+- ThuCungKhachHangServlet.java (`/customer/thu-cung`) — giao diện và thao tác thêm/sửa/xóa thú cưng của khách hàng, kiểm tra dữ liệu và quyền sở hữu qua `PetService`.
 - ThuTienMatServlet.java (`/staff/thu-tien`) — tra khoản tiền mặt chờ thu theo mã lịch và xác nhận qua `dbo.ConfirmCounterCash` trong `database/petcare_counter_cash.sql`.
 - ThongBaoServlet.java (`/customer/thong-bao`) — lịch sử thông báo của khách hàng theo loại (`dbo.Notifications`).
 - TrangChuServlet.java
@@ -111,6 +112,7 @@
 
 - `WEB-INF/includes/customerNav.jspf` — thanh điều hướng chung cổng Khách hàng (`/customer/*`): topbar xanh rừng + avatar chữ cái đầu + subnav 7 mục có icon SVG.
 - `assets/css/customer.css` — stylesheet cổng Khách hàng (`?v=2`) đồng bộ tông Botanical Atelier (`#075c45`/`#f5f7f6`) với trang `/profile`, gồm các thành phần đặt lịch `.bk-*`.
+- `assets/js/customer.js` — tương tác dùng chung của các trang khách hàng được bổ sung từ nhánh `bao` ngày 03/12/2026.
 - `assets/css/profile.css` — stylesheet giao diện hồ sơ người dùng (`/profile`, v2): kiến trúc `.pf-*` độc lập với tông màu theo vai trò (`CUSTOMER` xanh ngọc rừng, `STAFF` xanh navy, `ADMIN` xanh lá đậm), bố cục cover-avatar + 2 cột bất đối xứng và responsive 0px tràn ngang.
 - `profile.jsp` — trang hồ sơ tài khoản đồng bộ `home.css?v=16` & `profile.css?v=2`: thẻ định danh cover-avatar, bố cục 2 cột (cột trái: tổng quan 2x2 Bento, danh sách bé cưng nhanh hoặc lối tắt STAFF/ADMIN, trạng thái & bảo mật; cột phải: thanh chuyển nhanh, form cập nhật hồ sơ có phát hiện thay đổi & hoàn tác, form đổi mật khẩu kèm thanh đo độ mạnh + 4 tiêu chí trực tiếp) và khu tiện ích phân theo vai trò.
 - `customer/quanLyThuCung.jsp` — quản lý thú cưng (thêm/sửa/xóa, cân nặng, ngày sinh, ghi chú sức khỏe).

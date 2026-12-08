@@ -91,4 +91,54 @@ class PaymentServiceTest {
         PaymentService service = new PaymentService(dao);
         assertThrows(IllegalArgumentException.class, () -> service.confirmOnlinePayment(1, 88));
     }
+
+    @Test
+    void customerCanCancelPendingPaymentButNotPaidPayment() throws Exception {
+        AtomicReference<String> capturedStatus = new AtomicReference<>();
+
+        Payments pendingCash = new Payments();
+        pendingCash.setPaymentId(91);
+        pendingCash.setAppointmentId(12);
+        pendingCash.setMethod(Payments.METHOD_CASH);
+        pendingCash.setPaymentType(Payments.TYPE_CHARGE);
+        pendingCash.setStatus(Payments.STATUS_PENDING);
+
+        Payments alreadyPaid = new Payments();
+        alreadyPaid.setPaymentId(92);
+        alreadyPaid.setMethod(Payments.METHOD_ONLINE);
+        alreadyPaid.setPaymentType(Payments.TYPE_CHARGE);
+        alreadyPaid.setStatus(Payments.STATUS_PAID);
+
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "findByIdForCustomer" -> {
+                        int pid = (Integer) a[0];
+                        yield pid == 91 ? pendingCash : (pid == 92 ? alreadyPaid : null);
+                    }
+                    case "setStatus" -> {
+                        capturedStatus.set((String) a[1]);
+                        yield null;
+                    }
+                    case "findPayableAppointments" -> List.of(
+                            new AppointmentBalance(12, "SERVICE", "COMPLETED",
+                                    new BigDecimal("200000"), new BigDecimal("200000"), new Timestamp(System.currentTimeMillis())),
+                            new AppointmentBalance(13, "BOARDING", "CONFIRMED",
+                                    new BigDecimal("500000"), new BigDecimal("100000"), new Timestamp(System.currentTimeMillis()))
+                    );
+                    case "findByCustomer" -> List.of(alreadyPaid);
+                    default -> null;
+                });
+
+        PaymentService service = new PaymentService(dao);
+        Payments cancelled = service.cancelPendingPayment(1, 91);
+        assertEquals(Payments.STATUS_FAILED, cancelled.getStatus());
+        assertEquals(Payments.STATUS_FAILED, capturedStatus.get());
+
+        assertThrows(IllegalArgumentException.class, () -> service.cancelPendingPayment(1, 92));
+        assertThrows(IllegalArgumentException.class, () -> service.cancelPendingPayment(1, 999));
+
+        assertEquals(2, service.getAllAppointmentBalances(1).size());
+        assertEquals(1, service.getPayableAppointments(1).size());
+        assertEquals(1, service.getPaymentHistory(1).size());
+    }
 }

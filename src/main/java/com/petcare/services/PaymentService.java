@@ -18,12 +18,19 @@ public class PaymentService {
     private static final Map<Integer, String> FRIENDLY_ERRORS = new HashMap<>();
     static {
         FRIENDLY_ERRORS.put(51001, "Hệ thống đang xử lý thanh toán khác, vui lòng thử lại.");
-        FRIENDLY_ERRORS.put(51016, "Lịch hẹn chưa được xác nhận, không thể thanh toán.");
+        FRIENDLY_ERRORS.put(51016, "Lịch hẹn chưa được xác nhận hoặc đang ở trạng thái nháp, không thể thanh toán.");
+        FRIENDLY_ERRORS.put(51017, "Yêu cầu hoàn tiền không hợp lệ.");
         FRIENDLY_ERRORS.put(51018, "Số tiền vượt quá số còn phải thanh toán của lịch hẹn.");
+        FRIENDLY_ERRORS.put(51019, "Số tiền hoàn vượt quá số tiền đã thanh toán.");
+        FRIENDLY_ERRORS.put(51026, "Giao dịch đã hoàn tất hoặc đã hủy nên không thể thay đổi.");
         FRIENDLY_ERRORS.put(51038, "Không tạo được mã thanh toán, vui lòng thử lại.");
-        FRIENDLY_ERRORS.put(51039, "Yêu cầu thanh toán bị trùng, vui lòng thử lại.");
-        FRIENDLY_ERRORS.put(51040, "Lịch hẹn chưa được xác nhận, không thể thanh toán.");
+        FRIENDLY_ERRORS.put(51039, "Yêu cầu thanh toán bị trùng, vui lòng tải lại trang và thử lại.");
+        FRIENDLY_ERRORS.put(51040, "Lịch hẹn không tồn tại hoặc chưa ở trạng thái hợp lệ để thanh toán.");
         FRIENDLY_ERRORS.put(51041, "Thanh toán online cần nhập mã giao dịch.");
+        FRIENDLY_ERRORS.put(51042, "Không tìm thấy giao dịch thanh toán.");
+        FRIENDLY_ERRORS.put(51043, "Giao dịch này đã chốt trạng thái cuối và không thể cập nhật thêm.");
+        FRIENDLY_ERRORS.put(2627, "Mã giao dịch bị trùng lặp, vui lòng thử lại.");
+        FRIENDLY_ERRORS.put(2601, "Mã giao dịch bị trùng lặp, vui lòng thử lại.");
     }
 
     private final PaymentDAO paymentDAO;
@@ -39,12 +46,28 @@ public class PaymentService {
     /** The customer's own appointments that still have an outstanding balance. */
     public List<AppointmentBalance> getPayableAppointments(int customerId) throws SQLException {
         List<AppointmentBalance> payable = new ArrayList<>();
-        for (AppointmentBalance balance : paymentDAO.findPayableAppointments(customerId)) {
+        List<AppointmentBalance> all = paymentDAO.findPayableAppointments(customerId);
+        if (all == null) {
+            return payable;
+        }
+        for (AppointmentBalance balance : all) {
             if (balance.getRemainingAmount().signum() > 0) {
                 payable.add(balance);
             }
         }
         return payable;
+    }
+
+    /** All active/completed appointments of the customer with full balance breakdown. */
+    public List<AppointmentBalance> getAllAppointmentBalances(int customerId) throws SQLException {
+        List<AppointmentBalance> all = paymentDAO.findPayableAppointments(customerId);
+        return all != null ? all : new ArrayList<>();
+    }
+
+    /** Full payment history (CHARGE and REFUND) across all appointments of customerId. */
+    public List<Payments> getPaymentHistory(int customerId) throws SQLException {
+        List<Payments> history = paymentDAO.findByCustomer(customerId);
+        return history != null ? history : new ArrayList<>();
     }
 
     /**
@@ -87,9 +110,42 @@ public class PaymentService {
         if (Payments.METHOD_CASH.equals(payment.getMethod())) {
             throw new IllegalArgumentException("Thanh toán tiền mặt phải được nhân viên xác nhận tại quầy.");
         }
-        paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
-        payment.setStatus(Payments.STATUS_PAID);
-        return payment;
+        if (payment.getStatus() != null && !Payments.STATUS_PENDING.equals(payment.getStatus())) {
+            throw new IllegalArgumentException("Giao dịch này đã ở trạng thái cuối (" + payment.getStatusLabel() + ").");
+        }
+        try {
+            paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
+            payment.setStatus(Payments.STATUS_PAID);
+            return payment;
+        } catch (SQLException e) {
+            throw new SQLException(FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(),
+                    "Không thể xác nhận thanh toán trực tuyến. Vui lòng thử lại."), e.getSQLState(), e.getErrorCode(), e);
+        }
+    }
+
+    /**
+     * Customer cancels their own PENDING payment attempt (-> FAILED) so the remaining balance is
+     * released and they can choose another amount or payment method.
+     */
+    public Payments cancelPendingPayment(int customerId, int paymentId) throws SQLException {
+        Payments payment = paymentDAO.findByIdForCustomer(paymentId, customerId);
+        if (payment == null) {
+            throw new IllegalArgumentException("Không tìm thấy giao dịch thuộc tài khoản của bạn.");
+        }
+        if (payment.getPaymentType() != null && !Payments.TYPE_CHARGE.equals(payment.getPaymentType())) {
+            throw new IllegalArgumentException("Chỉ có thể hủy yêu cầu thanh toán đang chờ xử lý.");
+        }
+        if (!Payments.STATUS_PENDING.equals(payment.getStatus())) {
+            throw new IllegalArgumentException("Chỉ có thể hủy giao dịch đang ở trạng thái Đang chờ.");
+        }
+        try {
+            paymentDAO.setStatus(paymentId, Payments.STATUS_FAILED);
+            payment.setStatus(Payments.STATUS_FAILED);
+            return payment;
+        } catch (SQLException e) {
+            throw new SQLException(FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(),
+                    "Không thể hủy yêu cầu thanh toán đang chờ."), e.getSQLState(), e.getErrorCode(), e);
+        }
     }
 
     /**

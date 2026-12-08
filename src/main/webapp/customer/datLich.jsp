@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=2" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
 </head>
 <body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
@@ -103,7 +103,7 @@
                 <span>${fn:escapeXml(successMessage)}</span>
                 <c:if test="${not empty createdAppointmentId}">
                     <span class="pc-btn-group">
-                        <a href="${pageContext.request.contextPath}/customer/lich-hen" class="pc-btn pc-btn-ghost pc-btn-sm">Xem lịch hẹn</a>
+                        <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${createdAppointmentId}#appt-${createdAppointmentId}" class="pc-btn pc-btn-ghost pc-btn-sm">Xem lịch hẹn</a>
                         <a href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${createdAppointmentId}" class="pc-btn pc-btn-primary pc-btn-sm">Thanh toán ngay</a>
                     </span>
                 </c:if>
