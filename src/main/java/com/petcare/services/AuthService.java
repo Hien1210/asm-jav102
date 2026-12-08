@@ -17,12 +17,15 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.Base64;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class AuthService {
     private static final int BCRYPT_COST = 12;
     private static final int RESET_TOKEN_VALID_MINUTES = 15;
     private static final int VERIFICATION_TOKEN_VALID_HOURS = 24;
+    private static final Logger LOGGER = Logger.getLogger(AuthService.class.getName());
+    private static final SecureRandom OTP_RANDOM = new SecureRandom();
     private final AccountDAO accountDAO;
     private final PasswordResetDAO passwordResetDAO;
     private final EmailVerificationDAO emailVerificationDAO;
@@ -78,8 +81,7 @@ public class AuthService {
         );
     }
 
-    public Users registerCustomer(String fullName, String phone, String email, String rawPassword,
-                                   String verifyPageBaseUrl) throws SQLException {
+    public Users registerCustomer(String fullName, String phone, String email, String rawPassword) throws SQLException {
         String cleanName = fullName != null ? fullName.trim() : "";
         String cleanPhone = ValidationUtil.normalizePhone(phone);
         String cleanEmail = ValidationUtil.normalizeEmail(email);
@@ -90,10 +92,7 @@ public class AuthService {
         if (!ValidationUtil.isValidPhone(cleanPhone)) {
             throw new IllegalArgumentException("Số điện thoại không hợp lệ (ví dụ: 0912345678).");
         }
-        if (cleanEmail.isEmpty()) {
-            // Bảng dbo.Users yêu cầu email NOT NULL UNIQUE; nếu người dùng không nhập thì sinh từ SĐT
-            cleanEmail = cleanPhone + "@petcare.vn";
-        } else if (!ValidationUtil.isValidEmail(cleanEmail)) {
+        if (cleanEmail.isEmpty() || !ValidationUtil.isValidEmail(cleanEmail)) {
             throw new IllegalArgumentException("Địa chỉ Email không đúng định dạng.");
         }
         if (rawPassword == null || rawPassword.length() < 8) {
@@ -116,35 +115,42 @@ public class AuthService {
         newUser.setActive(true);
 
         Users created = accountDAO.create(newUser);
-        sendVerificationEmailBestEffort(created, verifyPageBaseUrl);
+        sendVerificationOtp(created);
         return created;
     }
 
-    /**
-     * Sends a verification link and only then stores its token, so a mail outage never leaves
-     * a brand-new account locked out with no way to ever receive the link that unlocks it.
-     */
-    private void sendVerificationEmailBestEffort(Users user, String verifyPageBaseUrl) {
+    private void sendVerificationOtp(Users user) throws SQLException {
+        String otp = generateOtp();
+        emailVerificationDAO.createToken(user.getUserId(), otpHash("verify", user.getUserId(), otp),
+                LocalDateTime.now().plusHours(VERIFICATION_TOKEN_VALID_HOURS));
         try {
-            String rawToken = generateSecureToken();
-            String link = verifyPageBaseUrl + "?token=" + rawToken;
-            String body = EmailTemplateUtil.buildEmailVerificationHtml(
-                    user.getFullName(), link, VERIFICATION_TOKEN_VALID_HOURS);
-            mailSender.send(user.getEmail(), "PetCare - Xác thực email", body);
-            emailVerificationDAO.createToken(user.getUserId(), sha256Hex(rawToken),
-                    LocalDateTime.now().plusHours(VERIFICATION_TOKEN_VALID_HOURS));
+            mailSender.send(user.getEmail(), "PetCare - Mã xác thực email",
+                    EmailTemplateUtil.buildVerificationOtpHtml(user.getFullName(), otp, VERIFICATION_TOKEN_VALID_HOURS));
         } catch (Exception mailError) {
-            // Mail outage or DB hiccup: don't gate login on a link the user never received.
+            LOGGER.log(Level.WARNING, "Không gửi được OTP xác thực email.", mailError);
         }
     }
 
-    public void verifyEmail(String rawToken) throws SQLException {
-        if (rawToken == null || rawToken.isBlank()) {
-            throw new IllegalArgumentException("Liên kết xác thực không hợp lệ hoặc đã hết hạn.");
+    public void resendVerificationOtp(String identifier) throws SQLException {
+        if (identifier == null || identifier.isBlank()) return;
+        Users user = accountDAO.findByIdentifier(identifier.trim());
+        if (user != null && user.isActive() && emailVerificationDAO.hasPendingVerification(user.getUserId())) {
+            try {
+                sendVerificationOtp(user);
+            } catch (SQLException e) {
+                if (e.getErrorCode() != 51072) throw e;
+            }
         }
-        Integer userId = emailVerificationDAO.consumeToken(sha256Hex(rawToken));
-        if (userId == null) {
-            throw new IllegalArgumentException("Liên kết xác thực không hợp lệ hoặc đã hết hạn.");
+    }
+
+    public void verifyEmail(String identifier, String otp) throws SQLException {
+        if (!isValidOtp(otp) || identifier == null || identifier.isBlank()) {
+            throw new IllegalArgumentException("Mã xác thực không hợp lệ hoặc đã hết hạn.");
+        }
+        Users user = accountDAO.findByIdentifier(identifier.trim());
+        if (user == null || !emailVerificationDAO.consumeOtp(user.getUserId(),
+                otpHash("verify", user.getUserId(), otp))) {
+            throw new IllegalArgumentException("Mã xác thực không hợp lệ hoặc đã hết hạn.");
         }
     }
 
@@ -161,7 +167,7 @@ public class AuthService {
         }
         if (emailVerificationDAO.hasPendingVerification(user.getUserId())) {
             throw new IllegalArgumentException(
-                    "Vui lòng xác thực email trước khi đăng nhập. Kiểm tra hộp thư (kể cả Spam) để lấy liên kết xác thực.");
+                    "Vui lòng nhập mã OTP đã gửi qua email để xác thực tài khoản.");
         }
         return user;
     }
@@ -236,11 +242,11 @@ public class AuthService {
     }
 
     /**
-     * Looks up the account and, if found and active, emails a reset link. Always returns
+     * Looks up the account and, if found and active, emails a reset OTP. Always returns
      * normally (never reveals whether the identifier matched an account) so the caller can
      * show the same message regardless; a mail-send failure is swallowed for the same reason.
      */
-    public void requestPasswordReset(String identifier, String resetPageBaseUrl) throws SQLException {
+    public void requestPasswordReset(String identifier) throws SQLException {
         if (identifier == null || identifier.isBlank()) {
             return;
         }
@@ -248,40 +254,49 @@ public class AuthService {
         if (user == null || !user.isActive() || user.getEmail() == null || user.getEmail().isBlank()) {
             return;
         }
-        String rawToken = generateSecureToken();
-        passwordResetDAO.createToken(user.getUserId(), sha256Hex(rawToken),
-                LocalDateTime.now().plusMinutes(RESET_TOKEN_VALID_MINUTES));
+        String otp = generateOtp();
         try {
-            String link = resetPageBaseUrl + "?token=" + rawToken;
-            String body = EmailTemplateUtil.buildPasswordResetHtml(
-                    user.getFullName(), link, RESET_TOKEN_VALID_MINUTES);
-            mailSender.send(user.getEmail(), "PetCare - Đặt lại mật khẩu", body);
+            passwordResetDAO.createToken(user.getUserId(), otpHash("reset", user.getUserId(), otp),
+                    LocalDateTime.now().plusMinutes(RESET_TOKEN_VALID_MINUTES));
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 51072) return;
+            throw e;
+        }
+        try {
+            mailSender.send(user.getEmail(), "PetCare - Mã đặt lại mật khẩu",
+                    EmailTemplateUtil.buildPasswordResetOtpHtml(user.getFullName(), otp, RESET_TOKEN_VALID_MINUTES));
         } catch (Exception mailError) {
-            // Token is already stored; a mail outage should not fail the request or
-            // leak account existence through an error response.
+            LOGGER.log(Level.WARNING, "Không gửi được OTP đặt lại mật khẩu.", mailError);
         }
     }
 
-    public void resetPasswordWithToken(String rawToken, String newPassword) throws SQLException {
-        if (rawToken == null || rawToken.isBlank()) {
-            throw new IllegalArgumentException("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+    public void resetPasswordWithOtp(String identifier, String otp, String newPassword) throws SQLException {
+        if (identifier == null || identifier.isBlank() || !isValidOtp(otp)) {
+            throw new IllegalArgumentException("Mã OTP không hợp lệ hoặc đã hết hạn.");
         }
         if (newPassword == null || newPassword.length() < 8) {
             throw new IllegalArgumentException("Mật khẩu mới phải có tối thiểu 8 ký tự.");
         }
-        Integer userId = passwordResetDAO.consumeToken(sha256Hex(rawToken));
-        if (userId == null) {
-            throw new IllegalArgumentException("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+        Users user = accountDAO.findByIdentifier(identifier.trim());
+        if (user == null || !user.isActive() || !passwordResetDAO.consumeOtp(user.getUserId(),
+                otpHash("reset", user.getUserId(), otp))) {
+            throw new IllegalArgumentException("Mã OTP không hợp lệ hoặc đã hết hạn.");
         }
-        if (!accountDAO.updatePassword(userId, hashPassword(newPassword))) {
+        if (!accountDAO.updatePassword(user.getUserId(), hashPassword(newPassword))) {
             throw new SQLException("Không thể cập nhật mật khẩu tài khoản.");
         }
     }
 
-    private static String generateSecureToken() {
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    private static String generateOtp() {
+        return String.format(java.util.Locale.ROOT, "%06d", OTP_RANDOM.nextInt(1_000_000));
+    }
+
+    private static boolean isValidOtp(String otp) {
+        return otp != null && otp.matches("[0-9]{6}");
+    }
+
+    private static String otpHash(String purpose, int userId, String otp) {
+        return sha256Hex(purpose + ":" + userId + ":" + otp);
     }
 
     private static String sha256Hex(String value) {

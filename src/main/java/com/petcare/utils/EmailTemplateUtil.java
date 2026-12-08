@@ -8,6 +8,34 @@ public final class EmailTemplateUtil {
 
     private EmailTemplateUtil() { }
 
+    public static String buildVerificationOtpHtml(String recipientName, String otp, int validHours) {
+        return buildOtpHtml(recipientName, otp, "Xác thực email PetCare",
+                "Nhập mã này trên trang xác thực email để hoàn tất đăng ký.",
+                validHours + " giờ");
+    }
+
+    public static String buildPasswordResetOtpHtml(String recipientName, String otp, int validMinutes) {
+        return buildOtpHtml(recipientName, otp, "Đặt lại mật khẩu PetCare",
+                "Nhập mã này cùng mật khẩu mới trên trang đặt lại mật khẩu.",
+                validMinutes + " phút");
+    }
+
+    private static String buildOtpHtml(String recipientName, String otp, String heading,
+                                       String instruction, String validFor) {
+        String name = escapeHtml(recipientName == null || recipientName.isBlank() ? "Quý khách" : recipientName.trim());
+        return "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"UTF-8\"></head>"
+                + "<body style=\"background:#F1FBF7;font-family:Arial,sans-serif;padding:32px\">"
+                + "<div style=\"max-width:580px;margin:auto;background:#fff;border:1px solid #C5ECE0;"
+                + "border-radius:18px;padding:32px;color:#102235\">"
+                + "<h1 style=\"color:#075C45\">🐾 PetCare</h1>"
+                + "<h2>" + escapeHtml(heading) + "</h2>"
+                + "<p>Xin chào " + name + ",</p><p>" + escapeHtml(instruction) + "</p>"
+                + "<p style=\"font-size:32px;font-weight:bold;letter-spacing:8px;color:#075C45\">"
+                + escapeHtml(otp) + "</p><p>Mã có hiệu lực trong " + escapeHtml(validFor)
+                + " và chỉ dùng một lần. Sau 5 lần nhập sai, hãy yêu cầu mã mới.</p>"
+                + "<p>Nếu bạn không yêu cầu mã này, hãy bỏ qua email.</p></div></body></html>";
+    }
+
     /**
      * Builds the HTML email body for account registration email verification.
      *

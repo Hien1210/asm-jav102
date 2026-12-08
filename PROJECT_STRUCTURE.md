@@ -15,9 +15,9 @@
 - LichHenNhanVienServlet.java
 - LichLamViecServlet.java
 - LoginServlet.java
-- QuenMatKhauServlet.java (`/quen-mat-khau`) — yêu cầu đặt lại mật khẩu, gửi link qua email (Gmail SMTP), phản hồi chung chung chống dò định danh.
-- DatLaiMatKhauServlet.java (`/dat-lai-mat-khau`) — xác thực token từ email, đặt mật khẩu mới.
-- XacThucEmailServlet.java (`/xac-thuc-email`) — tiêu thụ token xác thực email gửi lúc đăng ký, redirect về `/login` kèm thông báo.
+- QuenMatKhauServlet.java (`/quen-mat-khau`) — yêu cầu mã OTP đặt lại mật khẩu qua Gmail SMTP, phản hồi chung chung chống dò định danh.
+- DatLaiMatKhauServlet.java (`/dat-lai-mat-khau`) — nhập OTP cùng mật khẩu mới.
+- XacThucEmailServlet.java (`/xac-thuc-email`) — nhập/gửi lại OTP xác thực email khi đăng ký.
 - ProfileServlet.java (`/profile`, `/ho-so`) — hồ sơ cá nhân, đổi mật khẩu, nạp avatar/banner từ `UserMediaDAO` và thống kê tổng quan cho khách hàng (số thú cưng, lịch hẹn, công nợ, đánh giá, thông báo).
 - ProfileMediaServlet.java (`/profile/media`) — nhận upload ảnh đã cắt (multipart `avatar`/`banner`), xác thực magic bytes, tải lên Cloudinary (`petcare/avatars`, `petcare/banners`), lưu URL vào `dbo.UserMedia`, xóa ảnh cũ best-effort và hỗ trợ khôi phục mặc định (`action=remove`).
 - QuanLyCaLamViecServlet.java
@@ -40,8 +40,8 @@
 - BusinessHoursDAO.java / BusinessHoursDAOImpl.java — tải khung giờ mở cửa `dbo.BusinessHours`.
 - ComboDAO.java / ComboDAOImpl.java — tải các gói combo đang hoạt động kèm danh sách dịch vụ thành phần.
 - NotificationDAO.java / NotificationDAOImpl.java — lưu và tra cứu `dbo.Notifications`.
-- PasswordResetDAO.java / PasswordResetDAOImpl.java — tạo/kiểm tra token đặt lại mật khẩu (`dbo.PasswordResetTokens`, hash SHA-256, hết hạn, dùng 1 lần).
-- EmailVerificationDAO.java / EmailVerificationDAOImpl.java — tạo/kiểm tra token xác thực email khi đăng ký (`dbo.EmailVerificationTokens`). `hasPendingVerification` không bao giờ throw (fail-open nếu DB/migration chưa sẵn sàng).
+- PasswordResetDAO.java / PasswordResetDAOImpl.java — tạo/tiêu thụ OTP đặt lại mật khẩu (`dbo.PasswordResetTokens`, hash SHA-256, 15 phút, dùng 1 lần).
+- EmailVerificationDAO.java / EmailVerificationDAOImpl.java — tạo/tiêu thụ OTP xác thực email (`dbo.EmailVerificationTokens`); trạng thái chờ xác thực vẫn giữ khi mã hết hạn, cho phép gửi lại mã.
 - PaymentDAO.java / PaymentDAOImpl.java — hóa đơn cần thanh toán, lịch sử thanh toán khách hàng, `dbo.RecordPayment`, `dbo.SetPaymentStatus`.
 - PetDAO.java / PetDAOImpl.java — CRUD đầy đủ `dbo.Pets` (`CreatePet`, `UpdatePet`, `DeletePet` kèm fallback).
 - ReviewDAO.java / ReviewDAOImpl.java — `dbo.SubmitReview`, danh sách lịch hoàn thành chưa đánh giá, đánh giá của khách và đánh giá công khai mới nhất.
@@ -83,7 +83,7 @@
 
 ## services
 
-- AuthService.java — đăng ký/đăng nhập/đổi hồ sơ/đổi mật khẩu; `requestPasswordReset`/`resetPasswordWithToken` gửi email đặt lại mật khẩu qua Gmail SMTP (token 1 lần, hết hạn 15 phút). `registerCustomer` gửi email xác thực (hết hạn 24 giờ, gửi trước-lưu token sau để tránh khoá tài khoản khi mail lỗi); `authenticate` chặn đăng nhập khi còn token xác thực chưa dùng.
+- AuthService.java — đăng ký/đăng nhập/đổi hồ sơ/đổi mật khẩu; gửi OTP 6 chữ số qua Gmail SMTP cho xác thực email (24 giờ) và đặt lại mật khẩu (15 phút). OTP được băm theo mục đích và tài khoản; `authenticate` chặn tài khoản có mã xác thực chưa dùng.
 - BookingService.java — đặt dịch vụ đơn, đa dịch vụ, gói combo (tự động xếp nối tiếp tránh trùng giờ), phòng lưu trú và hủy lịch phía khách hàng.
 - NotificationService.java — lưu thông báo vào DB (best-effort) kết hợp đẩy toast realtime qua WebSocket.
 - PaymentService.java — kiểm tra quyền sở hữu/công nợ, tạo giao dịch `CASH`/`ONLINE`, xác nhận `ONLINE` (`PAID`) và hủy `PENDING` (`FAILED`).
@@ -97,7 +97,7 @@
 - DatabaseConnectionTest.java
 - DateUtil.java — múi giờ Việt Nam (`Asia/Ho_Chi_Minh`), định dạng ngày/giờ/VNĐ và nhãn thứ trong tuần.
 - DBUtil.java — kết nối SQL Server JDBC kèm fallback SQL Server local (`localhost\SQLEXPRESS`) hỗ trợ tham số `INT`/`BIT`/`DECIMAL`/`GUID`/`STRING`.
-- EmailTemplateUtil.java — tạo mẫu email HTML thương hiệu PetCare (xác thực email đăng ký, đặt lại mật khẩu) tương thích đa nền tảng (Gmail, Outlook, Apple Mail), đồng bộ bảng màu Emerald/Forest Green/Mint từ UI web.
+- EmailTemplateUtil.java — tạo email HTML chứa OTP xác thực email/đặt lại mật khẩu và các mẫu link cũ chưa dùng.
 - MailUtil.java — gửi email qua Gmail SMTP (Jakarta Mail), cấu hình qua `mail.smtp.*` trong `ConfigUtil`.
 - SessionUtil.java
 - ValidationUtil.java
@@ -131,6 +131,7 @@
 - `database/petcare_customer_features.sql` — migration tăng dần (idempotent) cho đầy đủ chức năng `CUSTOMER`: `CreatePet` (hỗ trợ `medical_notes`), `UpdatePet`, `DeletePet`, `CreateNotification`, `ListUserNotifications`, cấp quyền `SELECT`/`EXECUTE` và seed dữ liệu mẫu (dịch vụ, combo, phòng lưu trú, giờ mở cửa, kỹ năng & ca trực nhân viên).
 - `database/petcare_password_reset.sql` — bảng `dbo.PasswordResetTokens` + `CreatePasswordResetToken`/`ConsumePasswordResetToken` cho tính năng quên mật khẩu qua email. **Đã áp dụng DB chính.**
 - `database/petcare_email_verification.sql` — bảng `dbo.EmailVerificationTokens` + `CreateEmailVerificationToken`/`ConsumeEmailVerificationToken` cho xác thực email khi đăng ký. Người dùng xác nhận xác thực email đã có trên DB ngày 22/11/2026; chưa kiểm tra độc lập procedure/quyền.
+- `database/petcare_email_otp.sql` — migration chuyển hai luồng sang OTP: đếm lần nhập sai, tối đa 5 lần/mã, giới hạn gửi lại 60 giây, procedure tiêu thụ OTP. Chạy bằng db_owner trước khi triển khai ứng dụng mới.
 - `database/petcare_user_media.sql` — bảng `dbo.UserMedia` (`user_id`, `avatar_url`, `banner_url`) + 3 stored procedure (`GetUserMedia`, `UpsertUserAvatar`, `UpsertUserBanner`). Đã áp dụng trên SQL Server cục bộ (`localhost\SQLEXPRESS`).
 
 ## Kiểm thử (cập nhật 2026-11-19)

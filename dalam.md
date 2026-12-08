@@ -628,3 +628,14 @@ Theo yêu cầu người dùng: kiểm tra nhánh nào "làm việc" nhiều đ�
 - Đã merge tiếp `origin/bao` để nhận phần khách hàng mới: trang thú cưng, thanh toán, lịch hẹn, thông báo, đánh giá, CSS/JavaScript và kiểm thử dịch vụ. Hai lần merge đều tự động, không có xung đột mã nguồn.
 - `README.md` có thay đổi cá nhân chưa commit trước khi tích hợp; phần đó được lưu tạm để khôi phục sau merge và không đưa vào các commit tích hợp.
 - Chạy `mvn package` bằng Maven đi kèm IntelliJ: **114 test, 111 đạt, 3 tích hợp DB bỏ qua, 0 lỗi; WAR build thành công**. Chưa kiểm thử luồng HTTP với DB thực trong lần tích hợp này.
+
+## Đối chiếu logic Gmail SMTP — 08/12/2026
+
+- `MailUtil` chỉ là kênh gửi email qua SMTP. Luồng đăng ký gửi **link xác thực email** `/xac-thuc-email?token=...` (token dùng một lần, hiệu lực 24 giờ); luồng quên mật khẩu gửi **link đặt lại mật khẩu** `/dat-lai-mat-khau?token=...` (15 phút). Không có bước nhập OTP trong hai luồng này.
+- Khi còn token xác thực email chưa dùng và chưa hết hạn, đăng nhập bị chặn. Nếu gửi email hoặc lưu token xác thực thất bại, tài khoản không bị chặn bởi bước này; token hết hạn cũng không còn khiến đăng nhập bị chặn. Đây là hành vi của mã nguồn hiện tại, chưa phải kết quả thử gửi Gmail thực tế.
+
+## Chuyển xác thực email và quên mật khẩu sang OTP — 08/12/2026
+
+- Theo yêu cầu mới, cả hai email giờ gửi mã OTP 6 chữ số để nhập trên web, không gửi liên kết chứa token. Xác thực email hiệu lực 24 giờ; đặt lại mật khẩu hiệu lực 15 phút. OTP băm SHA-256 theo mục đích và user ID trước khi lưu; mỗi mã chỉ dùng một lần.
+- Migration `database/petcare_email_otp.sql` thêm bộ đếm số lần sai và hai procedure tiêu thụ mã: sau 5 lần sai phải yêu cầu mã mới; gửi lại tối thiểu cách nhau 60 giây. Đăng nhập tiếp tục bị chặn khi mã xác thực email chưa dùng, kể cả khi mã đã hết hạn, để người dùng yêu cầu gửi lại. Email là bắt buộc khi đăng ký.
+- Đã thêm form nhập OTP tại `/xac-thuc-email` và `/dat-lai-mat-khau`, nút gửi lại mã xác thực, và thông báo chung khi yêu cầu đặt lại mật khẩu. `mvn package` thành công: 119 test, 0 lỗi, 3 test tích hợp bỏ qua; SQL script qua bước parse-only trên SQL Server cục bộ. Chưa chạy migration trên database dùng chung, chưa gửi Gmail thật hoặc kiểm thử HTTP với DB thật; phải chạy migration bằng db_owner trước khi deploy mã mới.

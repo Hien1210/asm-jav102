@@ -37,7 +37,7 @@
             <div class="login-card-top">
                 <h1 class="login-title">Quên mật khẩu?</h1>
                 <p class="login-subtitle">
-                    Nhập số điện thoại hoặc email đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại mật khẩu qua email.
+                    Nhập số điện thoại hoặc email đã đăng ký, chúng tôi sẽ gửi mã OTP đặt lại mật khẩu qua email.
                 </p>
             </div>
 
@@ -86,7 +86,7 @@
                     </div>
 
                     <button type="submit" class="btn-login-submit">
-                        <span>Gửi liên kết đặt lại mật khẩu</span>
+                        <span>Gửi mã OTP</span>
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="5" y1="12" x2="19" y2="12" />

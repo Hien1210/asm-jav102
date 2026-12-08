@@ -159,6 +159,11 @@
                 </button>
             </form>
 
+            <div class="register-prompt">
+                Đã đăng ký nhưng chưa xác thực email?
+                <a href="${pageContext.request.contextPath}/xac-thuc-email">Nhập mã OTP</a>
+            </div>
+
             <div class="login-divider"></div>
 
             <div class="register-prompt">

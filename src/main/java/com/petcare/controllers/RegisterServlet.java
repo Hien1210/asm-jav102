@@ -68,17 +68,12 @@ public class RegisterServlet extends HttpServlet {
         }
 
         try {
-            Users createdUser = authService.registerCustomer(
-                    fullName, phone, email, password, verifyPageBaseUrl(request));
+            Users createdUser = authService.registerCustomer(fullName, phone, email, password);
 
             HttpSession session = request.getSession(true);
-            session.setAttribute("successMessage",
-                    "Đăng ký tài khoản thành công! Vui lòng kiểm tra email (kể cả mục Spam) "
-                    + "và bấm vào liên kết xác thực trước khi đăng nhập.");
-            session.setAttribute("registeredIdentifier",
-                    !email.isEmpty() ? createdUser.getEmail() : createdUser.getPhone());
+            session.setAttribute("otpIdentifier", createdUser.getEmail());
 
-            response.sendRedirect(request.getContextPath() + "/login");
+            response.sendRedirect(request.getContextPath() + "/xac-thuc-email");
         } catch (IllegalArgumentException e) {
             request.setAttribute("errorMessage", e.getMessage());
             request.getRequestDispatcher("/register.jsp").forward(request, response);
@@ -97,10 +92,4 @@ public class RegisterServlet extends HttpServlet {
         }
     }
 
-    private static String verifyPageBaseUrl(HttpServletRequest request) {
-        int port = request.getServerPort();
-        String portPart = (port == 80 || port == 443) ? "" : ":" + port;
-        return request.getScheme() + "://" + request.getServerName() + portPart
-                + request.getContextPath() + "/xac-thuc-email";
-    }
 }

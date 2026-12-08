@@ -25,7 +25,7 @@ class AuthServiceTest {
     @Test void overlongNameIsRejectedBeforeDatabaseWrite() {
         AuthService service = new AuthService(dao(true));
         assertThrows(IllegalArgumentException.class, () -> service.registerCustomer(
-                "a".repeat(101), "0901111222", "qa@example.test", "Password@123", "http://x/verify"));
+                "a".repeat(101), "0901111222", "qa@example.test", "Password@123"));
     }
 
     @Test void unsuccessfulProfileUpdateCannotReportSuccess() {
@@ -75,8 +75,8 @@ class AuthServiceTest {
         }
 
         @Override
-        public Integer consumeToken(String tokenHash) {
-            return "match".equals(consumeReturns) ? 7 : null;
+        public boolean consumeOtp(int userId, String tokenHash) {
+            return "match".equals(consumeReturns);
         }
 
         @Override
@@ -91,11 +91,58 @@ class AuthServiceTest {
         FakeEmailVerificationDAO verificationDao = new FakeEmailVerificationDAO();
         AuthService service = new AuthService(dao(true, created), new PasswordResetDAOImplStub(),
                 verificationDao, (to, subject, body) -> { });
-        service.registerCustomer("QA", "0901111222", "qa@example.test", "Password@123", "http://x/verify");
+        service.registerCustomer("QA", "0901111222", "qa@example.test", "Password@123");
         assertEquals(1, verificationDao.createCalls);
     }
 
-    @Test void registrationMailOutageNeverStoresAVerificationToken() throws Exception {
+    @Test void verificationOtpIsSixDigitsAndStoredAsScopedHash() throws Exception {
+        Users created = new Users(9, "QA", "qa@example.test", "0901111222",
+                "hash", "CUSTOMER", true, null);
+        FakeEmailVerificationDAO verificationDao = new FakeEmailVerificationDAO() {
+            @Override public void createToken(int userId, String tokenHash, LocalDateTime expiresAt) {
+                super.createToken(userId, tokenHash, expiresAt);
+                assertEquals(9, userId);
+                assertEquals(64, tokenHash.length());
+                assertTrue(expiresAt.isAfter(LocalDateTime.now().plusHours(23)));
+            }
+        };
+        String[] body = new String[1];
+        AuthService service = new AuthService(dao(true, created), new PasswordResetDAOImplStub(),
+                verificationDao, (to, subject, html) -> body[0] = html);
+        service.registerCustomer("QA", "0901111222", "qa@example.test", "Password@123");
+        assertNotNull(body[0]);
+        assertTrue(body[0].matches("(?s).*>[0-9]{6}</p>.*"));
+        assertFalse(body[0].contains("?token="));
+    }
+
+    @Test void verificationOtpCanBeUsedOnlyOnceAndOnlyForMatchingCode() throws Exception {
+        Users created = new Users(7, "QA", "qa@example.test", "0901111222",
+                "hash", "CUSTOMER", true, null);
+        final String[] storedHash = new String[1];
+        final boolean[] used = new boolean[1];
+        EmailVerificationDAO verificationDao = new EmailVerificationDAO() {
+            @Override public void createToken(int userId, String hash, LocalDateTime expiresAt) {
+                storedHash[0] = hash;
+            }
+            @Override public boolean consumeOtp(int userId, String hash) {
+                if (userId != 7 || used[0] || !hash.equals(storedHash[0])) return false;
+                used[0] = true;
+                return true;
+            }
+            @Override public boolean hasPendingVerification(int userId) { return !used[0]; }
+        };
+        String[] body = new String[1];
+        AuthService service = new AuthService(dao(true, created), new PasswordResetDAOImplStub(),
+                verificationDao, (to, subject, html) -> body[0] = html);
+        service.registerCustomer("QA", "0901111222", "qa@example.test", "Password@123");
+        String otp = body[0].replaceFirst("(?s).*letter-spacing:8px;color:#075C45\\\">([0-9]{6})</p>.*", "$1");
+        String wrong = otp.equals("000000") ? "000001" : "000000";
+        assertThrows(IllegalArgumentException.class, () -> service.verifyEmail("qa@example.test", wrong));
+        assertDoesNotThrow(() -> service.verifyEmail("qa@example.test", otp));
+        assertThrows(IllegalArgumentException.class, () -> service.verifyEmail("qa@example.test", otp));
+    }
+
+    @Test void registrationMailOutageStillStoresAVerificationToken() throws Exception {
         Users created = new Users(9, "QA", "qa@example.test", "0901111222",
                 "hash", "CUSTOMER", true, null);
         FakeEmailVerificationDAO verificationDao = new FakeEmailVerificationDAO();
@@ -103,8 +150,8 @@ class AuthServiceTest {
         AuthService service = new AuthService(dao(true, created), new PasswordResetDAOImplStub(),
                 verificationDao, brokenSender);
         assertDoesNotThrow(() -> service.registerCustomer(
-                "QA", "0901111222", "qa@example.test", "Password@123", "http://x/verify"));
-        assertEquals(0, verificationDao.createCalls);
+                "QA", "0901111222", "qa@example.test", "Password@123"));
+        assertEquals(1, verificationDao.createCalls);
     }
 
     @Test void loginIsBlockedWhileEmailVerificationIsPending() {
@@ -129,7 +176,7 @@ class AuthServiceTest {
         verificationDao.consumeReturns = "no-match";
         AuthService service = new AuthService(dao(true, null), new PasswordResetDAOImplStub(),
                 verificationDao, (to, subject, body) -> { });
-        assertThrows(IllegalArgumentException.class, () -> service.verifyEmail("some-token"));
+        assertThrows(IllegalArgumentException.class, () -> service.verifyEmail("qa@example.test", "123456"));
     }
 
     @Test void verifyingWithAValidTokenSucceeds() {
@@ -137,12 +184,12 @@ class AuthServiceTest {
         verificationDao.consumeReturns = "match";
         AuthService service = new AuthService(dao(true, null), new PasswordResetDAOImplStub(),
                 verificationDao, (to, subject, body) -> { });
-        assertDoesNotThrow(() -> service.verifyEmail("some-token"));
+        assertDoesNotThrow(() -> service.verifyEmail("qa@example.test", "123456"));
     }
 
     private static class PasswordResetDAOImplStub implements PasswordResetDAO {
         @Override public void createToken(int userId, String tokenHash, LocalDateTime expiresAt) { }
-        @Override public Integer consumeToken(String tokenHash) { return null; }
+        @Override public boolean consumeOtp(int userId, String tokenHash) { return false; }
     }
 
     private static class FakePasswordResetDAO implements PasswordResetDAO {
@@ -157,8 +204,8 @@ class AuthServiceTest {
         }
 
         @Override
-        public Integer consumeToken(String tokenHash) {
-            return "match".equals(consumeReturns) ? 7 : null;
+        public boolean consumeOtp(int userId, String tokenHash) {
+            return "match".equals(consumeReturns);
         }
     }
 
@@ -169,16 +216,48 @@ class AuthServiceTest {
                     default -> null;
                 });
         FakePasswordResetDAO resetDao = new FakePasswordResetDAO();
-        new AuthService(repository, resetDao).requestPasswordReset("khong-ton-tai@example.test", "http://x/reset");
+        new AuthService(repository, resetDao).requestPasswordReset("khong-ton-tai@example.test");
         assertEquals(0, resetDao.createCalls);
     }
 
     @Test void requestingResetForKnownActiveUserCreatesAToken() throws Exception {
         FakePasswordResetDAO resetDao = new FakePasswordResetDAO();
         AuthService service = new AuthService(dao(true), resetDao, (to, subject, body) -> { });
-        service.requestPasswordReset("qa@example.test", "http://x/reset");
+        service.requestPasswordReset("qa@example.test");
         assertEquals(1, resetDao.createCalls);
         assertNotNull(resetDao.lastTokenHash);
+    }
+
+    @Test void resetOtpEmailContainsSixDigitsAndStoresOnlyHash() throws Exception {
+        FakePasswordResetDAO resetDao = new FakePasswordResetDAO();
+        String[] body = new String[1];
+        AuthService service = new AuthService(dao(true), resetDao, (to, subject, html) -> body[0] = html);
+        service.requestPasswordReset("qa@example.test");
+        assertNotNull(body[0]);
+        assertTrue(body[0].matches("(?s).*>[0-9]{6}</p>.*"));
+        assertEquals(64, resetDao.lastTokenHash.length());
+        assertFalse(body[0].contains(resetDao.lastTokenHash));
+    }
+
+    @Test void resetOtpRejectsWrongCodeAndReplay() throws Exception {
+        FakePasswordResetDAO resetDao = new FakePasswordResetDAO() {
+            boolean used;
+            @Override public boolean consumeOtp(int userId, String hash) {
+                if (userId != 7 || used || !hash.equals(lastTokenHash)) return false;
+                used = true;
+                return true;
+            }
+        };
+        String[] body = new String[1];
+        AuthService service = new AuthService(dao(true), resetDao, (to, subject, html) -> body[0] = html);
+        service.requestPasswordReset("qa@example.test");
+        String otp = body[0].replaceFirst("(?s).*letter-spacing:8px;color:#075C45\\\">([0-9]{6})</p>.*", "$1");
+        String wrong = otp.equals("000000") ? "000001" : "000000";
+        assertThrows(IllegalArgumentException.class,
+                () -> service.resetPasswordWithOtp("qa@example.test", wrong, "NewPass@123"));
+        assertDoesNotThrow(() -> service.resetPasswordWithOtp("qa@example.test", otp, "NewPass@123"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.resetPasswordWithOtp("qa@example.test", otp, "NewPass@123"));
     }
 
     @Test void resettingWithAnInvalidTokenIsRejected() {
@@ -186,14 +265,14 @@ class AuthServiceTest {
         resetDao.consumeReturns = "no-match";
         AuthService service = new AuthService(dao(true), resetDao);
         assertThrows(IllegalArgumentException.class,
-                () -> service.resetPasswordWithToken("some-token", "NewPass@123"));
+                () -> service.resetPasswordWithOtp("qa@example.test", "123456", "NewPass@123"));
     }
 
     @Test void resettingWithAValidTokenUpdatesThePassword() throws Exception {
         FakePasswordResetDAO resetDao = new FakePasswordResetDAO();
         resetDao.consumeReturns = "match";
         AuthService service = new AuthService(dao(true), resetDao);
-        assertDoesNotThrow(() -> service.resetPasswordWithToken("some-token", "NewPass@123"));
+        assertDoesNotThrow(() -> service.resetPasswordWithOtp("qa@example.test", "123456", "NewPass@123"));
     }
 
     @Test void resetPasswordRejectsTooShortNewPassword() {
@@ -201,6 +280,6 @@ class AuthServiceTest {
         resetDao.consumeReturns = "match";
         AuthService service = new AuthService(dao(true), resetDao);
         assertThrows(IllegalArgumentException.class,
-                () -> service.resetPasswordWithToken("some-token", "short"));
+                () -> service.resetPasswordWithOtp("qa@example.test", "123456", "short"));
     }
 }
