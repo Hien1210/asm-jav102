@@ -1,3 +1,174 @@
+﻿/*
+PetCare — Dữ liệu mẫu
+
+Chạy sau petcare.sql trên SQL Server cục bộ. Có thể nạp lại dữ liệu demo.
+
+Tài khoản đăng nhập
+- Quản trị viên: admin@petcare.vn / Admin@123
+- Nhân viên: staff@petcare.vn / Staff@123
+- Khách hàng: khach.demo@petcare.example / PetCareDemo2026!
+
+Dữ liệu trên database mới cài
+- 2 thú cưng: Bông (chó Poodle) và Míu (mèo ta).
+- 6 dịch vụ: tắm sấy, cắt tỉa, spa, vệ sinh tai và móng, khám sức khỏe, tiêm phòng.
+- 3 combo và 4 phòng lưu trú: 2 phòng Tiêu chuẩn, 1 Deluxe, 1 VIP.
+- Giờ mở cửa 7 ngày trong tuần và ca trực nhân viên trong 14 ngày.
+- Bông đã lưu trú xong, thanh toán tiền mặt 400.000 đồng và được đánh giá 5 sao.
+- Míu có lịch phòng VIP chờ xác nhận và 1 thông báo trong ứng dụng.
+*/
+
+USE [PetCare];
+
+GO
+
+-- 5. Tạo sẵn tài khoản ADMIN và STAFF mẫu (mật khẩu đã mã hóa BCrypt)
+--    - Admin: admin@petcare.vn / 0900000001 | Mật khẩu: Admin@123
+--    - Staff: staff@petcare.vn / 0900000002 | Mật khẩu: Staff@123
+IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE email = N'admin@petcare.vn')
+BEGIN
+    INSERT INTO dbo.Users (full_name, email, phone, password_hash, role, is_active)
+    VALUES (
+        N'Quản Trị Viên PetCare',
+        N'admin@petcare.vn',
+        N'0900000001',
+        N'$2a$12$qLe67BZDZTzjw6fvEVfAcOs.05XjpDI2u1iT25JWLQQuZrBLZE2Yi',
+        'ADMIN',
+        1
+    );
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE email = N'staff@petcare.vn')
+BEGIN
+    INSERT INTO dbo.Users (full_name, email, phone, password_hash, role, is_active)
+    VALUES (
+        N'Chuyên Viên Grooming',
+        N'staff@petcare.vn',
+        N'0900000002',
+        N'$2a$12$Yq69sM4r.bauw25QvaPvgeonUfIe.HwSLkJdnvS7mfmgid7Y/kSzK',
+        'STAFF',
+        1
+    );
+END;
+GO
+
+-- ============== 5. IDEMPOTENT DEMO SEED DATA FOR FULL CUSTOMER FLOWS ==============
+IF NOT EXISTS (SELECT 1 FROM dbo.BusinessHours)
+BEGIN
+    INSERT INTO dbo.BusinessHours(day_of_week, open_time, close_time, is_closed) VALUES
+    (0,'08:00','20:30',0),
+    (1,'08:00','20:30',0),
+    (2,'08:00','20:30',0),
+    (3,'08:00','20:30',0),
+    (4,'08:00','20:30',0),
+    (5,'08:00','20:30',0),
+    (6,'08:00','20:30',0);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Services WHERE name = N'Grooming & Tắm sấy')
+    INSERT INTO dbo.Services(name, description, category, duration_minutes, price, is_active)
+    VALUES (N'Grooming & Tắm sấy', N'Làm sạch sâu với sữa tắm thảo mộc hữu cơ, sấy phồng và xịt dưỡng tinh dầu.', 'GROOMING', 45, 150000, 1);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Services WHERE name = N'Cắt tỉa tạo kiểu chuẩn Salon')
+    INSERT INTO dbo.Services(name, description, category, duration_minutes, price, is_active)
+    VALUES (N'Cắt tỉa tạo kiểu chuẩn Salon', N'Tạo form dáng theo yêu cầu (Teddy Bear, Bichon, Corgi...) bởi Master Groomer.', 'GROOMING', 90, 280000, 1);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Services WHERE name = N'Spa thảo dược & Chăm sóc da')
+    INSERT INTO dbo.Services(name, description, category, duration_minutes, price, is_active)
+    VALUES (N'Spa thảo dược & Chăm sóc da', N'Ủ bùn khoáng và tinh chất Collagen giúp dịu da nhạy cảm, phục hồi lông mượt.', 'GROOMING', 60, 350000, 1);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Services WHERE name = N'Vệ sinh tai & cắt mài móng')
+    INSERT INTO dbo.Services(name, description, category, duration_minutes, price, is_active)
+    VALUES (N'Vệ sinh tai & cắt mài móng', N'Nhổ lông tai êm ái, làm sạch ống tai thảo dược, cắt mài nhẵn móng và vệ sinh bàn chân.', 'GROOMING', 30, 120000, 1);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Services WHERE name = N'Khám sức khỏe tổng quát')
+    INSERT INTO dbo.Services(name, description, category, duration_minutes, price, is_active)
+    VALUES (N'Khám sức khỏe tổng quát', N'Tầm soát da lông, tai, răng miệng, cân nặng và tư vấn chế độ dinh dưỡng cho bé.', 'MEDICAL', 30, 180000, 1);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Services WHERE name = N'Tiêm phòng vaccine định kỳ')
+    INSERT INTO dbo.Services(name, description, category, duration_minutes, price, is_active)
+    VALUES (N'Tiêm phòng vaccine định kỳ', N'Tiêm vaccine phòng bệnh tiêu chuẩn theo phác đồ thú y và theo dõi sau tiêm.', 'VACCINATION', 30, 250000, 1);
+GO
+
+-- Seed Combos + ComboServices
+DECLARE @svcBath INT = (SELECT TOP 1 service_id FROM dbo.Services WHERE name = N'Grooming & Tắm sấy');
+DECLARE @svcCut INT = (SELECT TOP 1 service_id FROM dbo.Services WHERE name = N'Cắt tỉa tạo kiểu chuẩn Salon');
+DECLARE @svcHygiene INT = (SELECT TOP 1 service_id FROM dbo.Services WHERE name = N'Vệ sinh tai & cắt mài móng');
+DECLARE @svcExam INT = (SELECT TOP 1 service_id FROM dbo.Services WHERE name = N'Khám sức khỏe tổng quát');
+DECLARE @svcVac INT = (SELECT TOP 1 service_id FROM dbo.Services WHERE name = N'Tiêm phòng vaccine định kỳ');
+
+IF @svcBath IS NOT NULL AND @svcHygiene IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.Combos WHERE name = N'Combo Tắm Sấy & Vệ Sinh Toàn Diện')
+BEGIN
+    INSERT INTO dbo.Combos(name, description, price, is_active)
+    VALUES (N'Combo Tắm Sấy & Vệ Sinh Toàn Diện', N'Gồm Grooming & Tắm sấy thảo mộc kết hợp Vệ sinh tai & cắt mài móng tiết kiệm 50.000đ.', 220000, 1);
+    DECLARE @c1 INT = CONVERT(INT, SCOPE_IDENTITY());
+    INSERT INTO dbo.ComboServices(combo_id, service_id) VALUES (@c1, @svcBath), (@c1, @svcHygiene);
+END;
+
+IF @svcBath IS NOT NULL AND @svcCut IS NOT NULL AND @svcHygiene IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.Combos WHERE name = N'Combo Spa & Cắt Tỉa Chuẩn Salon')
+BEGIN
+    INSERT INTO dbo.Combos(name, description, price, is_active)
+    VALUES (N'Combo Spa & Cắt Tỉa Chuẩn Salon', N'Trọn gói Tắm sấy thảo mộc, Cắt tỉa tạo kiểu và Vệ sinh tai móng ưu đãi.', 490000, 1);
+    DECLARE @c2 INT = CONVERT(INT, SCOPE_IDENTITY());
+    INSERT INTO dbo.ComboServices(combo_id, service_id) VALUES (@c2, @svcBath), (@c2, @svcCut), (@c2, @svcHygiene);
+END;
+
+IF @svcExam IS NOT NULL AND @svcVac IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.Combos WHERE name = N'Combo Khám & Tiêm Phòng Định Kỳ')
+BEGIN
+    INSERT INTO dbo.Combos(name, description, price, is_active)
+    VALUES (N'Combo Khám & Tiêm Phòng Định Kỳ', N'Kiểm tra sức khỏe tổng quát kết hợp tiêm phòng vaccine định kỳ an toàn.', 380000, 1);
+    DECLARE @c3 INT = CONVERT(INT, SCOPE_IDENTITY());
+    INSERT INTO dbo.ComboServices(combo_id, service_id) VALUES (@c3, @svcExam), (@c3, @svcVac);
+END;
+GO
+
+-- Seed Boarding Rooms
+IF NOT EXISTS (SELECT 1 FROM dbo.Rooms WHERE room_code = N'STD-01')
+    INSERT INTO dbo.Rooms(room_code, room_type, daily_rate, status) VALUES (N'STD-01', N'Phòng Tiêu chuẩn (Chó/Mèo < 8kg)', 200000, 'AVAILABLE');
+IF NOT EXISTS (SELECT 1 FROM dbo.Rooms WHERE room_code = N'STD-02')
+    INSERT INTO dbo.Rooms(room_code, room_type, daily_rate, status) VALUES (N'STD-02', N'Phòng Tiêu chuẩn (Chó/Mèo < 8kg)', 200000, 'AVAILABLE');
+IF NOT EXISTS (SELECT 1 FROM dbo.Rooms WHERE room_code = N'DLX-01')
+    INSERT INTO dbo.Rooms(room_code, room_type, daily_rate, status) VALUES (N'DLX-01', N'Phòng Deluxe (Chó cỡ trung 8-20kg)', 320000, 'AVAILABLE');
+IF NOT EXISTS (SELECT 1 FROM dbo.Rooms WHERE room_code = N'VIP-01')
+    INSERT INTO dbo.Rooms(room_code, room_type, daily_rate, status) VALUES (N'VIP-01', N'Phòng VIP Camera 24/7 (Mọi kích cỡ)', 480000, 'AVAILABLE');
+GO
+
+-- Ensure active STAFF members have skills for all active non-boarding services and shifts for the next 14 days
+DECLARE @staffId INT;
+DECLARE staff_cursor CURSOR LOCAL FAST_FORWARD FOR
+    SELECT user_id FROM dbo.Users WHERE role = 'STAFF' AND is_active = 1;
+
+OPEN staff_cursor;
+FETCH NEXT FROM staff_cursor INTO @staffId;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    INSERT INTO dbo.StaffSkills(staff_id, service_id)
+    SELECT @staffId, s.service_id
+    FROM dbo.Services s
+    WHERE s.is_active = 1 AND s.category <> 'BOARDING'
+      AND NOT EXISTS (SELECT 1 FROM dbo.StaffSkills sk WHERE sk.staff_id = @staffId AND sk.service_id = s.service_id);
+
+    DECLARE @d INT = 0;
+    WHILE @d < 14
+    BEGIN
+        DECLARE @workDate DATE = DATEADD(DAY, @d, CAST(SYSDATETIME() AS DATE));
+        IF NOT EXISTS (SELECT 1 FROM dbo.Shifts WHERE staff_id = @staffId AND work_date = @workDate)
+        BEGIN
+            INSERT INTO dbo.Shifts(staff_id, work_date, start_time, end_time)
+            VALUES (@staffId, @workDate, '08:00', '20:00');
+        END;
+        SET @d = @d + 1;
+    END;
+
+    FETCH NEXT FROM staff_cursor INTO @staffId;
+END;
+CLOSE staff_cursor;
+DEALLOCATE staff_cursor;
+GO
+
 -- Dữ liệu demo cho PetCare cục bộ. Chạy sau khi cài schema và các migration.
 USE [PetCare];
 GO
@@ -7,37 +178,6 @@ SET XACT_ABORT ON;
 BEGIN TRY
     BEGIN TRANSACTION;
     EXEC dbo.AcquirePetCareLock;
-
-    INSERT dbo.Services (name, description, category, duration_minutes, price)
-    SELECT v.name, v.description, v.category, v.duration_minutes, v.price
-    FROM (VALUES
-        (N'Grooming & Tắm sấy', N'Tắm, sấy khô và chải lông.', 'GROOMING', 45, 150000),
-        (N'Vệ sinh tai & cắt mài móng', N'Vệ sinh tai và chăm sóc móng.', 'GROOMING', 30, 120000),
-        (N'Khám sức khỏe tổng quát', N'Kiểm tra thể trạng và tư vấn chăm sóc.', 'MEDICAL', 30, 180000)
-    ) v(name, description, category, duration_minutes, price)
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.Services s WHERE s.name = v.name);
-
-    IF NOT EXISTS (SELECT 1 FROM dbo.Combos WHERE name = N'Combo Tắm Sấy & Vệ Sinh Toàn Diện')
-    BEGIN
-        INSERT dbo.Combos (name, description, price)
-        VALUES (N'Combo Tắm Sấy & Vệ Sinh Toàn Diện', N'Tắm sấy, vệ sinh tai và cắt mài móng.', 220000);
-
-        DECLARE @comboId INT = CONVERT(INT, SCOPE_IDENTITY());
-        INSERT dbo.ComboServices (combo_id, service_id)
-        SELECT @comboId, MIN(service_id)
-        FROM dbo.Services
-        WHERE name IN (N'Grooming & Tắm sấy', N'Vệ sinh tai & cắt mài móng')
-        GROUP BY name;
-    END;
-
-    INSERT dbo.Rooms (room_code, room_type, daily_rate, status)
-    SELECT v.room_code, v.room_type, v.daily_rate, 'AVAILABLE'
-    FROM (VALUES
-        (N'STD-01', N'Phòng Tiêu chuẩn (Chó/Mèo < 8kg)', 200000),
-        (N'DLX-01', N'Phòng Deluxe (Chó cỡ trung 8-20kg)', 320000),
-        (N'VIP-01', N'Phòng VIP Camera 24/7 (Mọi kích cỡ)', 480000)
-    ) v(room_code, room_type, daily_rate)
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.Rooms r WHERE r.room_code = v.room_code);
 
     -- Tài khoản này là dấu mốc cho bộ giao dịch demo đã tạo trong cùng transaction.
     DECLARE @email NVARCHAR(100) = N'khach.demo@petcare.example';

@@ -1,4 +1,4 @@
--- :ON ERROR EXIT
+﻿-- PetCare 14 bảng. Cài trên database trống bằng sqlcmd -b -f 65001.
 
 USE master;
 GO
@@ -769,3 +769,1531 @@ GRANT EXECUTE ON dbo.SetPaymentStatus TO petcare_payment_app;
 COMMIT;
 GO
 
+-- =========================================================
+-- PetCare - Account management procedures (admin backend).
+-- Incremental migration: safe to re-run on the existing live
+-- PetCare database (unlike petcare.sql, which only installs
+-- into an empty database).
+-- =========================================================
+USE [PetCare];
+GO
+
+-- Dedicated role for the account-management (admin) backend connection.
+-- Mutations go through procedures only, matching the existing
+-- petcare_booking_app / petcare_payment_app pattern.
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'petcare_admin_app' AND type = 'R')
+    EXEC(N'CREATE ROLE petcare_admin_app AUTHORIZATION dbo;');
+GO
+DENY INSERT, UPDATE, DELETE ON SCHEMA::dbo TO petcare_admin_app;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.FindAccountByIdentifier
+    @identifier NVARCHAR(100)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT user_id, full_name, email, phone, password_hash, role, is_active, created_at
+    FROM dbo.Users
+    WHERE email = @identifier OR phone = @identifier;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ListAccounts
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT user_id, full_name, email, phone, role, is_active, created_at
+    FROM dbo.Users
+    ORDER BY user_id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.GetAccountById
+    @user_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT user_id, full_name, email, phone, role, is_active, created_at
+    FROM dbo.Users
+    WHERE user_id = @user_id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.CreateAccount
+    @full_name NVARCHAR(100),
+    @email NVARCHAR(100),
+    @phone NVARCHAR(20),
+    @password_hash NVARCHAR(255),
+    @role VARCHAR(20),
+    @user_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @user_id = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF EXISTS (SELECT 1 FROM dbo.Users WHERE email = @email)
+            THROW 51050, 'Email already registered.', 1;
+        INSERT INTO dbo.Users(full_name, email, phone, password_hash, role, is_active)
+        VALUES (@full_name, @email, @phone, @password_hash, @role, 1);
+        SET @user_id = CONVERT(INT, SCOPE_IDENTITY());
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        SET @user_id = NULL;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.UpdateAccount
+    @user_id INT,
+    @full_name NVARCHAR(100),
+    @email NVARCHAR(100),
+    @phone NVARCHAR(20),
+    @role VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+            THROW 51051, 'Account does not exist.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.Users WHERE email = @email AND user_id <> @user_id)
+            THROW 51050, 'Email already registered.', 1;
+        UPDATE dbo.Users
+        SET full_name = @full_name, email = @email, phone = @phone, role = @role
+        WHERE user_id = @user_id;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.SetAccountActive
+    @user_id INT,
+    @is_active BIT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+            THROW 51051, 'Account does not exist.', 1;
+        UPDATE dbo.Users SET is_active = @is_active WHERE user_id = @user_id;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ResetAccountPassword
+    @user_id INT,
+    @password_hash NVARCHAR(255)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+            THROW 51051, 'Account does not exist.', 1;
+        UPDATE dbo.Users SET password_hash = @password_hash WHERE user_id = @user_id;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+GRANT EXECUTE ON dbo.FindAccountByIdentifier TO petcare_admin_app;
+GRANT EXECUTE ON dbo.ListAccounts         TO petcare_admin_app;
+GRANT EXECUTE ON dbo.GetAccountById       TO petcare_admin_app;
+GRANT EXECUTE ON dbo.CreateAccount        TO petcare_admin_app;
+GRANT EXECUTE ON dbo.UpdateAccount        TO petcare_admin_app;
+GRANT EXECUTE ON dbo.SetAccountActive     TO petcare_admin_app;
+GRANT EXECUTE ON dbo.ResetAccountPassword TO petcare_admin_app;
+GO
+
+-- The app currently connects as a single login (petcare_backend) for every
+-- feature, so it also needs this role to run account management and login.
+IF DATABASE_PRINCIPAL_ID(N'petcare_backend') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM sys.database_role_members rm
+    JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id
+    JOIN sys.database_principals m ON m.principal_id = rm.member_principal_id
+    WHERE r.name = N'petcare_admin_app' AND m.name = N'petcare_backend')
+    ALTER ROLE petcare_admin_app ADD MEMBER petcare_backend;
+GO
+
+USE [PetCare];
+GO
+
+-- =========================================================================
+-- CẤP QUYỀN ĐĂNG NHẬP / ĐĂNG KÝ CHO ROLE & USER TRÊN DATABASE PETCARE
+-- Chạy script này bằng tài khoản quản trị (sa / Windows Admin) trên SQL Server
+-- =========================================================================
+
+-- 1. Gỡ lệnh DENY toàn cục trên SCHEMA::dbo (vì DENY trong SQL Server sẽ chặn mọi lệnh GRANT)
+IF DATABASE_PRINCIPAL_ID('petcare_booking_app') IS NOT NULL
+BEGIN
+    REVOKE INSERT, UPDATE, DELETE ON SCHEMA::dbo FROM petcare_booking_app;
+    GRANT SELECT, INSERT, UPDATE ON dbo.Users TO petcare_booking_app;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Pets TO petcare_booking_app;
+    GRANT SELECT ON dbo.Services TO petcare_booking_app;
+    GRANT SELECT ON dbo.Combos TO petcare_booking_app;
+    GRANT SELECT ON dbo.ComboServices TO petcare_booking_app;
+    GRANT SELECT ON dbo.BusinessHours TO petcare_booking_app;
+    GRANT SELECT ON dbo.Rooms TO petcare_booking_app;
+    GRANT SELECT ON dbo.Appointments TO petcare_booking_app;
+    GRANT SELECT ON dbo.AppointmentServices TO petcare_booking_app;
+    GRANT SELECT ON dbo.BoardingDetails TO petcare_booking_app;
+    GRANT SELECT ON dbo.Reviews TO petcare_booking_app;
+END;
+GO
+
+IF DATABASE_PRINCIPAL_ID('petcare_payment_app') IS NOT NULL
+BEGIN
+    REVOKE INSERT, UPDATE, DELETE ON SCHEMA::dbo FROM petcare_payment_app;
+    GRANT SELECT ON dbo.Payments TO petcare_payment_app;
+END;
+GO
+
+-- 2. Cấp quyền trực tiếp cho user petcare_backend (nếu đã tạo trong DB)
+IF DATABASE_PRINCIPAL_ID('petcare_backend') IS NOT NULL
+BEGIN
+    REVOKE INSERT, UPDATE, DELETE ON SCHEMA::dbo FROM petcare_backend;
+    GRANT SELECT, INSERT, UPDATE ON dbo.Users TO petcare_backend;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Pets TO petcare_backend;
+END;
+GO
+
+-- 3. Stored Procedures quản lý tài khoản (Đăng ký / Đăng nhập / Quản trị)
+CREATE OR ALTER PROCEDURE dbo.FindAccountByIdentifier
+    @identifier NVARCHAR(100)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @clean NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@identifier, N'')));
+    DECLARE @cleanPhone NVARCHAR(100) = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@clean, N' ', N''), N'-', N''), N'.', N''), N'(', N''), N')', N''), N'+84', N'0');
+
+    SELECT TOP 1 user_id, full_name, email, phone, password_hash, role, is_active, created_at
+    FROM dbo.Users
+    WHERE (@clean <> N'' AND LOWER(email) = LOWER(@clean))
+       OR (@cleanPhone <> N'' AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(phone, N''), N' ', N''), N'-', N''), N'.', N''), N'(', N''), N')', N''), N'+84', N'0') = @cleanPhone)
+       OR (@clean <> N'' AND phone = @clean);
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.GetAccountById
+    @user_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT user_id, full_name, email, phone, password_hash, role, is_active, created_at
+    FROM dbo.Users
+    WHERE user_id = @user_id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ListAccounts
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT user_id, full_name, email, phone, password_hash, role, is_active, created_at
+    FROM dbo.Users
+    ORDER BY created_at DESC;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.CreateAccount
+    @full_name NVARCHAR(100),
+    @email NVARCHAR(100),
+    @phone NVARCHAR(20),
+    @password_hash NVARCHAR(255),
+    @role VARCHAR(20),
+    @user_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.Users (full_name, email, phone, password_hash, role, is_active)
+    VALUES (@full_name, @email, @phone, @password_hash, ISNULL(@role, 'CUSTOMER'), 1);
+
+    SET @user_id = CONVERT(INT, SCOPE_IDENTITY());
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.UpdateAccount
+    @user_id INT,
+    @full_name NVARCHAR(100),
+    @email NVARCHAR(100),
+    @phone NVARCHAR(20),
+    @role VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Users
+    SET full_name = @full_name,
+        email = @email,
+        phone = @phone,
+        role = @role
+    WHERE user_id = @user_id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.SetAccountActive
+    @user_id INT,
+    @is_active BIT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Users
+    SET is_active = @is_active
+    WHERE user_id = @user_id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ResetAccountPassword
+    @user_id INT,
+    @password_hash NVARCHAR(255)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Users
+    SET password_hash = @password_hash
+    WHERE user_id = @user_id;
+END;
+GO
+
+-- 4. Cấp quyền EXECUTE cho các role và user backend
+IF DATABASE_PRINCIPAL_ID('petcare_booking_app') IS NOT NULL
+BEGIN
+    GRANT EXECUTE ON dbo.FindAccountByIdentifier TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.GetAccountById TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.ListAccounts TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.CreateAccount TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.UpdateAccount TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.SetAccountActive TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.ResetAccountPassword TO petcare_booking_app;
+END;
+GO
+
+IF DATABASE_PRINCIPAL_ID('petcare_admin_app') IS NOT NULL
+BEGIN
+    GRANT EXECUTE ON dbo.FindAccountByIdentifier TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.GetAccountById TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.ListAccounts TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.CreateAccount TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.UpdateAccount TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.SetAccountActive TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.ResetAccountPassword TO petcare_admin_app;
+END;
+GO
+
+IF DATABASE_PRINCIPAL_ID('petcare_backend') IS NOT NULL
+BEGIN
+    GRANT EXECUTE ON dbo.FindAccountByIdentifier TO petcare_backend;
+    GRANT EXECUTE ON dbo.GetAccountById TO petcare_backend;
+    GRANT EXECUTE ON dbo.ListAccounts TO petcare_backend;
+    GRANT EXECUTE ON dbo.CreateAccount TO petcare_backend;
+    GRANT EXECUTE ON dbo.UpdateAccount TO petcare_backend;
+    GRANT EXECUTE ON dbo.SetAccountActive TO petcare_backend;
+    GRANT EXECUTE ON dbo.ResetAccountPassword TO petcare_backend;
+END;
+GO
+
+-- =========================================================
+-- PetCare - Booking support procedures + demo seed data.
+-- Incremental migration: safe to re-run on the existing live
+-- PetCare database. Requires a DB-owner/sysadmin login, same
+-- as database/petcare_accounts.sql.
+-- =========================================================
+USE [PetCare];
+GO
+
+-- Reuses the petcare_admin_app role created by petcare_accounts.sql
+-- (petcare_backend is already a member of it).
+CREATE OR ALTER PROCEDURE dbo.CreatePet
+    @owner_id INT,
+    @name NVARCHAR(100),
+    @species NVARCHAR(50),
+    @breed NVARCHAR(100) = NULL,
+    @weight_kg DECIMAL(5,2) = NULL,
+    @birth_date DATE = NULL,
+    @pet_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @pet_id = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @owner_id AND role = 'CUSTOMER' AND is_active = 1)
+            THROW 51060, 'Owner must be an active customer account.', 1;
+        INSERT INTO dbo.Pets(owner_id, name, species, breed, weight_kg, birth_date)
+        VALUES (@owner_id, @name, @species, @breed, @weight_kg, @birth_date);
+        SET @pet_id = CONVERT(INT, SCOPE_IDENTITY());
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        SET @pet_id = NULL;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ListActiveStaffForService
+    @service_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT u.user_id, u.full_name
+    FROM dbo.Users u
+    JOIN dbo.StaffSkills sk ON sk.staff_id = u.user_id
+    WHERE sk.service_id = @service_id AND u.role = 'STAFF' AND u.is_active = 1
+    ORDER BY u.full_name;
+END;
+GO
+
+GRANT EXECUTE ON dbo.CreatePet                 TO petcare_admin_app;
+GRANT EXECUTE ON dbo.ListActiveStaffForService TO petcare_admin_app;
+GO
+
+-- =========================================================
+-- PetCare - Customer Role Stored Procedures, Grants & Seed Data
+-- Incremental migration: safe to re-run on the existing live
+-- PetCare database (local SQLEXPRESS or remote SQL Server).
+-- Run with a db_owner / sysadmin account.
+-- =========================================================
+USE [PetCare];
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============== 1. PET CRUD STORED PROCEDURES ==============
+-- Keeps @medical_notes optional (default NULL) so older 7-parameter callers remain compatible.
+CREATE OR ALTER PROCEDURE dbo.CreatePet
+    @owner_id INT,
+    @name NVARCHAR(100),
+    @species NVARCHAR(50),
+    @breed NVARCHAR(100) = NULL,
+    @weight_kg DECIMAL(5,2) = NULL,
+    @birth_date DATE = NULL,
+    @pet_id INT OUTPUT,
+    @medical_notes NVARCHAR(MAX) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @pet_id = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @owner_id AND role = 'CUSTOMER' AND is_active = 1)
+            THROW 51060, 'Owner must be an active customer account.', 1;
+        INSERT INTO dbo.Pets(owner_id, name, species, breed, weight_kg, birth_date, medical_notes)
+        VALUES (@owner_id, @name, @species, NULLIF(LTRIM(RTRIM(@breed)), N''), @weight_kg, @birth_date, NULLIF(LTRIM(RTRIM(@medical_notes)), N''));
+        SET @pet_id = CONVERT(INT, SCOPE_IDENTITY());
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        SET @pet_id = NULL;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.UpdatePet
+    @pet_id INT,
+    @owner_id INT,
+    @name NVARCHAR(100),
+    @species NVARCHAR(50),
+    @breed NVARCHAR(100) = NULL,
+    @weight_kg DECIMAL(5,2) = NULL,
+    @birth_date DATE = NULL,
+    @medical_notes NVARCHAR(MAX) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @owner_id AND role = 'CUSTOMER' AND is_active = 1)
+            THROW 51060, 'Owner must be an active customer account.', 1;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Pets WHERE pet_id = @pet_id AND owner_id = @owner_id)
+            THROW 51061, 'Pet does not exist or does not belong to this customer.', 1;
+
+        UPDATE dbo.Pets
+        SET name = @name,
+            species = @species,
+            breed = NULLIF(LTRIM(RTRIM(@breed)), N''),
+            weight_kg = @weight_kg,
+            birth_date = @birth_date,
+            medical_notes = NULLIF(LTRIM(RTRIM(@medical_notes)), N'')
+        WHERE pet_id = @pet_id AND owner_id = @owner_id;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.DeletePet
+    @pet_id INT,
+    @owner_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Pets WHERE pet_id = @pet_id AND owner_id = @owner_id)
+            THROW 51061, 'Pet does not exist or does not belong to this customer.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.Appointments WHERE pet_id = @pet_id)
+            THROW 51062, 'Cannot delete a pet that already has appointments.', 1;
+
+        DELETE FROM dbo.Pets WHERE pet_id = @pet_id AND owner_id = @owner_id;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- ============== 2. STAFF LOOKUP PROCEDURE ==============
+CREATE OR ALTER PROCEDURE dbo.ListActiveStaffForService
+    @service_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT u.user_id, u.full_name
+    FROM dbo.Users u
+    JOIN dbo.StaffSkills sk ON sk.staff_id = u.user_id
+    WHERE sk.service_id = @service_id AND u.role = 'STAFF' AND u.is_active = 1
+    ORDER BY u.full_name;
+END;
+GO
+
+-- ============== 3. NOTIFICATIONS PROCEDURES ==============
+CREATE OR ALTER PROCEDURE dbo.CreateNotification
+    @user_id INT,
+    @appointment_id INT = NULL,
+    @type VARCHAR(20),
+    @channel VARCHAR(10),
+    @content NVARCHAR(500),
+    @status VARCHAR(10) = 'SENT',
+    @notification_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @notification_id = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        INSERT INTO dbo.Notifications(user_id, appointment_id, type, channel, content, status)
+        VALUES (@user_id, @appointment_id, @type, @channel, @content, ISNULL(@status, 'SENT'));
+        SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        SET @notification_id = NULL;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ListUserNotifications
+    @user_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT notification_id, user_id, appointment_id, type, channel, content, status, created_at
+    FROM dbo.Notifications
+    WHERE user_id = @user_id
+    ORDER BY created_at DESC, notification_id DESC;
+END;
+GO
+
+-- ============== 4. PERMISSIONS FOR APP ROLES & BACKEND LOGIN ==============
+DECLARE @principal SYSNAME;
+DECLARE principal_cursor CURSOR LOCAL FAST_FORWARD FOR
+    SELECT name FROM (VALUES (N'petcare_booking_app'), (N'petcare_payment_app'), (N'petcare_admin_app'), (N'petcare_backend')) p(name)
+    WHERE DATABASE_PRINCIPAL_ID(name) IS NOT NULL;
+
+OPEN principal_cursor;
+FETCH NEXT FROM principal_cursor INTO @principal;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    DECLARE @sql NVARCHAR(MAX) =
+        N'GRANT SELECT ON dbo.Users TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Pets TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Services TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Combos TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.ComboServices TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.StaffSkills TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Shifts TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.BusinessHours TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Rooms TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Appointments TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.AppointmentServices TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.BoardingDetails TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Payments TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Reviews TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.Notifications TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.CreatePet TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.UpdatePet TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.DeletePet TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.ListActiveStaffForService TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.CreateNotification TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.ListUserNotifications TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.BookServiceAppointment TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.BookBoardingAppointment TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.SetAppointmentStatus TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.SubmitReview TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE, REFERENCES ON TYPE::dbo.ServiceBookingItems TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.RecordPayment TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT EXECUTE ON dbo.SetPaymentStatus TO ' + QUOTENAME(@principal) + N';';
+    EXEC sys.sp_executesql @sql;
+    FETCH NEXT FROM principal_cursor INTO @principal;
+END;
+CLOSE principal_cursor;
+DEALLOCATE principal_cursor;
+GO
+
+-- Administration catalog migration. No data reset, trigger disabling, or direct write grants.
+USE PetCare;
+GO
+IF DATABASE_PRINCIPAL_ID(N'petcare_admin_app') IS NULL CREATE ROLE petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminSaveServices
+    @id INT,
+    @name NVARCHAR(100),
+    @description NVARCHAR(500),
+    @category VARCHAR(20),
+    @duration_minutes INT,
+    @price DECIMAL(10,2),
+    @is_active BIT,
+    @saved_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET ANSI_PADDING ON;
+    SET ANSI_WARNINGS ON;
+    SET ARITHABORT ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET NUMERIC_ROUNDABORT OFF;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        IF @id IS NULL
+        BEGIN
+            INSERT dbo.Services (name,description,category,duration_minutes,price,is_active) VALUES (@name,@description,@category,@duration_minutes,@price,@is_active);
+            SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
+        END
+        ELSE
+        BEGIN
+            UPDATE dbo.Services SET name=@name,description=@description,category=@category,duration_minutes=@duration_minutes,price=@price,is_active=@is_active WHERE service_id=@id;
+            IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+            SET @saved_id=@id;
+        END;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminSaveServices TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminDeleteServices @id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        DELETE dbo.Services WHERE service_id=@id;
+        IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminDeleteServices TO petcare_admin_app;
+GRANT SELECT ON dbo.Services TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminSaveCombos
+    @id INT,
+    @name NVARCHAR(100),
+    @description NVARCHAR(500),
+    @price DECIMAL(10,2),
+    @is_active BIT,
+    @saved_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET ANSI_PADDING ON;
+    SET ANSI_WARNINGS ON;
+    SET ARITHABORT ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET NUMERIC_ROUNDABORT OFF;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        IF @id IS NULL
+        BEGIN
+            INSERT dbo.Combos (name,description,price,is_active) VALUES (@name,@description,@price,@is_active);
+            SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
+        END
+        ELSE
+        BEGIN
+            UPDATE dbo.Combos SET name=@name,description=@description,price=@price,is_active=@is_active WHERE combo_id=@id;
+            IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+            SET @saved_id=@id;
+        END;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminSaveCombos TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminDeleteCombos @id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        DELETE dbo.ComboServices WHERE combo_id=@id;
+        DELETE dbo.Combos WHERE combo_id=@id;
+        IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminDeleteCombos TO petcare_admin_app;
+GRANT SELECT ON dbo.Combos TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminSaveRooms
+    @id INT,
+    @room_code NVARCHAR(20),
+    @room_type NVARCHAR(50),
+    @daily_rate DECIMAL(10,2),
+    @status VARCHAR(20),
+    @saved_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET ANSI_PADDING ON;
+    SET ANSI_WARNINGS ON;
+    SET ARITHABORT ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET NUMERIC_ROUNDABORT OFF;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        IF @id IS NULL
+        BEGIN
+            INSERT dbo.Rooms (room_code,room_type,daily_rate,status) VALUES (@room_code,@room_type,@daily_rate,@status);
+            SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
+        END
+        ELSE
+        BEGIN
+            UPDATE dbo.Rooms SET room_code=@room_code,room_type=@room_type,daily_rate=@daily_rate,status=@status WHERE room_id=@id;
+            IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+            SET @saved_id=@id;
+        END;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminSaveRooms TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminDeleteRooms @id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        DELETE dbo.Rooms WHERE room_id=@id;
+        IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminDeleteRooms TO petcare_admin_app;
+GRANT SELECT ON dbo.Rooms TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminSaveShifts
+    @id INT,
+    @staff_id INT,
+    @work_date DATE,
+    @start_time TIME,
+    @end_time TIME,
+    @saved_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET ANSI_PADDING ON;
+    SET ANSI_WARNINGS ON;
+    SET ARITHABORT ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET NUMERIC_ROUNDABORT OFF;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        IF @id IS NULL
+        BEGIN
+            INSERT dbo.Shifts (staff_id,work_date,start_time,end_time) VALUES (@staff_id,@work_date,@start_time,@end_time);
+            SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
+        END
+        ELSE
+        BEGIN
+            UPDATE dbo.Shifts SET staff_id=@staff_id,work_date=@work_date,start_time=@start_time,end_time=@end_time WHERE shift_id=@id;
+            IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+            SET @saved_id=@id;
+        END;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminSaveShifts TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminDeleteShifts @id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        DELETE dbo.Shifts WHERE shift_id=@id;
+        IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminDeleteShifts TO petcare_admin_app;
+GRANT SELECT ON dbo.Shifts TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminSavePets
+    @id INT,
+    @owner_id INT,
+    @name NVARCHAR(100),
+    @species NVARCHAR(50),
+    @breed NVARCHAR(100),
+    @weight_kg DECIMAL(5,2),
+    @birth_date DATE,
+    @medical_notes NVARCHAR(MAX),
+    @saved_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET ANSI_PADDING ON;
+    SET ANSI_WARNINGS ON;
+    SET ARITHABORT ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET NUMERIC_ROUNDABORT OFF;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        IF @id IS NULL
+        BEGIN
+            INSERT dbo.Pets (owner_id,name,species,breed,weight_kg,birth_date,medical_notes) VALUES (@owner_id,@name,@species,@breed,@weight_kg,@birth_date,@medical_notes);
+            SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
+        END
+        ELSE
+        BEGIN
+            UPDATE dbo.Pets SET owner_id=@owner_id,name=@name,species=@species,breed=@breed,weight_kg=@weight_kg,birth_date=@birth_date,medical_notes=@medical_notes WHERE pet_id=@id;
+            IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+            SET @saved_id=@id;
+        END;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminSavePets TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminDeletePets @id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        DELETE dbo.Pets WHERE pet_id=@id;
+        IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminDeletePets TO petcare_admin_app;
+GRANT SELECT ON dbo.Pets TO petcare_admin_app;
+GO
+CREATE OR ALTER PROCEDURE dbo.AdminSetComboServices @combo_id INT, @service_ids NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+        IF ISJSON(@service_ids)<>1 THROW 51102, 'Invalid service list.', 1;
+        IF NOT EXISTS(SELECT 1 FROM OPENJSON(@service_ids)) THROW 51102, 'Combo requires services.', 1;
+        IF EXISTS(SELECT 1 FROM OPENJSON(@service_ids) j LEFT JOIN dbo.Services s ON s.service_id=TRY_CONVERT(INT,j.value)
+                  WHERE s.service_id IS NULL OR s.category='BOARDING' OR s.is_active=0)
+            THROW 51102, 'Combo requires active non-boarding services.', 1;
+        DELETE dbo.ComboServices WHERE combo_id=@combo_id;
+        INSERT dbo.ComboServices(combo_id,service_id)
+            SELECT @combo_id,CONVERT(INT,value) FROM OPENJSON(@service_ids);
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+GRANT EXECUTE ON dbo.AdminSetComboServices TO petcare_admin_app;
+GRANT SELECT ON dbo.ComboServices TO petcare_admin_app;
+GRANT SELECT ON dbo.Users TO petcare_admin_app;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ConfirmCounterCash
+    @payment_id INT,
+    @actor_id INT,
+    @appointment_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC dbo.AcquirePetCareLock;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+            WHERE user_id = @actor_id AND is_active = 1 AND role IN ('STAFF', 'ADMIN')
+        )
+            THROW 51042, 'Invalid cashier.', 1;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Payments p
+            JOIN dbo.Appointments a ON a.appointment_id = p.appointment_id
+            WHERE p.payment_id = @payment_id AND p.appointment_id = @appointment_id AND p.method = 'CASH'
+              AND p.payment_type = 'CHARGE' AND p.status IN ('PENDING', 'PAID')
+              AND a.status NOT IN ('DRAFT', 'CANCELLED', 'NO_SHOW')
+        )
+            THROW 51042, 'Cash payment is no longer payable.', 1;
+
+        EXEC dbo.SetPaymentStatus @payment_id = @payment_id, @status = 'PAID';
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'petcare_payment_app') IS NOT NULL
+    GRANT EXECUTE ON dbo.ConfirmCounterCash TO petcare_payment_app;
+IF DATABASE_PRINCIPAL_ID(N'petcare_backend') IS NOT NULL
+    GRANT EXECUTE ON dbo.ConfirmCounterCash TO petcare_backend;
+GO
+
+-- =========================================================
+-- PetCare - Password reset tokens (Gmail SMTP "Quên mật khẩu")
+-- Incremental migration: safe to re-run on the existing live
+-- PetCare database. Run with a db_owner / sysadmin account.
+-- =========================================================
+USE [PetCare];
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+IF OBJECT_ID('dbo.PasswordResetTokens', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PasswordResetTokens (
+        token_id    INT IDENTITY(1,1) PRIMARY KEY,
+        user_id     INT NOT NULL REFERENCES dbo.Users(user_id),
+        token_hash  CHAR(64) NOT NULL UNIQUE,  -- SHA-256 hex of the raw token mailed to the user
+        expires_at  DATETIME2 NOT NULL,
+        used_at     DATETIME2 NULL,
+        created_at  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+    );
+    CREATE INDEX IX_PasswordResetTokens_UserId ON dbo.PasswordResetTokens(user_id);
+END
+GO
+
+-- Invalidates any still-usable tokens for the user, then issues a fresh one.
+CREATE OR ALTER PROCEDURE dbo.CreatePasswordResetToken
+    @user_id INT,
+    @token_hash CHAR(64),
+    @expires_at DATETIME2
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id AND is_active = 1)
+            THROW 51070, 'Account does not exist or is not active.', 1;
+        DELETE FROM dbo.PasswordResetTokens WHERE user_id = @user_id AND used_at IS NULL;
+        INSERT INTO dbo.PasswordResetTokens(user_id, token_hash, expires_at)
+        VALUES (@user_id, @token_hash, @expires_at);
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- Atomically validates and marks a token used; returns @user_id = NULL when
+-- the token is unknown, already used, or expired so the caller can reject it.
+CREATE OR ALTER PROCEDURE dbo.ConsumePasswordResetToken
+    @token_hash CHAR(64),
+    @user_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @user_id = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        SELECT @user_id = user_id FROM dbo.PasswordResetTokens WITH (UPDLOCK, HOLDLOCK)
+        WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > SYSDATETIME();
+        IF @user_id IS NOT NULL
+            UPDATE dbo.PasswordResetTokens SET used_at = SYSDATETIME() WHERE token_hash = @token_hash;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        SET @user_id = NULL;
+        THROW;
+    END CATCH
+END;
+GO
+
+GRANT EXECUTE ON dbo.CreatePasswordResetToken  TO petcare_admin_app;
+GRANT EXECUTE ON dbo.ConsumePasswordResetToken TO petcare_admin_app;
+GO
+
+-- =========================================================
+-- PetCare - Email verification tokens (Gmail SMTP "xác thực
+-- email khi đăng ký"). Incremental migration: safe to re-run
+-- on the existing live PetCare database. Run with a db_owner
+-- / sysadmin account, NOT petcare_backend.
+-- =========================================================
+USE [PetCare];
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+IF OBJECT_ID('dbo.EmailVerificationTokens', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.EmailVerificationTokens (
+        token_id    INT IDENTITY(1,1) PRIMARY KEY,
+        user_id     INT NOT NULL REFERENCES dbo.Users(user_id),
+        token_hash  CHAR(64) NOT NULL UNIQUE,  -- SHA-256 hex of the raw token mailed to the user
+        expires_at  DATETIME2 NOT NULL,
+        used_at     DATETIME2 NULL,
+        created_at  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+    );
+    CREATE INDEX IX_EmailVerificationTokens_UserId ON dbo.EmailVerificationTokens(user_id);
+END
+GO
+
+-- Invalidates any still-usable tokens for the user, then issues a fresh one.
+CREATE OR ALTER PROCEDURE dbo.CreateEmailVerificationToken
+    @user_id INT,
+    @token_hash CHAR(64),
+    @expires_at DATETIME2
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+            THROW 51071, 'Account does not exist.', 1;
+        DELETE FROM dbo.EmailVerificationTokens WHERE user_id = @user_id AND used_at IS NULL;
+        INSERT INTO dbo.EmailVerificationTokens(user_id, token_hash, expires_at)
+        VALUES (@user_id, @token_hash, @expires_at);
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- Atomically validates and marks a token used; returns @user_id = NULL when
+-- the token is unknown, already used, or expired so the caller can reject it.
+CREATE OR ALTER PROCEDURE dbo.ConsumeEmailVerificationToken
+    @token_hash CHAR(64),
+    @user_id INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @user_id = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        SELECT @user_id = user_id FROM dbo.EmailVerificationTokens WITH (UPDLOCK, HOLDLOCK)
+        WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > SYSDATETIME();
+        IF @user_id IS NOT NULL
+            UPDATE dbo.EmailVerificationTokens SET used_at = SYSDATETIME() WHERE token_hash = @token_hash;
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        SET @user_id = NULL;
+        THROW;
+    END CATCH
+END;
+GO
+
+GRANT EXECUTE ON dbo.CreateEmailVerificationToken  TO petcare_admin_app;
+GRANT EXECUTE ON dbo.ConsumeEmailVerificationToken TO petcare_admin_app;
+-- Login checks whether a pending token exists with a plain SELECT (no
+-- procedure, so this needs a direct table grant unlike the two above).
+GRANT SELECT ON dbo.EmailVerificationTokens TO petcare_admin_app;
+GO
+
+-- =========================================================
+-- PetCare - User Avatar & Banner Media (Cloudinary URLs)
+-- Incremental migration: safe to re-run on the existing live
+-- PetCare database. Keeps dbo.Users and existing account
+-- stored procedures completely untouched.
+-- =========================================================
+USE [PetCare];
+GO
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+IF OBJECT_ID('dbo.UserMedia', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.UserMedia (
+        user_id     INT NOT NULL PRIMARY KEY REFERENCES dbo.Users(user_id) ON DELETE CASCADE,
+        avatar_url  NVARCHAR(500) NULL,
+        banner_url  NVARCHAR(500) NULL,
+        updated_at  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+    );
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.GetUserMedia
+    @user_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT user_id, avatar_url, banner_url, updated_at
+    FROM dbo.UserMedia
+    WHERE user_id = @user_id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.UpsertUserAvatar
+    @user_id INT,
+    @avatar_url NVARCHAR(500) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+            THROW 51051, 'Account does not exist.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = @user_id)
+        BEGIN
+            UPDATE dbo.UserMedia
+            SET avatar_url = @avatar_url,
+                updated_at = SYSDATETIME()
+            WHERE user_id = @user_id;
+        END
+        ELSE
+        BEGIN
+            INSERT INTO dbo.UserMedia (user_id, avatar_url, updated_at)
+            VALUES (@user_id, @avatar_url, SYSDATETIME());
+        END
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.UpsertUserBanner
+    @user_id INT,
+    @banner_url NVARCHAR(500) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+            THROW 51051, 'Account does not exist.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = @user_id)
+        BEGIN
+            UPDATE dbo.UserMedia
+            SET banner_url = @banner_url,
+                updated_at = SYSDATETIME()
+            WHERE user_id = @user_id;
+        END
+        ELSE
+        BEGIN
+            INSERT INTO dbo.UserMedia (user_id, banner_url, updated_at)
+            VALUES (@user_id, @banner_url, SYSDATETIME());
+        END
+        COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK;
+        THROW;
+    END CATCH
+END;
+GO
+
+IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'petcare_admin_app')
+BEGIN
+    GRANT EXECUTE ON dbo.GetUserMedia TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.UpsertUserAvatar TO petcare_admin_app;
+    GRANT EXECUTE ON dbo.UpsertUserBanner TO petcare_admin_app;
+    GRANT SELECT ON dbo.UserMedia TO petcare_admin_app;
+END
+IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'petcare_booking_app')
+BEGIN
+    GRANT EXECUTE ON dbo.GetUserMedia TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.UpsertUserAvatar TO petcare_booking_app;
+    GRANT EXECUTE ON dbo.UpsertUserBanner TO petcare_booking_app;
+    GRANT SELECT ON dbo.UserMedia TO petcare_booking_app;
+END
+IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'petcare_backend')
+BEGIN
+    GRANT EXECUTE ON dbo.GetUserMedia TO petcare_backend;
+    GRANT EXECUTE ON dbo.UpsertUserAvatar TO petcare_backend;
+    GRANT EXECUTE ON dbo.UpsertUserBanner TO petcare_backend;
+    GRANT SELECT ON dbo.UserMedia TO petcare_backend;
+END
+GO
+
+-- Run after the standard PetCare install scripts, on a backup restored for testing first.
+-- Run with the intended database selected. Existing procedures and Java use compatibility views.
+-- Do not rerun the original install scripts on the migrated database.
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
+
+IF @@TRANCOUNT <> 0
+    THROW 51170, 'Run this migration outside an existing transaction.', 1;
+IF OBJECT_ID('dbo.UserTokens','U') IS NOT NULL
+   AND OBJECT_ID('dbo.UserMedia','V') IS NOT NULL
+   AND OBJECT_ID('dbo.BoardingDetails','V') IS NOT NULL
+   AND OBJECT_ID('dbo.Reviews','V') IS NOT NULL
+   AND OBJECT_ID('dbo.EmailVerificationTokens','V') IS NOT NULL
+   AND OBJECT_ID('dbo.PasswordResetTokens','V') IS NOT NULL
+   AND (SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo') AND name<>'sysdiagrams')=14
+BEGIN
+    PRINT 'PetCare already has 14 application tables.';
+    RETURN;
+END;
+
+IF EXISTS (
+    SELECT required.name FROM (VALUES ('Users'),('Pets'),('Services'),('Combos'),
+        ('ComboServices'),('StaffSkills'),('Shifts'),('BusinessHours'),('Rooms'),
+        ('Appointments'),('AppointmentServices'),('BoardingDetails'),('Payments'),
+        ('Reviews'),('Notifications'),('UserMedia'),('EmailVerificationTokens'),('PasswordResetTokens'))
+        required(name)
+    WHERE OBJECT_ID('dbo.'+required.name,'U') IS NULL)
+   OR (SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo') AND name<>'sysdiagrams')<>18
+    THROW 51170, 'Expected the 18 PetCare application tables before migration.', 1;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC dbo.AcquirePetCareLock;
+
+    -- Take exclusive locks on the source tables before copying their rows.
+    DECLARE @locked_rows BIGINT;
+    SELECT @locked_rows=COUNT_BIG(*) FROM dbo.BoardingDetails WITH (TABLOCKX,HOLDLOCK);
+    SELECT @locked_rows=COUNT_BIG(*) FROM dbo.Reviews WITH (TABLOCKX,HOLDLOCK);
+    SELECT @locked_rows=COUNT_BIG(*) FROM dbo.UserMedia WITH (TABLOCKX,HOLDLOCK);
+    SELECT @locked_rows=COUNT_BIG(*) FROM dbo.EmailVerificationTokens WITH (TABLOCKX,HOLDLOCK);
+    SELECT @locked_rows=COUNT_BIG(*) FROM dbo.PasswordResetTokens WITH (TABLOCKX,HOLDLOCK);
+
+    ALTER TABLE dbo.Users ADD avatar_url NVARCHAR(500) NULL, banner_url NVARCHAR(500) NULL,
+        media_updated_at DATETIME2 NULL;
+    ALTER TABLE dbo.Appointments ADD room_id INT NULL REFERENCES dbo.Rooms(room_id),
+        check_in_date DATE NULL, check_out_date DATE NULL,
+        daily_rate_at_booking DECIMAL(10,2) NULL, actual_check_in DATETIME2 NULL,
+        actual_check_out DATETIME2 NULL, review_id INT NULL, rating TINYINT NULL,
+        review_comment NVARCHAR(1000) NULL, review_created_at DATETIME2 NULL;
+
+    CREATE TABLE dbo.UserTokens (
+        token_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+        purpose VARCHAR(18) NOT NULL CHECK (purpose IN ('EMAIL_VERIFICATION','PASSWORD_RESET')),
+        user_id INT NOT NULL REFERENCES dbo.Users(user_id),
+        token_hash CHAR(64) NOT NULL,
+        expires_at DATETIME2 NOT NULL,
+        used_at DATETIME2 NULL,
+        created_at DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        CONSTRAINT UQ_UserTokens_Purpose_Hash UNIQUE (purpose,token_hash)
+    );
+    CREATE INDEX IX_UserTokens_Purpose_User ON dbo.UserTokens(purpose,user_id);
+
+    DECLARE @next_review_id BIGINT=(SELECT COALESCE(CONVERT(BIGINT,MAX(review_id)),0)+1 FROM dbo.Reviews);
+    DECLARE @sequence_sql NVARCHAR(250)=N'CREATE SEQUENCE dbo.PetCareReviewId AS INT START WITH '
+        + CONVERT(NVARCHAR(20),@next_review_id) + N' INCREMENT BY 1;';
+    EXEC sys.sp_executesql @sequence_sql;
+
+    -- Backfill without treating this schema change as a booking update.
+    DISABLE TRIGGER dbo.TR_Appointments_Integrity ON dbo.Appointments;
+    EXEC sys.sp_executesql N'
+        UPDATE u SET avatar_url=m.avatar_url,banner_url=m.banner_url,media_updated_at=m.updated_at
+        FROM dbo.Users u JOIN dbo.UserMedia m ON m.user_id=u.user_id;
+
+        UPDATE a SET room_id=b.room_id,check_in_date=b.check_in_date,check_out_date=b.check_out_date,
+            daily_rate_at_booking=b.daily_rate_at_booking,actual_check_in=b.actual_check_in,
+            actual_check_out=b.actual_check_out
+        FROM dbo.Appointments a JOIN dbo.BoardingDetails b ON b.appointment_id=a.appointment_id;
+
+        UPDATE a SET review_id=r.review_id,rating=r.rating,review_comment=r.comment,review_created_at=r.created_at
+        FROM dbo.Appointments a JOIN dbo.Reviews r ON r.appointment_id=a.appointment_id;
+    ';
+    ENABLE TRIGGER dbo.TR_Appointments_Integrity ON dbo.Appointments;
+
+    INSERT dbo.UserTokens(purpose,user_id,token_hash,expires_at,used_at,created_at)
+    SELECT 'EMAIL_VERIFICATION',user_id,token_hash,expires_at,used_at,created_at FROM dbo.EmailVerificationTokens
+    UNION ALL
+    SELECT 'PASSWORD_RESET',user_id,token_hash,expires_at,used_at,created_at FROM dbo.PasswordResetTokens;
+
+    EXEC sys.sp_executesql N'
+        ALTER TABLE dbo.Appointments ADD
+            CONSTRAINT CK_Appointments_BoardingFields CHECK (
+                (room_id IS NULL AND check_in_date IS NULL AND check_out_date IS NULL
+                    AND daily_rate_at_booking IS NULL AND actual_check_in IS NULL AND actual_check_out IS NULL)
+                OR (appointment_type=''BOARDING'' AND room_id IS NOT NULL AND check_in_date IS NOT NULL
+                    AND check_out_date IS NOT NULL AND check_in_date<check_out_date
+                    AND daily_rate_at_booking IS NOT NULL AND daily_rate_at_booking>=0
+                    AND (actual_check_out IS NULL OR (actual_check_in IS NOT NULL AND actual_check_in<actual_check_out)))),
+            CONSTRAINT CK_Appointments_ReviewFields CHECK (
+                (review_id IS NULL AND rating IS NULL AND review_comment IS NULL AND review_created_at IS NULL)
+                OR (review_id IS NOT NULL AND rating IS NOT NULL AND rating BETWEEN 1 AND 5
+                    AND review_created_at IS NOT NULL AND status=''COMPLETED''));
+        CREATE UNIQUE INDEX UX_Appointments_ReviewId ON dbo.Appointments(review_id) WHERE review_id IS NOT NULL;
+        CREATE INDEX IX_Appointments_Boarding_Room_Date
+            ON dbo.Appointments(room_id,check_in_date,check_out_date) WHERE room_id IS NOT NULL;
+    ';
+
+    -- Preserve existing object-level SELECT grants for the compatibility views.
+    DECLARE @grants NVARCHAR(MAX);
+    IF EXISTS (
+        SELECT 1 FROM sys.database_permissions p
+        WHERE p.class=1 AND p.major_id IN (OBJECT_ID('dbo.UserMedia'),OBJECT_ID('dbo.BoardingDetails'),
+            OBJECT_ID('dbo.Reviews'),OBJECT_ID('dbo.EmailVerificationTokens'),OBJECT_ID('dbo.PasswordResetTokens'))
+          AND (p.minor_id<>0 OR p.state<>'G' OR p.permission_name<>'SELECT'))
+        THROW 51171, 'Review custom permissions on the five source tables before migration.', 1;
+    SELECT @grants=STRING_AGG(CONVERT(NVARCHAR(MAX),
+        N'GRANT SELECT ON dbo.'+QUOTENAME(OBJECT_NAME(p.major_id))+N' TO '+QUOTENAME(u.name)+N';'),NCHAR(10))
+    FROM sys.database_permissions p JOIN sys.database_principals u ON u.principal_id=p.grantee_principal_id
+    WHERE p.class=1 AND p.major_id IN (OBJECT_ID('dbo.UserMedia'),OBJECT_ID('dbo.BoardingDetails'),
+        OBJECT_ID('dbo.Reviews'),OBJECT_ID('dbo.EmailVerificationTokens'),OBJECT_ID('dbo.PasswordResetTokens'));
+
+    DROP TABLE dbo.UserMedia, dbo.BoardingDetails, dbo.Reviews, dbo.EmailVerificationTokens, dbo.PasswordResetTokens;
+
+    EXEC sys.sp_executesql N'CREATE VIEW dbo.BoardingDetails AS
+SELECT appointment_id, room_id, check_in_date, check_out_date, daily_rate_at_booking,
+       actual_check_in, actual_check_out
+FROM dbo.Appointments WHERE room_id IS NOT NULL;';
+
+    EXEC sys.sp_executesql N'CREATE VIEW dbo.Reviews AS
+SELECT review_id, appointment_id, customer_id, rating, review_comment AS comment,
+       review_created_at AS created_at
+FROM dbo.Appointments WHERE review_id IS NOT NULL;';
+
+    EXEC sys.sp_executesql N'CREATE VIEW dbo.UserMedia AS
+SELECT user_id, avatar_url, banner_url, media_updated_at AS updated_at
+FROM dbo.Users WHERE media_updated_at IS NOT NULL;';
+
+    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_BoardingDetails_Insert ON dbo.BoardingDetails INSTEAD OF INSERT AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.Appointments a ON a.appointment_id=i.appointment_id
+               WHERE a.appointment_id IS NULL OR a.appointment_type<>''BOARDING'' OR a.status<>''DRAFT''
+                  OR a.room_id IS NOT NULL OR i.room_id IS NULL)
+       OR EXISTS (SELECT 1 FROM inserted GROUP BY appointment_id HAVING COUNT(*)>1)
+        THROW 51025, ''Boarding details require a draft boarding appointment without a room.'', 1;
+    UPDATE a SET room_id=i.room_id, check_in_date=i.check_in_date, check_out_date=i.check_out_date,
+        daily_rate_at_booking=i.daily_rate_at_booking, actual_check_in=i.actual_check_in,
+        actual_check_out=i.actual_check_out
+    FROM dbo.Appointments a JOIN inserted i ON i.appointment_id=a.appointment_id;
+END;';
+
+    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_Appointments_BoardingQuote ON dbo.Appointments AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.appointment_id=i.appointment_id
+               WHERE d.status<>''DRAFT'' AND EXISTS (
+                   SELECT i.room_id,i.check_in_date,i.check_out_date,i.daily_rate_at_booking
+                   EXCEPT
+                   SELECT d.room_id,d.check_in_date,d.check_out_date,d.daily_rate_at_booking))
+        THROW 51025, ''Published room, dates and rate cannot change.'', 1;
+END;';
+
+    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_Reviews_Insert ON dbo.Reviews INSTEAD OF INSERT AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.Appointments a ON a.appointment_id=i.appointment_id
+               WHERE a.appointment_id IS NULL OR i.customer_id IS NULL OR i.customer_id<>a.customer_id
+                  OR a.status<>''COMPLETED'' OR a.review_id IS NOT NULL OR i.rating IS NULL)
+       OR EXISTS (SELECT 1 FROM inserted GROUP BY appointment_id HAVING COUNT(*)>1)
+        THROW 51044, ''Only the appointment customer may review a completed appointment once.'', 1;
+    UPDATE a SET review_id=NEXT VALUE FOR dbo.PetCareReviewId, rating=i.rating,
+        review_comment=i.comment, review_created_at=COALESCE(i.created_at,SYSDATETIME())
+    FROM dbo.Appointments a JOIN inserted i ON i.appointment_id=a.appointment_id
+    WHERE a.review_id IS NULL;
+    IF @@ROWCOUNT <> (SELECT COUNT(*) FROM inserted)
+        THROW 51044, ''The appointment already has a review.'', 1;
+END;';
+
+    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_UserMedia_Insert ON dbo.UserMedia INSTEAD OF INSERT AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.Users u ON u.user_id=i.user_id
+               WHERE u.user_id IS NULL OR u.media_updated_at IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM inserted GROUP BY user_id HAVING COUNT(*)>1)
+        THROW 51051, ''Media requires an existing user without a media record.'', 1;
+    UPDATE u SET avatar_url=i.avatar_url, banner_url=i.banner_url,
+        media_updated_at=COALESCE(i.updated_at,SYSDATETIME())
+    FROM dbo.Users u JOIN inserted i ON i.user_id=u.user_id
+    WHERE u.media_updated_at IS NULL;
+    IF @@ROWCOUNT <> (SELECT COUNT(*) FROM inserted)
+        THROW 51051, ''The user already has a media record.'', 1;
+END;';
+
+    EXEC sys.sp_executesql N'CREATE VIEW dbo.EmailVerificationTokens AS
+SELECT token_id, user_id, token_hash, expires_at, used_at, created_at
+FROM dbo.UserTokens WHERE purpose=''EMAIL_VERIFICATION'';';
+
+    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_EmailVerificationTokens_Insert ON dbo.EmailVerificationTokens INSTEAD OF INSERT AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.UserTokens(purpose,user_id,token_hash,expires_at,used_at,created_at)
+    SELECT ''EMAIL_VERIFICATION'',user_id,token_hash,expires_at,used_at,COALESCE(created_at,SYSDATETIME())
+    FROM inserted;
+END;';
+
+    EXEC sys.sp_executesql N'CREATE VIEW dbo.PasswordResetTokens AS
+SELECT token_id, user_id, token_hash, expires_at, used_at, created_at
+FROM dbo.UserTokens WHERE purpose=''PASSWORD_RESET'';';
+
+    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_PasswordResetTokens_Insert ON dbo.PasswordResetTokens INSTEAD OF INSERT AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.UserTokens(purpose,user_id,token_hash,expires_at,used_at,created_at)
+    SELECT ''PASSWORD_RESET'',user_id,token_hash,expires_at,used_at,COALESCE(created_at,SYSDATETIME())
+    FROM inserted;
+END;';
+
+    IF @grants IS NOT NULL EXEC sys.sp_executesql @grants;
+    EXEC sys.sp_executesql N'EXEC dbo.AssertPetCareIntegrity;';
+    IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo') AND name<>'sysdiagrams')<>14
+        THROW 51172, 'Expected 14 application tables after migration.', 1;
+
+    COMMIT;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK;
+    THROW;
+END CATCH;
+
+SELECT name AS application_table FROM sys.tables
+WHERE schema_id=SCHEMA_ID('dbo') AND name<>'sysdiagrams'
+ORDER BY name;
+
+GO

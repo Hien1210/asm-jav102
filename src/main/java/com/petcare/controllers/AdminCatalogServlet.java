@@ -103,7 +103,7 @@ public abstract class AdminCatalogServlet extends HttpServlet {
             case 51002 -> "Chủ thú cưng phải có vai trò khách hàng.";
             case 51003 -> "Ca làm việc phải thuộc nhân viên.";
             case 229 -> "Ứng dụng chưa được cấp quyền quản lý dữ liệu này. Liên hệ quản trị cơ sở dữ liệu.";
-            case 2812 -> "Chưa cài đặt chức năng quản trị trong cơ sở dữ liệu. Cần áp dụng migration admin_catalog.sql.";
+            case 2812 -> "Chưa cài đặt chức năng quản trị trong cơ sở dữ liệu. Vui lòng kiểm tra các thủ tục quản trị trong cấu hình SQL Server.";
             case 51101 -> "Dữ liệu không tồn tại hoặc đã bị xóa.";
             case 51102 -> "Combo cần ít nhất một dịch vụ đang hoạt động và không thuộc lưu trú.";
             default -> "Không thể lưu hoặc tải dữ liệu. Vui lòng thử lại.";

@@ -717,3 +717,66 @@ SQL Server đã xác minh bản sao lưu trước khi đổi schema tại `F:\Mi
 ### Thiết kế lại slide công nghệ trong Canva — 10/12/2026
 
 Chỉnh trực tiếp slide 24 của bản Canva gốc. Giữ danh mục công nghệ, logo FPT Polytechnic, nền và số trang. Sắp xếp nội dung thành năm khối có thể chỉnh sửa với tiêu đề xanh–cam. Đã kiểm tra bố cục và trạng thái lưu trên slide 24/60.
+
+### Chỉnh nội dung hạn chế trên slide 58 — 10/12/2026
+
+Cập nhật cột Hạn chế trong Canva để nêu rõ ba điểm: thanh toán online ở mức mô phỏng, bản demo chạy trong môi trường phát triển và chưa có nhắc lịch tự động trước giờ hẹn. Đã kiểm tra nội dung, bố cục và trạng thái lưu.
+
+Cập nhật cột Kết quả đạt được trên slide 58 theo ba vai trò: khách hàng đặt và theo dõi lịch, nhân viên cập nhật tiến độ và thu tiền mặt, quản trị viên quản lý tài khoản, dịch vụ, phòng và ca làm. Đã kiểm tra cả ba ý vừa khung và Canva đã lưu.
+
+### Lưu bộ script SQL vào src/main/database — 10/12/2026
+
+Đã sao chép 12 script SQL từ thư mục `database/` ở gốc dự án vào `src/main/database/`, gồm schema `petcare.sql`, migration `petcare_14_tables.sql` và dữ liệu mẫu `petcare_sample_data.sql`. Đã đối chiếu SHA-256 của từng tệp với bản gốc.
+
+### Gộp bộ SQL thành hai file — 10/12/2026
+
+Thư mục `src/main/database/` có `petcare.sql` để cài schema 14 bảng cùng thủ tục và phân quyền, và `petcare_sample_data.sql` để nạp tài khoản, danh mục, lịch làm và dữ liệu giao dịch demo. Chạy file schema trên database trống trước. Kiểm tra trên SQL Server Express với database tạm xác nhận schema có 14 bảng và nạp seed hai lần cho cùng số bản ghi, đạt kiểm tra toàn vẹn.
+
+### Đặt hai file SQL vào thư mục database ở gốc dự án — 10/12/2026
+
+Đã chuyển hai file SQL đã kiểm thử sang `database/petcare.sql` và `database/petcare_sample_data.sql`. Đã đối chiếu SHA-256 khi chuyển, bỏ các script SQL rời đã được gộp và giữ các sơ đồ ERD. Chạy file schema trên database trống trước, rồi chạy file mẫu.
+
+### Ghi thông tin demo ở đầu file SQL — 10/12/2026
+
+Đã thêm phần tóm tắt tài khoản đăng nhập và dữ liệu demo ở đầu `database/petcare_sample_data.sql`.
+
+### Soạn chi tiết thực thể PetCare — 10/12/2026
+
+Bổ sung bản nội dung mục 3.3 trong docs/PETCARE_ENTITY_DICTIONARY.md, đối chiếu đủ 14 bảng vật lý trong database/petcare.sql, gồm PK, FK, thuộc tính và ràng buộc chính. Ghi rõ năm view tương thích sau hợp nhất. Chưa chèn được vào báo cáo trực tuyến do Google Docs hết thời gian kết nối.
+
+### Định dạng chi tiết thực thể theo ảnh mẫu — 10/12/2026
+
+Đổi mục 3.3 sang 14 bảng riêng theo từng thực thể, gồm 105 thuộc tính với ba cột Thuộc tính, Kiểu dữ liệu và Mô tả. Bản HTML trong docs/PetCare-ChiTietThucThe.html dùng tiêu đề phân cấp và đường viền bảng theo ảnh mẫu. Bản Markdown đồng bộ tại docs/PETCARE_ENTITY_DICTIONARY.md. Google Docs tiếp tục hết thời gian kết nối nên chưa chèn vào bản trực tuyến.
+
+### Chèn 14 bảng chi tiết thực thể vào Google Docs — 10/12/2026
+
+Đã chèn mục 3.3 ngay sau ERD và trước chương 4. Mỗi thực thể có tiêu đề xanh và bảng viền đen gồm Thuộc tính, Kiểu dữ liệu, Mô tả theo ảnh mẫu. Đối chiếu và sửa các cột thời điểm dùng DATETIME2 trong bản chuẩn bị. Đã làm mới mục lục và kiểm tra bản PDF.
+
+### Bổ sung sơ đồ hoạt động và chú tích giao diện — 10/12/2026
+
+Mục 2.4 gồm sơ đồ đặt lịch có sẵn và bảy sơ đồ mới về đăng nhập, đăng ký và xác thực, đổi mật khẩu, đặt lại mật khẩu, hủy lịch, thu tiền và đánh giá. Mục 4.4 có mười bảng Description, Input, Process, Output, Role theo mẫu, gồm bảng riêng cho chín nhóm màn hình và bảng cho bộ ảnh tổng hợp. Đã cập nhật mục lục, kiểm tra mẫu sơ đồ và bảng trực tiếp trong Google Docs. Xuất PDF hết thời gian nên kiểm tra bố cục trên tài liệu trực tuyến.
+
+## 10/12/2026 - Báo cáo PetCare
+
+- Thay tám sơ đồ trong mục 2.4 của Google Docs bằng sơ đồ hoạt động hai làn theo vai trò và hệ thống. Giữ các tiêu đề 2.4.1–2.4.8 và phần mô tả luồng đặt lịch.
+- Căn tiêu đề cùng trang với sơ đồ, cập nhật mục lục và kiểm tra các sơ đồ nằm ở trang 15–22.
+
+### Khôi phục PetCare trên Tomcat cổng 8080
+
+- Log Tomcat ghi nhận `NoClassDefFoundError: jakarta/mail/MessagingException` khi khởi tạo `AuthFilter`. Context gốc khởi động thất bại nên `http://localhost:8080/` trả 404.
+- `conf/Catalina/localhost/ROOT.xml` nạp thư viện từ `target/petcare/WEB-INF/lib` của Maven. Chạy Maven `package` nếu thư mục này chưa có hoặc cần cập nhật dependency. SmartTomcat có thể ghi lại `ROOT.xml` khi khởi động từ IDE.
+- Đã khởi động lại Tomcat với cấu hình này và xác nhận `/`, `/home` và `/login` đều trả HTTP 200.
+
+### Giải phóng cổng cho SmartTomcat
+
+- Bản Tomcat chạy nền từ lần kiểm tra trước giữ cả cổng HTTP `8080` và cổng shutdown `8005`. Đã dừng bản đó bằng `catalina.bat stop`.
+- SmartTomcat đã tạo lại `ROOT.xml`. Đã bổ sung các JAR runtime còn thiếu từ `target/petcare/WEB-INF/lib` vào `F:/asm-jav102/lib` để Tomcat nạp qua `CATALINA_BASE`. Thư mục này nằm trong Git ignore. Khi đổi phiên bản dependency, cập nhật các JAR tương ứng trong thư mục này.
+- Đã chạy thử với `ROOT.xml` do SmartTomcat tạo. Ba đường dẫn `/`, `/home` và `/login` đều trả HTTP 200. Sau đó đã dừng bản chạy thử và xác nhận cả hai cổng đã trống để chạy từ IntelliJ.
+
+### Danh mục dịch vụ trên trang chủ lấy từ SQL Server — 10/12/2026
+
+- Thẻ trên `/home` và `/trang-chu` lấy dịch vụ đang mở, combo có thành phần đủ điều kiện đặt và phòng không bảo trì qua các DAO của luồng đặt lịch. Giá, mô tả, thời lượng dịch vụ, thành phần combo và loại phòng lấy từ database. Bộ lọc Grooming & Spa dùng nhóm GROOMING trong cơ sở dữ liệu.
+- Bỏ đánh giá và giá theo cân nặng viết cứng trên thẻ. Báo trạng thái rõ ràng khi danh mục rỗng hoặc truy vấn thất bại. `/index.jsp` truy cập trực tiếp chuyển về `/home`.
+- Kiểm tra trên Tomcat riêng, cả `/home`, `/` và `/index.jsp` trả HTTP 200 và hiển thị 8 thẻ từ database. Đóng gói WAR thành công. Surefire 3.5.6 chạy 112 test, 109 đạt và 3 test tích hợp bỏ qua.
+
+- Liên kết đặt lịch trên thẻ trang chủ chỉ truyền tab đặt lịch, bỏ `comboId` và `roomId` khỏi URL. Khách chọn combo hoặc phòng trong biểu mẫu. Kiểm tra mã trang chủ không chứa tham số ID và đóng gói WAR thành công.

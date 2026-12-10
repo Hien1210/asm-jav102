@@ -133,7 +133,7 @@ public class UserMediaDAOImpl implements UserMediaDAO {
             }
             if (e.getErrorCode() == 208) {
                 throw new SQLException(
-                        "Bảng dbo.UserMedia chưa tồn tại trong cơ sở dữ liệu. Vui lòng chạy script database/petcare_user_media.sql.",
+                        "Thiếu đối tượng dbo.UserMedia trong cơ sở dữ liệu. Vui lòng kiểm tra bản cài đặt PetCare trên SQL Server.",
                         e.getSQLState(), e.getErrorCode(), e);
             }
             throw e;

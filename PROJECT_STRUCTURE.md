@@ -10,7 +10,7 @@
 - DangXuatServlet.java
 - DanhGiaServlet.java (`/customer/danh-gia`) — xem lịch hoàn thành chờ đánh giá, gửi đánh giá 1-5 sao qua `dbo.SubmitReview`, xem lịch sử đánh giá.
 - DatLichServlet.java (`/customer/dat-lich`) — thêm thú cưng nhanh, đặt dịch vụ lẻ, đặt nhiều dịch vụ, đặt gói Combo (`dbo.BookServiceAppointment`) và đặt phòng lưu trú (`dbo.BookBoardingAppointment`), hiển thị giờ mở cửa & ca trực nhân viên.
-- HomeServlet.java (`/home`, `/trang-chu`, `/dat-lich`) — trang chủ, nạp đánh giá thật từ DB (fallback dữ liệu mẫu), chuyển `/dat-lich` về `/customer/dat-lich`.
+- HomeServlet.java (`/home`, `/trang-chu`, `/dat-lich`) — trang chủ, nạp danh mục từ `dbo.Services`, `dbo.Combos`, `dbo.ComboServices` và `dbo.Rooms` qua các DAO của luồng đặt lịch. Nạp đánh giá thật từ DB (fallback dữ liệu mẫu) và chuyển `/dat-lich` về `/customer/dat-lich`.
 - LichHenKhachHangServlet.java (`/customer/lich-hen`) — danh sách lịch hẹn của khách hàng, lọc theo trạng thái/loại, chi tiết dịch vụ/lưu trú/thanh toán và hủy lịch (`dbo.SetAppointmentStatus`).
 - LichHenNhanVienServlet.java
 - LichLamViecServlet.java
@@ -28,7 +28,7 @@
 - QuanLyThuCungServlet.java (`/customer/thu-cung`) — CRUD đầy đủ thú cưng của khách hàng (tên, loài, giống, cân nặng, ngày sinh, ghi chú sức khỏe).
 - RegisterServlet.java
 - ThanhToanServlet.java (`/customer/thanh-toan`) — xem hóa đơn còn nợ, khởi tạo thanh toán `CASH`/`ONLINE` idempotent (`dbo.RecordPayment`), xác nhận giao dịch `ONLINE` (`PAID`) hoặc hủy yêu cầu `PENDING` (`FAILED`) qua `dbo.SetPaymentStatus`, lịch sử giao dịch & hoàn tiền.
-- ThuTienMatServlet.java (`/staff/thu-tien`) — tra khoản tiền mặt chờ thu theo mã lịch và xác nhận qua `dbo.ConfirmCounterCash` trong `database/petcare_counter_cash.sql`.
+- ThuTienMatServlet.java (`/staff/thu-tien`) — tra khoản tiền mặt chờ thu theo mã lịch và xác nhận qua `dbo.ConfirmCounterCash` trong `database/petcare.sql`.
 - ThongBaoServlet.java (`/customer/thong-bao`) — lịch sử thông báo của khách hàng theo loại (`dbo.Notifications`).
 - TrangChuServlet.java
 
@@ -122,16 +122,10 @@
 
 ## database
 
-- `database/petcare.sql` — schema v2 gốc + triggers toàn vẹn + stored procedures cốt lõi.
-- `database/petcare_sample_data.sql` — dữ liệu demo cho PetCare cục bộ. Chạy sau khi cài schema và các migration. Bổ sung danh mục dịch vụ, combo, phòng và dữ liệu lưu trú cho tài khoản `khach.demo@petcare.example`. Có thể chạy lại mà không tạo dữ liệu mẫu trùng.
-- `database/petcare_accounts.sql` — stored procedures quản lý tài khoản & role `petcare_admin_app`.
-- `database/petcare_booking_demo.sql` — thủ tục đặt lịch cơ bản & seed ban đầu.
-- `database/grant_auth_permissions.sql` — cấp quyền bổ sung & tài khoản mẫu ADMIN/STAFF.
-- `database/petcare_customer_features.sql` — migration tăng dần (idempotent) cho đầy đủ chức năng `CUSTOMER`: `CreatePet` (hỗ trợ `medical_notes`), `UpdatePet`, `DeletePet`, `CreateNotification`, `ListUserNotifications`, cấp quyền `SELECT`/`EXECUTE` và seed dữ liệu mẫu (dịch vụ, combo, phòng lưu trú, giờ mở cửa, kỹ năng & ca trực nhân viên).
-- `database/petcare_password_reset.sql` — bảng `dbo.PasswordResetTokens` + `CreatePasswordResetToken`/`ConsumePasswordResetToken` cho tính năng quên mật khẩu qua email. **Đã áp dụng DB chính.**
-- `database/petcare_email_verification.sql` — bảng `dbo.EmailVerificationTokens` + `CreateEmailVerificationToken`/`ConsumeEmailVerificationToken` cho xác thực email khi đăng ký. Chưa áp dụng DB chính (chờ duyệt).
-- `database/petcare_user_media.sql` — bảng `dbo.UserMedia` (`user_id`, `avatar_url`, `banner_url`) + 3 stored procedure (`GetUserMedia`, `UpsertUserAvatar`, `UpsertUserBanner`). Đã áp dụng trên SQL Server cục bộ (`localhost\SQLEXPRESS`).
-- `database/petcare_14_tables.sql` — bước cuối sau khi cài schema và các script bổ sung. Chuyển media vào `Users`, thông tin lưu trú và đánh giá vào `Appointments`, hai loại token vào `UserTokens`. Năm tên cũ được dùng làm view để thủ tục và DAO hiện có tiếp tục truy cập dữ liệu. Đã áp dụng trên `PetCare` cục bộ ngày 10/12/2026. Với database đã chuyển đổi, chỉ chạy lại migration 14 bảng khi cần xác nhận trạng thái.
+- `database/petcare.sql` — chạy trước trên database trống để cài PetCare với 14 bảng, các view tương thích, trigger, thủ tục và phân quyền.
+- `database/petcare_sample_data.sql` — chạy sau để nạp tài khoản, danh mục, ca trực, lịch lưu trú, thanh toán và đánh giá mẫu. Có thể chạy lại mà không sinh dữ liệu mẫu trùng.
+
+Dùng `sqlcmd -b -f 65001` để dừng khi gặp lỗi và đọc đúng tiếng Việt. Các sơ đồ ERD nằm cùng thư mục.
 
 ## Kiểm thử (cập nhật 2026-11-19)
 
@@ -180,7 +174,7 @@ The singular controller package was removed. Existing servlet URL mappings are u
 - `daos/AdminCatalogDAO.java`: đọc danh sách/chi tiết, gọi procedure ghi và transaction combo.
 - `controllers/AdminCatalogServlet.java` và 5 `QuanLy*Servlet`: `/admin/dich-vu`, `/admin/combo`, `/admin/phong`, `/admin/ca-lam-viec`, `/admin/thu-cung`.
 - `WEB-INF/views/admin/catalog.jsp`, `assets/css/admin.css`, `assets/js/admin.js`: giao diện quản trị chung; JSP admin cũ redirect.
-- `database/admin_catalog.sql`: migration 11 procedure + quyền EXECUTE/SELECT cho role admin, chưa áp dụng DB chính (chờ duyệt).
+- `database/petcare.sql`: migration 11 procedure + quyền EXECUTE/SELECT cho role admin, chưa áp dụng DB chính (chờ duyệt).
 - `scripts/test-admin.ps1`, `scripts/test-admin-accounts.ps1`: test HTTP trên QA. Test JUnit mới: AdminModuleTest, AdminCatalogServletTest, AdminCatalogIntegrationTest (opt-in).
 - Chi tiết phạm vi, triển khai và kết quả: `docs/ADMIN.md`. 27/27 JUnit và 82/82 HTTP PASS trên database QA riêng.
 
@@ -226,14 +220,14 @@ The singular controller package was removed. Existing servlet URL mappings are u
 ## Quên mật khẩu qua Gmail SMTP — 20/11/2026
 - Thêm Jakarta Mail (`jakarta.mail-api` 2.1.3 + `angus-mail` 2.0.3) vào `pom.xml`; cấu hình `mail.smtp.*` qua `ConfigUtil` (placeholder trong `application.properties`, giá trị thật trong `application-local.properties` git-ignored).
 - `QuenMatKhauServlet` (`/quen-mat-khau`), `DatLaiMatKhauServlet` (`/dat-lai-mat-khau`), `quenMatKhau.jsp`, `datLaiMatKhau.jsp`; link "Quên mật khẩu?" trên `login.jsp` đã nối đúng (trước đó trỏ về chính nó).
-- `AuthService.requestPasswordReset`/`resetPasswordWithToken`, `PasswordResetDAO`/`PasswordResetDAOImpl`, `MailUtil`; token SHA-256, hết hạn 15 phút, dùng 1 lần. `database/petcare_password_reset.sql` (đã áp dụng DB chính 20/11/2026).
+- `AuthService.requestPasswordReset`/`resetPasswordWithToken`, `PasswordResetDAO`/`PasswordResetDAOImpl`, `MailUtil`; token SHA-256, hết hạn 15 phút, dùng 1 lần. `database/petcare.sql` (đã áp dụng DB chính 20/11/2026).
 - Test mới: 5 test trong `AuthServiceTest` (mail sender giả, không gọi mạng thật). Maven 87 test: 84 đạt, 3 tích hợp bỏ qua; build WAR đạt.
 - Chi tiết và giới hạn đã biết: docs/PASSWORD_RESET.md.
 
 ## Xác thực email khi đăng ký — 20/11/2026
 - `registerCustomer` gửi email xác thực sau khi tạo tài khoản (không đổi `is_active`/procedure cũ); gửi mail trước, chỉ lưu token nếu gửi thành công — tránh khoá tài khoản vĩnh viễn khi Gmail SMTP lỗi.
 - `AuthService.authenticate` chặn đăng nhập khi còn token xác thực chưa dùng/chưa hết hạn (24 giờ); `XacThucEmailServlet` (`/xac-thuc-email`) tiêu thụ token, redirect về `/login` (tái dùng alert có sẵn, không JSP mới).
-- `EmailVerificationDAO`/`EmailVerificationDAOImpl`, `database/petcare_email_verification.sql` (bảng + 2 procedure độc lập, không đụng `Users`/procedure cũ; chưa áp dụng DB chính). `hasPendingVerification` fail-open (không throw) nếu DB/migration chưa sẵn sàng.
+- `EmailVerificationDAO`/`EmailVerificationDAOImpl`, `database/petcare.sql` (bảng + 2 procedure độc lập, không đụng `Users`/procedure cũ; chưa áp dụng DB chính). `hasPendingVerification` fail-open (không throw) nếu DB/migration chưa sẵn sàng.
 - Test mới: 6 test trong `AuthServiceTest`. Maven 93 test: 90 đạt, 3 tích hợp bỏ qua; build WAR đạt.
 - Chi tiết và giới hạn đã biết: docs/EMAIL_VERIFICATION.md.
 
@@ -255,7 +249,7 @@ The singular controller package was removed. Existing servlet URL mappings are u
 
 ## Tích hợp Cloudinary & Trình chỉnh sửa Avatar / Banner hồ sơ — 21/11/2026
 - `CloudinaryUtil` (thuần JDK `HttpClient` + ký SHA-1, không cần thêm thư viện ngoài), `UserMediaDAO`/`UserMediaDAOImpl`, `ProfileMediaServlet` (`/profile/media`, `@MultipartConfig` 8 MB), mở rộng `Users`/`SessionUtil`/`ProfileServlet`/`LoginServlet` giữ nguyên bảo toàn media qua `AuthFilter`.
-- `database/petcare_user_media.sql` (bảng `dbo.UserMedia` + 3 SP độc lập không đụng `dbo.Users`, đã áp dụng trên `localhost\SQLEXPRESS`). Cấu hình Cloudinary đặt ở `application-local.properties` và SmartTomcat `.idea/workspace.xml` (đều git-ignored), mẫu ở `application.properties`.
+- `database/petcare.sql` (bảng `dbo.UserMedia` + 3 SP độc lập không đụng `dbo.Users`, đã áp dụng trên `localhost\SQLEXPRESS`). Cấu hình Cloudinary đặt ở `application-local.properties` và SmartTomcat `.idea/workspace.xml` (đều git-ignored), mẫu ở `application.properties`.
 - `assets/js/profile-media-editor.js` (`?v=2`), `assets/css/profile.css` (`?v=4`), `profile.jsp`, `customerNav.jspf`, `index.jsp`: nút đổi avatar & ảnh bìa kèm trình cắt ảnh chi tiết (kéo thả, cuộn chuột thu phóng, zoom 100–300%, xoay ±90° & xoay mịn ±45°, lật ngang/dọc, dịch chuyển từng px bằng nút/phím mũi tên, chỉnh độ sáng/tương phản, xem trước trực tiếp, khôi phục mặc định) và đồng bộ avatar lên thanh điều hướng.
 - Kiểm thử: 5 test mới trong `CloudinaryUtilTest` (tổng 104 test: 101 đạt, 3 tích hợp bỏ qua; build WAR đạt), E2E upload ảnh thật lên Cloudinary `dut8qxmt` (CDN HTTP 200) + lưu/đọc `dbo.UserMedia` + dọn sạch ảnh test, và kiểm thử trực quan hộp thoại cắt Avatar/Banner trên trình duyệt.
 
