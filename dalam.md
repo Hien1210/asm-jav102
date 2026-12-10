@@ -1,5 +1,10 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Khôi phục tự dò `application-local.properties` trong `ConfigUtil` sau khi pull `d1c40ed` — 10/12/2026
+
+- **Nguyên nhân**: Sau khi pull nhánh mới `d1c40ed`, `ConfigUtil.java` quay về bản chỉ tìm `application-local.properties` theo thư mục làm việc hiện tại (`user.dir`). Khi chạy SmartTomcat từ IntelliJ không đặt `-Dpetcare.config`, ứng dụng rơi về `application.properties` (`localhost:1433`, `CHANGE_ME`) và kích hoạt circuit breaker (`Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`).
+- **Đã xử lý**: Khôi phục hàm `resolveExternalPath(...)` trong `ConfigUtil.java` (tự động dò `application-local.properties` ngược tối đa 12 cấp từ `CodeSource` vì `WebappClassLoader` của Tomcat 10.1 trả về URL tới tận file `WEB-INF/classes/com/petcare/utils/ConfigUtil.class`, sâu 9 cấp so với thư mục gốc dự án), khai báo tường minh `<directory>target</directory>` / `<outputDirectory>target/classes</outputDirectory>` trong `pom.xml`, biên dịch lại `target/classes` và xác nhận `bunnny.tail1f20d2.ts.net:1433` đang online (`TcpTestSucceeded = True`).
+
 ## Xử lý lỗi cache Maven `angus-mail:2.0.3` — 28/11/2026
 
 - Kiểm tra lỗi `Cannot resolve org.eclipse.angus:angus-mail:2.0.3` khi Sync Maven trong IntelliJ: `pom.xml` hợp lệ, nguyên nhân do tải `angus-mail-2.0.3.jar` bị `Read timed out` tới `repo.maven.apache.org:443`, để lại file cache lỗi `C:\Users\ADMIN\.m2\repository\org\eclipse\angus\angus-mail\2.0.3\angus-mail-2.0.3.jar.lastUpdated`.
