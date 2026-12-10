@@ -123,6 +123,7 @@
 ## database
 
 - `database/petcare.sql` — schema v2 gốc + triggers toàn vẹn + stored procedures cốt lõi.
+- `database/petcare_sample_data.sql` — dữ liệu demo cho PetCare cục bộ. Chạy sau khi cài schema và các migration. Bổ sung danh mục dịch vụ, combo, phòng và dữ liệu lưu trú cho tài khoản `khach.demo@petcare.example`. Có thể chạy lại mà không tạo dữ liệu mẫu trùng.
 - `database/petcare_accounts.sql` — stored procedures quản lý tài khoản & role `petcare_admin_app`.
 - `database/petcare_booking_demo.sql` — thủ tục đặt lịch cơ bản & seed ban đầu.
 - `database/grant_auth_permissions.sql` — cấp quyền bổ sung & tài khoản mẫu ADMIN/STAFF.
@@ -130,6 +131,7 @@
 - `database/petcare_password_reset.sql` — bảng `dbo.PasswordResetTokens` + `CreatePasswordResetToken`/`ConsumePasswordResetToken` cho tính năng quên mật khẩu qua email. **Đã áp dụng DB chính.**
 - `database/petcare_email_verification.sql` — bảng `dbo.EmailVerificationTokens` + `CreateEmailVerificationToken`/`ConsumeEmailVerificationToken` cho xác thực email khi đăng ký. Chưa áp dụng DB chính (chờ duyệt).
 - `database/petcare_user_media.sql` — bảng `dbo.UserMedia` (`user_id`, `avatar_url`, `banner_url`) + 3 stored procedure (`GetUserMedia`, `UpsertUserAvatar`, `UpsertUserBanner`). Đã áp dụng trên SQL Server cục bộ (`localhost\SQLEXPRESS`).
+- `database/petcare_14_tables.sql` — bước cuối sau khi cài schema và các script bổ sung. Chuyển media vào `Users`, thông tin lưu trú và đánh giá vào `Appointments`, hai loại token vào `UserTokens`. Năm tên cũ được dùng làm view để thủ tục và DAO hiện có tiếp tục truy cập dữ liệu. Đã áp dụng trên `PetCare` cục bộ ngày 10/12/2026. Với database đã chuyển đổi, chỉ chạy lại migration 14 bảng khi cần xác nhận trạng thái.
 
 ## Kiểm thử (cập nhật 2026-11-19)
 
