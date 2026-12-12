@@ -639,3 +639,29 @@ Theo yêu cầu người dùng: kiểm tra nhánh nào "làm việc" nhiều đ�
 - Theo yêu cầu mới, cả hai email giờ gửi mã OTP 6 chữ số để nhập trên web, không gửi liên kết chứa token. Xác thực email hiệu lực 24 giờ; đặt lại mật khẩu hiệu lực 15 phút. OTP băm SHA-256 theo mục đích và user ID trước khi lưu; mỗi mã chỉ dùng một lần.
 - Migration `database/petcare_email_otp.sql` thêm bộ đếm số lần sai và hai procedure tiêu thụ mã: sau 5 lần sai phải yêu cầu mã mới; gửi lại tối thiểu cách nhau 60 giây. Đăng nhập tiếp tục bị chặn khi mã xác thực email chưa dùng, kể cả khi mã đã hết hạn, để người dùng yêu cầu gửi lại. Email là bắt buộc khi đăng ký.
 - Đã thêm form nhập OTP tại `/xac-thuc-email` và `/dat-lai-mat-khau`, nút gửi lại mã xác thực, và thông báo chung khi yêu cầu đặt lại mật khẩu. `mvn package` thành công: 119 test, 0 lỗi, 3 test tích hợp bỏ qua; SQL script qua bước parse-only trên SQL Server cục bộ. Chưa chạy migration trên database dùng chung, chưa gửi Gmail thật hoặc kiểm thử HTTP với DB thật; phải chạy migration bằng db_owner trước khi deploy mã mới.
+
+## Kiểm tra commit các nhánh ngày 12/12/2026
+
+- Đã cập nhật các nhánh remote bằng `git fetch --prune origin` và đối chiếu ngày commit theo múi giờ `+07:00` trong khoảng 00:00–24:00 ngày 12/12/2026. Chỉ `origin/GiaHung` có hai commit: `4499142` lúc 10:23 và `3206c04` lúc 11:17; `Chitien`, `PhungBao`, `Thanhhien`, `bao`, `hung`, `main` không có commit mang ngày này tại thời điểm kiểm tra.
+- Thay đổi nguồn đáng chú ý trên `GiaHung`: thêm `ThuCungServlet` cho `/customer/thu-cung`, sửa cách gọi `ConfirmCounterCash` trong `PaymentDAOImpl`, thêm `CustomerCsrfFilter` và token cho các form POST khu khách hàng; bổ sung `docs/TEST_PLAN.md` và ghi chép kết quả kiểm thử trong `dalam.md`.
+- Hai commit cũng đưa vào `conf/Catalina/localhost/ROOT.xml` với đường dẫn JAR theo máy cá nhân, log Tomcat và nhiều Java JSP sinh tự động dưới `work/`; đây là tệp cấu hình/runtime cần rà riêng nếu tích hợp. `Thanhhien` hiện có `ThuCungKhachHangServlet` cùng URL `/customer/thu-cung`, nên phải xử lý trùng mapping khi merge `GiaHung`.
+- Lần này chỉ kiểm tra lịch sử và diff Git; chưa merge nhánh, chưa tự chạy test hoặc xác minh lại các kết quả HTTP/DB được ghi trong tài liệu của `GiaHung`.
+
+## Trạng thái thanh toán Online — kiểm tra mã nguồn 12/12/2026
+
+- Nhánh `Thanhhien` có trang `/customer/thanh-toan`, lưu giao dịch `ONLINE`/`CASH`, theo dõi trạng thái `PENDING`/`PAID`/`FAILED` và lịch sử qua `PaymentService`, `PaymentDAOImpl`, `dbo.RecordPayment`, `dbo.SetPaymentStatus`.
+- Chưa tích hợp cổng thanh toán thực (VNPay/MoMo/ZaloPay/...): mã `PC-ONL-*` do ứng dụng tự sinh; không có yêu cầu tạo giao dịch tới nhà cung cấp hoặc callback/webhook xác minh thanh toán. Khách có thể tự bấm xác nhận, và tùy chọn xác nhận Online ngay trong một bước đang được chọn mặc định trên giao diện. Vì vậy `PAID` ở luồng này không chứng minh tiền đã được chuyển.
+- Giao diện hiển thị thông tin chuyển khoản **mô phỏng**. Đây là kết luận từ mã nguồn nhánh hiện tại; chưa kiểm thử giao dịch thật hoặc trạng thái triển khai trên server.
+
+## Chuẩn bị tích hợp payOS — 12/12/2026
+
+- Đã kiểm tra `application-local.properties` ngày 12/12/2026: ba khóa `payos.client.id`, `payos.api.key`, `payos.checksum.key` đều có giá trị và file đang bị `.gitignore` loại khỏi Git. Chưa xác thực khóa với API payOS và **chưa viết logic payOS**. Giá trị thật phải tiếp tục nằm ngoài Git, không đặt trong `application.properties` đóng gói vào WAR.
+- Luồng dự kiến: tạo giao dịch `ONLINE` ở trạng thái `PENDING`, gọi payOS tạo payment link, chuyển khách tới trang thanh toán; nhận kết quả để hiển thị qua `returnUrl`/`cancelUrl`, xác minh webhook và đối chiếu mã đơn, số tiền trước khi cập nhật `PAID`/`FAILED`. Cần loại bỏ cách khách tự xác nhận `PAID` trong luồng payOS hiện tại.
+- Tài liệu tham khảo: https://payos.vn/docs/ và https://payos.vn/docs/sdks/back-end/java/ . Chưa chọn phiên bản SDK hay áp dụng thay đổi DB/mã nguồn.
+
+## Kiểm tra DB trước khi tích hợp payOS — 12/12/2026
+
+- Chỉ đọc schema của `database/petcare.sql` và metadata của DB dùng chung `PetCare` trên `Bunnny\\SQLEXPRESS` qua `sqlcmd` với cấu hình hiện tại. Kết nối JDBC qua `DBUtil` bị timeout hai lần; `sqlcmd` kết nối và truy vấn thành công. Không chạy migration, không tạo/sửa dữ liệu.
+- DB có `dbo.Payments` với `payment_id`, `appointment_id`, `amount`, `method`, `status`, `transaction_ref`, `paid_at`, `payment_key`, `payment_type`, `original_payment_id`; có `dbo.RecordPayment`, `dbo.SetPaymentStatus`, unique index `UX_Payments_TransactionRef` và trigger `TR_Payments_Integrity` đang bật.
+- Không thấy bảng/thủ tục/cột có tên PayOS, Webhook, `order_code`, `payment_link` hay `checkout_url` trong metadata mà tài khoản DB hiện tại nhìn thấy. Schema nguồn cũng chưa có các phần này. Vì vậy DB mới có nền tảng thanh toán chung, chưa có lưu trữ/đối soát riêng cho PayOS.
+- Dữ liệu hiện có: `ONLINE/PAID` 8 giao dịch (5 dùng mã ứng dụng `PC-ONL-*`, 3 mã khác); `CASH/PAID` 9 và `CASH/PENDING` 1. Không được mặc định xem các giao dịch `ONLINE/PAID` cũ là đã qua PayOS khi tích hợp.

@@ -47,6 +47,9 @@ certs/*.jks
 # Smart Tomcat plugin runtime configs
 .smarttomcat/
 
+# Superpowers plan execution scratch workspace (ledgers, task briefs)
+.superpowers/
+
 # Eclipse
 .project
 .classpath
