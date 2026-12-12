@@ -96,6 +96,9 @@
     </dependency>
   </dependencies>
   <build>
+    <directory>target</directory>
+    <outputDirectory>target/classes</outputDirectory>
+    <testOutputDirectory>target/test-classes</testOutputDirectory>
     <finalName>petcare</finalName>
     <plugins>
       <plugin>
