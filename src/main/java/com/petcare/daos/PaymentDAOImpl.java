@@ -21,9 +21,8 @@ import java.util.UUID;
 public class PaymentDAOImpl implements PaymentDAO {
 
     public void confirmCounterCash(int paymentId, int actorId, int appointmentId) throws SQLException {
-        String sql = "EXEC dbo.ConfirmCounterCash @payment_id = @p0, @actor_id = @p1, @appointment_id = @p2;";
         try (Connection conn = DBUtil.getConnection();
-             PreparedStatement stmt = conn.prepareStatement("DECLARE @p0 INT = ?, @p1 INT = ?, @p2 INT = ?; " + sql)) {
+             CallableStatement stmt = conn.prepareCall("{call dbo.ConfirmCounterCash(?,?,?)}")) {
             stmt.setInt(1, paymentId);
             stmt.setInt(2, actorId);
             stmt.setInt(3, appointmentId);
@@ -32,7 +31,9 @@ public class PaymentDAOImpl implements PaymentDAO {
             if (!DBUtil.isConnectionFailure(e)) {
                 throw e;
             }
-            DBUtil.executeLocalNonQuery(sql, DBUtil.localIntParam(paymentId),
+            DBUtil.executeLocalNonQuery(
+                    "EXEC dbo.ConfirmCounterCash @payment_id = @p0, @actor_id = @p1, @appointment_id = @p2;",
+                    DBUtil.localIntParam(paymentId),
                     DBUtil.localIntParam(actorId), DBUtil.localIntParam(appointmentId));
         }
     }

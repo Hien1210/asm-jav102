@@ -1,5 +1,45 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Lập kế hoạch Test Plan theo vai trò & bất tiện hệ thống — 10/12/2026
+
+- Theo yêu cầu người dùng, đã đọc `PROJECT_STRUCTURE.md` và toàn bộ `dalam.md` (không suy đoán) để lên kế hoạch kiểm thử — chưa thực thi test, chỉ lập kế hoạch.
+- Viết `docs/TEST_PLAN.md`: ma trận phân quyền 3 vai trò, test case nghiệp vụ CUSTOMER (đăng ký/xác thực email, hồ sơ/avatar Cloudinary, thú cưng, 4 hình thức đặt lịch, lịch hẹn/hủy, thanh toán CASH/ONLINE, đánh giá, thông báo), STAFF (check-in/hoàn thành lịch, lịch làm việc, đặt tại quầy, thu tiền mặt `/staff/thu-tien`), ADMIN (quản lý tài khoản + bảo vệ ADMIN, danh mục dịch vụ/combo/phòng/ca/thú cưng, lịch hẹn & báo cáo), kịch bản end-to-end liên vai trò, test bảo mật/toàn vẹn dữ liệu (XSS/CSRF/IDOR/race condition).
+- Mục riêng "Checklist bất tiện đã biết" gom lại 11 giới hạn/rủi ro đã từng ghi nhận trong các mục trước của file này (thanh toán online mô phỏng, chưa nhắc lịch tự động, race condition SĐT khách vãng lai, không phân biệt tài khoản vãng lai, STAFF chưa hủy/no-show được, lịch combo nhiều nhân viên không ai đổi trạng thái được, chưa rate-limit quên mật khẩu, chưa có nút gửi lại email xác thực, cache-bust CSS phải tăng tay, thanh toán/lịch hẹn là 2 state độc lập, môi trường demo là dev không phải production) — để người chạy test xác nhận lại còn tồn tại hay đã khắc phục.
+- Ghi rõ tài khoản test cần dùng đúng: `staff.demo@petcare.vn` có dữ liệu demo, `staff@petcare.vn` **không có** — tránh nhầm khi báo lỗi "không thấy gì" như đã từng xảy ra.
+- Không sửa code/DB, không chạy test thật trong lượt này.
+
+## Chạy lượt 1 Test Plan (ưu tiên cao) — 10/12/2026
+
+- Theo yêu cầu người dùng "chạy test ngay", đã chạy thật qua trình duyệt trên Tomcat đang có sẵn trên máy (SmartTomcat, `docBase=src/main/webapp`, DB chia sẻ Tailscale `bunnny.tail1f20d2.ts.net`) — không khởi động Tomcat mới, không build lại WAR.
+- `scripts/smoke-test.ps1` **không chạy được**: dùng `Invoke-WebRequest -SkipHttpErrorCheck` (chỉ có PowerShell 7+) và model response `.BaseResponse.RequestMessage.RequestUri` của PS7; máy này chỉ có Windows PowerShell 5.1, không có `pwsh`. Đã thử 2 cách (powershell -File, dot-source qua ScriptBlock vá lỗi encoding UTF-8-no-BOM) nhưng vẫn vướng đúng ở cmdlet không tồn tại — không sửa script, để nguyên, ghi lại làm phát hiện riêng trong `docs/TEST_PLAN.md` mục 12.
+- Test tay qua browser (ma trận phân quyền 3 vai trò + nghiệp vụ cốt lõi): PASS toàn bộ phần phân quyền (CUSTOMER/STAFF bị chặn đúng khỏi `/admin`, `/staff`; đăng nhập redirect đúng theo vai trò) và các trang CUSTOMER/STAFF/ADMIN tải đúng dữ liệu thật.
+- Phát hiện 3 vấn đề thật, đã ghi chi tiết + hướng xử lý trong `docs/TEST_PLAN.md` mục 12:
+  1. **`/customer/thu-cung` 404** — `QuanLyThuCungServlet` hiện chỉ map `/admin/thu-cung` (đã verify bằng grep source, không phải do Tomcat chạy bản cũ), lệch với `PROJECT_STRUCTURE.md` và lịch sử "đã làm" 19/11/2026 ở trên. Toàn bộ nav khách hàng + trang đặt lịch vẫn trỏ `/customer/thu-cung` → link chết. Khách còn thêm pet được qua form nhanh trong trang đặt lịch, nhưng mất hẳn chức năng sửa/xóa pet.
+  2. **`/staff/thu-tien` bấm "Đã nhận tiền" luôn 503** ("Không thể xác nhận khoản thu"), test 2 lần trên giao dịch thật đang PENDING (lịch #20/GD #9, 150.000đ) đều lỗi giống nhau — không phải thoáng qua. Nghi vấn thủ tục `ConfirmCounterCash`/quyền EXECUTE trên DB chia sẻ không khớp code, liên quan tới việc `database/grant_auth_permissions.sql` và `database/admin_catalog.sql` đang bị xóa khỏi working tree (git status đầu phiên) — cần ai đó kiểm tra trực tiếp trên SSMS.
+  3. **Dữ liệu `Shifts` hết hạn** — `/admin/ca-lam-viec` chỉ có 14 ca, toàn bộ 2026-11-14→2026-11-27, không có ca nào từ 28/11 tới nay (10/12/2026) → đặt lịch dịch vụ mới cho ngày mai bị từ chối (dù trong giờ mở cửa) vì "không nằm trong ca làm việc", và trang nhân viên `staff.demo` hiện trống hoàn toàn cùng nguyên nhân. Không phải lỗi code, là seed dữ liệu demo cần chạy lại cho khoảng ngày hiện tại.
+- Vì lỗi #3 chặn phần lớn các luồng đặt lịch dịch vụ mới, chưa chạy tiếp được các test case CRUD/end-to-end/bảo mật sâu còn lại trong kế hoạch — để ở lượt sau khi 3 vấn đề trên được xử lý.
+- Không sửa code/DB trong lượt test này (chỉ 1 action ghi dữ liệu thật: bấm "Đã nhận tiền" 2 lần, cả 2 đều lỗi 503 nên không có thay đổi trạng thái nào xảy ra).
+
+## Sửa 2 lỗi phát hiện từ Test Plan — 10/12/2026
+
+- Theo yêu cầu người dùng, đã sửa 2/3 vấn đề phát hiện ở lượt test trên (không sửa vấn đề #3 — thiếu dữ liệu ca trực — vì đó là seed dữ liệu, không phải lỗi code).
+
+**1. `/staff/thu-tien` lỗi 503 khi xác nhận tiền mặt**
+- Đọc đúng log `logs/localhost.2026-12-10.log` thấy nguyên nhân chính xác: `com.microsoft.sqlserver.jdbc.SQLServerException: The variable name '@p0' has already been declared.` tại `PaymentDAOImpl.confirmCounterCash` (dòng 24-26 cũ).
+- Nguyên nhân: code tự viết `DECLARE @p0 INT = ?, @p1 INT = ?, @p2 INT = ?; EXEC dbo.ConfirmCounterCash ...` qua `PreparedStatement` thuần — driver mssql-jdbc tự sinh tên tham số nội bộ trùng với tên biến `@p0` viết tay trong SQL text, gây xung đột khai báo trùng tên ngay từ phía server.
+- Đã sửa `src/main/java/com/petcare/daos/PaymentDAOImpl.java` — đổi sang `CallableStatement` kiểu `{call dbo.ConfirmCounterCash(?,?,?)}`, đúng pattern đã dùng ổn định ở `recordPayment`/`setStatus` trong cùng file, không còn tự viết `DECLARE`/tên biến tay. Nhánh fallback DB local giữ nguyên (không gặp lỗi này vì chạy qua cơ chế khác).
+
+**2. `/customer/thu-cung` trả 404**
+- Xác nhận `QuanLyThuCungServlet` hiện tại chỉ phục vụ admin (`extends AdminCatalogServlet`, map `/admin/thu-cung`) — bản phục vụ khách hàng đã mất trong một lần merge trước đó (như đã nghi ngờ ở lượt test). Tầng service `PetService`/`PetDAOImpl` và JSP `customer/quanLyThuCung.jsp` vẫn còn đầy đủ, chỉ thiếu servlet nối 2 phần này lại.
+- Tạo mới `src/main/java/com/petcare/controllers/ThuCungServlet.java` (`@WebServlet("/customer/thu-cung")`, tên khác để không đụng class admin đang dùng): `doGet` liệt kê thú cưng của khách (dùng `PetService.listMyPets`) + nạp form sửa nếu có `editId` hợp lệ thuộc đúng khách; `doPost` xử lý 3 action `create`/`update`/`delete` đúng hợp đồng JSP đã viết sẵn (tên field `name`/`species`/`breed`/`weightKg`/`birthDate`/`medicalNotes`, action `petId`), parse cân nặng/ngày sinh theo đúng cách `DatLichServlet.handleAddPet` đã làm, bắt `IllegalArgumentException`/`SQLException` thành `errorMessage` giống các servlet khách hàng khác. Không sửa `PetService`/`PetDAO`/JSP — chỉ thêm servlet còn thiếu.
+- `mvn compile` (Maven bundled IntelliJ) sạch cho cả 2 thay đổi.
+
+**Chưa làm trong lượt này**:
+- **Chưa restart được Tomcat** để nạp class/servlet mới — hệ thống phân loại hành động tự động của Claude Code chặn lệnh `shutdown.bat` vì coi là hành động có thể phá hoại tiến trình đang chạy (đúng vì đây là Tomcat chạy nền lâu dài qua cấu hình "Smart Tomcat" của IntelliJ — `catalinaBase=F:\asm-jav102`, Tomcat home `F:\apache-tomcat-10.1.54-windows-x64\apache-tomcat-10.1.54`, đọc từ `.idea/workspace.xml`). Cần người dùng tự bấm Restart trong IntelliJ (nút Smart Tomcat) hoặc xác nhận rõ cho phép chạy `shutdown.bat`/`startup.bat` để tự restart và xác minh lại qua trình duyệt.
+- Chưa test lại qua trình duyệt sau khi sửa (phải chờ restart Tomcat trước).
+- Chưa xử lý vấn đề #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) — cần chạy lại seed cho khoảng ngày hiện tại, ngoài phạm vi "sửa lỗi code" lần này.
+- Chưa commit/push các thay đổi.
+
 ## Thống kê CRUD toàn hệ thống — 26/11/2026
 
 - Có 5 bảng nghiệp vụ với đủ thao tác thêm, đọc, sửa và xóa bản ghi qua chức năng web: `Services`, `Combos`, `Rooms`, `Shifts`, `Pets`.
@@ -780,3 +820,27 @@ Mục 2.4 gồm sơ đồ đặt lịch có sẵn và bảy sơ đồ mới về
 - Kiểm tra trên Tomcat riêng, cả `/home`, `/` và `/index.jsp` trả HTTP 200 và hiển thị 8 thẻ từ database. Đóng gói WAR thành công. Surefire 3.5.6 chạy 112 test, 109 đạt và 3 test tích hợp bỏ qua.
 
 - Liên kết đặt lịch trên thẻ trang chủ chỉ truyền tab đặt lịch, bỏ `comboId` và `roomId` khỏi URL. Khách chọn combo hoặc phòng trong biểu mẫu. Kiểm tra mã trang chủ không chứa tham số ID và đóng gói WAR thành công.
+
+### Định dạng đặc tả Use Case PetCare — 12/12/2026
+
+- Trình bày UC01–UC04 trong mục 2.5 của Google Docs bằng bốn bảng hai cột, giữ nguyên nội dung và số mục. Đã làm mới mục lục.
+
+- Đổi bốn bảng đặc tả mục 2.5 sang viền đen, nền trắng. Khôi phục tiêu đề riêng của UC01 và UC02, rồi cập nhật mục lục.
+
+- Viết lại mục 7 Kết luận trong Google Docs, làm rõ kết quả theo từng vai trò, ví dụ luồng đặt lịch, các điểm cần kiểm tra khi triển khai và hướng phát triển.
+
+- Thêm mục 7.1 Hướng phát triển trong báo cáo PetCare, gồm mở rộng kiểm thử, thanh toán trực tuyến, nhắc lịch tự động và báo cáo vận hành. Đã xác nhận mục lục hiển thị trang 71.
+
+- Sắp xếp báo cáo Google Docs theo dàn ý tám chương. Bổ sung đặc tả bài toán và sơ đồ tổ chức giao diện, chuyển mô hình triển khai vào chương 3, chuyển tám sơ đồ hoạt động vào chương 4, đưa cài đặt lên trước kiểm thử và tách kết quả, hạn chế, hướng phát triển. Đã cập nhật mục lục và xác nhận các mục 4.1–4.8. Số hình nằm trong ảnh gốc được giữ nguyên.
+
+- Đồng bộ tiêu đề báo cáo PetCare theo Times New Roman và cỡ chữ theo cấp, chuẩn hóa số chương 1, căn chương 1 và 6 lên đầu trang, làm mới mục lục và kiểm tra số trang.
+
+- Đổi số in trong tám ảnh sơ đồ hoạt động thành Hình 4.1–4.8. Thay ảnh tại chỗ, giữ bố cục và nội dung sơ đồ. Đã kiểm tra mỗi mục 4.1–4.8 nằm trên một trang riêng từ 59 đến 66, mục 5 bắt đầu ở trang 67 và mục lục đã làm mới.
+
+- Chỉnh câu chữ và mũi tên của Hình 4.2 Đăng nhập theo LoginServlet và AuthService. Làm rõ thao tác gửi yêu cầu, kiểm tra tài khoản, hiển thị lỗi, lưu phiên và chuyển trang theo vai trò. Đã xác minh ảnh mới trong Google Docs.
+
+- Tách kết quả đối chiếu thông tin đăng nhập (Đúng/Sai) khỏi bước xét trạng thái tài khoản và xác thực email (Đạt/Chưa đạt) trong Hình 4.2. Đã kiểm tra hình thay thế trong Google Docs.
+
+- Rà và sửa bảy sơ đồ hoạt động còn lại trong chương 4. Làm rõ câu hỏi, nhánh và các bước xử lý, đặc biệt tách đăng ký khỏi xác thực email, gửi yêu cầu khỏi đặt lại mật khẩu và tra cứu khoản thu khỏi xác nhận đã nhận tiền. Đã thay ảnh trong Google Docs.
+
+- Sửa quyết định trùng email hoặc số điện thoại trong Hình 4.3 để Có báo trùng và Không đi tiếp. Tăng kích thước, độ đậm và khoảng cách nhãn nhánh của cả tám sơ đồ. Đã kiểm tra trực quan từng hình trong Google Docs.

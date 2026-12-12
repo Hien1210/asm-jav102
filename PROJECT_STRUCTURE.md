@@ -137,6 +137,7 @@ Dùng `sqlcmd -b -f 65001` để dừng khi gặp lỗi và đọc đúng tiến
 - `src/test/java/com/petcare/services/PaymentServiceTest.java` — chặn thanh toán vượt số dư, sinh `transaction_ref` cho `ONLINE`, chặn tự xác nhận `CASH`.
 - `src/test/java/com/petcare/services/ReviewServiceTest.java` — giới hạn sao 1-5, nhận xét tối đa 1000 ký tự, dịch lỗi SQL 51044/2627.
 - `scripts/smoke-test.ps1` — kiểm thử HTTP trên Tomcat đang chạy; có ghi dữ liệu QA, đọc `dalam.md` trước khi chạy.
+- `docs/TEST_PLAN.md` (10/12/2026) — kế hoạch kiểm thử chức năng nghiệp vụ theo 3 vai trò (CUSTOMER/STAFF/ADMIN), ma trận phân quyền, kịch bản liên vai trò và checklist các bất tiện/giới hạn đã biết cần xác nhận lại. Chưa thực thi.
 
 ## Database to model mapping
 
