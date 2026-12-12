@@ -49,6 +49,7 @@
                 </div>
 
                 <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung">
+                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                     <c:choose>
                         <c:when test="${not empty editingPet}">
                             <input type="hidden" name="action" value="update" />
@@ -156,6 +157,7 @@
                                                       onsubmit="return confirm('Bạn chắc chắn muốn xóa thú cưng này?');">
                                                     <input type="hidden" name="action" value="delete" />
                                                     <input type="hidden" name="petId" value="${pet.petId}" />
+                                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                                     <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">Xóa</button>
                                                 </form>
                                             </c:when>

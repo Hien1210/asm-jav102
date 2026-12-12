@@ -69,6 +69,7 @@
 
                 <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan">
                     <input type="hidden" name="appointmentId" value="${appt.appointmentId}" />
+                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                     <label>Số tiền thanh toán</label>
                     <input type="number" name="amount" min="1" step="1"

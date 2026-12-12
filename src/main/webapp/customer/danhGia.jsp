@@ -50,6 +50,7 @@
                     <c:otherwise>
                         <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia">
                             <input type="hidden" name="action" value="submit" />
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                             <div class="pc-form-group">
                                 <label for="reviewAppt">Chọn lịch hẹn đã hoàn thành <span class="pc-req">*</span></label>

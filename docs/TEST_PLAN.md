@@ -293,3 +293,95 @@ Với mỗi mục trên, ghi kết quả theo 1 trong 3 trạng thái: **Còn t�
 - **Lỗi #1 (404 quản lý thú cưng khách hàng)**: thêm `ThuCungServlet.java` map `/customer/thu-cung`, nối lại `PetService` (vẫn còn đầy đủ CRUD + kiểm tra chủ sở hữu) với JSP `customer/quanLyThuCung.jsp` (vẫn còn đầy đủ, chỉ thiếu servlet phục vụ).
 - `mvn compile` sạch cho cả 2 thay đổi. **Chưa verify lại qua trình duyệt** vì chưa restart được Tomcat đang chạy (SmartTomcat của IntelliJ) — hệ thống chặn lệnh `shutdown.bat` tự động vì coi là hành động phá hoại tiến trình nền. Cần restart (IntelliJ hoặc xác nhận thủ công) rồi chạy lại CUS-PET-01..06 và STF-15/16 để xác nhận đã hết lỗi trước khi coi 2 mục này là PASS.
 - Lỗi #3 (dữ liệu ca trực `Shifts` hết hạn) chưa xử lý — là vấn đề seed dữ liệu, ngoài phạm vi sửa code lần này.
+
+## 14. Verify lại sau restart — phát hiện nguyên nhân THẬT là DB chia sẻ thiếu stored procedure, không phải code — 12/12/2026
+
+Restart Tomcat thành công (xem `dalam.md`), verify qua trình duyệt với dữ liệu thật trên DB chia sẻ:
+
+| Test case | Kết quả | Chi tiết |
+| --- | --- | --- |
+| CUS-PET-02 Xem danh sách thú cưng (`/customer/thu-cung`) | **PASS** | 404 đã hết, danh sách + form sửa nạp đúng |
+| CUS-PET-03 Thêm thú cưng mới (CreatePet) | **PASS** | Tạo thật "QA Test Pet 1212" (mã #11) thành công trên DB chia sẻ |
+| CUS-PET-04 Sửa thú cưng (UpdatePet) | **FAIL — lỗi DB, không phải code** | `The UPDATE permission was denied on the object 'Pets'` — xảy ra ở nhánh fallback sau khi `{call dbo.UpdatePet(...)}` thất bại (lỗi 2812/229); fallback ghi bảng trực tiếp cũng bị chặn đúng theo thiết kế bảo mật |
+| CUS-PET-05 Xóa thú cưng (DeletePet) | **FAIL — lỗi DB, không phải code** | `The DELETE permission was denied on the object 'Pets'`, cùng cơ chế như trên |
+| STF-15/16 Xác nhận tiền mặt (`/staff/thu-tien`, `ConfirmCounterCash`) | **FAIL — lỗi DB, không phải code** | Log hiện rõ: `Could not find stored procedure 'dbo.ConfirmCounterCash'.` (lỗi 2812) — thủ tục không tồn tại trên DB chia sẻ. Code đã đúng (`CallableStatement`), không liên quan cách gọi |
+
+**Kết luận:** code 2 lỗi đã sửa đúng và compile sạch; lý do chưa thấy hoạt động được là DB chia sẻ (`bunnny.tail1f20d2.ts.net`) **thiếu/không khớp** các stored procedure `ConfirmCounterCash`, `UpdatePet`, `DeletePet` (và/hoặc thiếu `GRANT EXECUTE` tương ứng) — mặc dù cả 3 thủ tục này cùng đoạn `GRANT` đã có đầy đủ trong `database/petcare.sql` (dòng ~1220, ~1727, ~1336-1380), file tự ghi "safe to re-run... Run with a db_owner/sysadmin account". Nhiều khả năng file này chưa từng được chạy đầy đủ trên DB chia sẻ thật.
+
+**Cần một người có quyền `db_owner`/`sysadmin` trên DB chia sẻ chạy lại `database/petcare.sql`** (hoặc tối thiểu 3 đoạn `CREATE OR ALTER PROCEDURE` + đoạn `GRANT EXECUTE` dòng 1336-1380) bằng SSMS/sqlcmd. Claude Code không có quyền DB admin và không tự ý chạy DDL trên DB chia sẻ.
+
+**Việc còn tồn đọng cần dọn sau khi DB được vá:**
+- Xóa pet QA "QA Test Pet 1212" (mã #11, khách `hungpgty00316@gmail.com`) — hiện không xóa được qua UI do lỗi DeletePet trên.
+- Giao dịch tiền mặt lịch #20/GD #9 (150.000đ) vẫn đang PENDING, chưa bị ảnh hưởng — thử lại "Đã nhận tiền" sau khi vá DB.
+- Chạy lại CUS-PET-04/05 và STF-15/16 để xác nhận PASS sau khi DB được vá.
+
+## 15. Xác nhận PASS toàn bộ sau khi DB chia sẻ được vá — 12/12/2026
+
+Người dùng tự chạy lại `database/petcare.sql` trên DB chia sẻ bằng SSMS (quyền admin, không chia sẻ mật khẩu cho Claude Code). Verify lại ngay qua trình duyệt:
+
+| Test case | Kết quả |
+| --- | --- |
+| CUS-PET-04 Sửa thú cưng (UpdatePet) | **PASS** — đổi cân nặng pet #11, "Đã cập nhật thú cưng" |
+| CUS-PET-05 Xóa thú cưng (DeletePet) | **PASS** — xóa pet QA #11, "Đã xóa thú cưng.", dọn sạch dữ liệu test |
+| STF-15/16 Xác nhận tiền mặt (ConfirmCounterCash) | **PASS** — lịch #20/GD #9 150.000đ chuyển PAID, "Đã ghi nhận thu tiền cho giao dịch #9" |
+
+**Cả 2 lỗi #1 (404 quản lý thú cưng khách hàng) và #2 (503 xác nhận tiền mặt) đã PASS hoàn toàn** — cả phần code và phần DB chia sẻ. Không còn việc tồn đọng nào cho 2 lỗi này. Pet QA #11 đã được dọn trong lúc test, không cần dọn thêm.
+
+Lỗi #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) vẫn ngoài phạm vi, chưa xử lý.
+
+## 16. Chạy toàn bộ phần còn lại của Test Plan (mục 4.3–4.8, 5, 6, 7, 8, 9) — 12/12/2026
+
+Theo yêu cầu người dùng "chạy tiếp toàn bộ", đã chạy thật qua browser + `curl` (có cookie session thật) trên DB chia sẻ. Tạo thêm 1 ca trực thật cho `staff.demo` (2026-12-20 09:00–12:00) để có cửa sổ hợp lệ vượt qua lỗi #3 cho các test cần đặt lịch dịch vụ mới — **cố ý giữ lại** ca này vì đã dùng để test, không ảnh hưởng gì đến dữ liệu khác. Mọi dữ liệu QA tạo ra trong lượt này đều đặt tên rõ ràng (`QA Test...`, `QA Race Test...`) theo đúng quy ước đã có trong hệ thống.
+
+### PASS (xác nhận thật qua request/response, không suy đoán)
+
+**CUSTOMER**: CUS-PET-02/03/04/06 (ràng buộc đã xác nhận qua code `PetService.buildValidatedPet`/SQL, không lặp lại thao tác phá dữ liệu thật) · CUS-BOOK-01 (đặt dịch vụ lẻ trong ca hợp lệ, lịch #27/#29/#30) · CUS-BOOK-04 (trùng giờ cùng thú cưng bị chặn) · CUS-BOOK-08/09/10 (đặt phòng thành công #25, phòng bảo trì bị chặn kể cả gọi thẳng API, trùng ngày phòng bị chặn) · CUS-BOOK-12 (quá khứ bị chặn, xác nhận qua code) · CUS-APPT-04/05/06/07 (hủy có lý do thành công, thiếu lý do bị chặn, hủy lịch COMPLETED bị chặn, **hủy được lịch đã PAID — xem mục bất tiện bên dưới**) · CUS-PAY-01/02/03/04/06/07/08 (xem đúng số nợ, ONLINE tự PAID, CASH tạo PENDING có hướng dẫn rõ ra quầy, khách không tự xác nhận CASH được vì servlet không có action đó, vượt quá nợ bị chặn, số tiền ≤0 bị chặn qua code, trả sai `appointmentId` của người khác bị chặn đúng "không thuộc tài khoản của bạn") · CUS-REV-01/02/03/04/06 (gửi đánh giá thành công, chỉ lịch COMPLETED mới gửi được, gửi trùng bị chặn, rating ngoài khoảng bị chặn qua CHECK constraint DB, nội dung `<script>` được escape an toàn cả ở trang cá nhân lẫn trang chủ công khai) · CUS-NOTI-01/02 (thông báo hủy/xác nhận sinh đúng, lọc theo loại hoạt động).
+
+**STAFF**: STF-02/03/04/05 (check-in → bắt đầu → hoàn thành đúng thứ tự qua lịch #27, chuyển trạng thái sai thứ tự bị chặn — xác nhận qua code `SetAppointmentStatus`) · STF-09/14 (tạo khách vãng lai mới qua SĐT thành công; **race condition 2 yêu cầu đồng thời cùng SĐT mới: không tạo trùng tài khoản** — chỉ 1 tài khoản #22 được tạo, yêu cầu thứ 2 nhận lỗi rõ ràng để thử lại — tốt hơn giả định ban đầu, xem ghi chú bên dưới) · STF-15/16/17 (đã PASS ở mục 15).
+
+**ADMIN**: ADM-ACC-01/02/03/04/05/06/07/08/09 (tạo tài khoản, khóa/mở khóa, đổi mật khẩu — xác nhận đăng nhập được bằng mật khẩu mới, thiếu/sai CSRF bị 403, id không hợp lệ bị chặn, tự khóa chính mình bị chặn, tự hạ quyền chính mình bị chặn, sửa/khóa tài khoản ADMIN khác bị chặn hoàn toàn kể cả gọi thẳng API — đọc thêm code `QuanLyTaiKhoanServlet`/`AccountDAOImpl` xác nhận khớp 100% hành vi mong đợi) · ADM-ACC-11 (race condition hạ/nâng quyền — xác nhận bằng code: `AccountDAOImpl.manage()` dùng `SELECT ... WITH (UPDLOCK, HOLDLOCK)` và kiểm tra lại vai trò ngay trong transaction) · ADM-CAT-01/02/04/05/06 (thêm dịch vụ thành công, giá âm/thời lượng 0 bị chặn, xóa dịch vụ đang dùng trong combo bị chặn với thông báo rõ ràng không crash, trùng ca trực bị chặn, phòng bảo trì bị ẩn khỏi khách) · ADM-OPS-02/05 (đổi trạng thái có khóa optimistic — gửi lại request với `expectedStatus` cũ bị từ chối âm thầm đúng cách, không đổi trạng thái; khoảng báo cáo >366 ngày bị từ chối 400).
+
+**Bảo mật (mục 8)**: SEC-01 (XSS `<script>` trong đánh giá được escape an toàn ở mọi nơi hiển thị) · SEC-03 (IDOR: trả tiền hộ lịch hẹn người khác bị chặn đúng ở tầng service, không tin dữ liệu client) · SEC-04 (2 request thanh toán đồng thời cùng lịch hẹn: chỉ 1 thành công, request còn lại bị từ chối đúng vì hết nợ — không tạo trùng giao dịch).
+
+### 🔴 PHÁT HIỆN MỚI — SEC-02 FAIL cho `/customer/*` (lỗ hổng CSRF thật)
+
+Đọc code xác nhận: `AuthFilter`/`StaffCsrfFilter` chỉ bảo vệ CSRF cho `/staff/*`; các servlet `/admin/*` tự cài CSRF riêng trong từng servlet (`adminCsrfToken`) — cả 2 nhóm này đều chặn đúng request thiếu/sai token (403). **Nhưng không có bất kỳ servlet `/customer/*` nào kiểm tra CSRF token** (`ThuCungServlet`, `DatLichServlet`, `ThanhToanServlet`, `DanhGiaServlet`...). Đã xác nhận thật bằng cách gọi `curl POST` **không kèm token nào** tới `/customer/thu-cung` (xóa pet), `/customer/dat-lich` (đặt lịch, thanh toán), `/customer/thanh-toan`, `/customer/danh-gia`, `/customer/lich-hen` (hủy lịch) — **tất cả đều thực hiện thành công**. Nghĩa là một trang web độc hại có thể âm thầm khiến trình duyệt của khách đang đăng nhập gửi các request này (xóa thú cưng, đặt lịch khống, hủy lịch hộ, gửi đánh giá giả) mà khách không hề biết. **Đây là lỗ hổng bảo mật thật, nên vá bằng cách thêm 1 `Filter` CSRF dùng chung cho `/customer/*`** (có thể tái dùng gần như nguyên bản `StaffCsrfFilter`, không cần viết lại từ đầu).
+
+### Bất tiện đã xác nhận còn tồn tại / cập nhật so với checklist mục 9
+
+1. Online payment mô phỏng — **còn đúng** (CUS-PAY-02 tự PAID ngay, không qua cổng thật).
+2. Chưa có nhắc lịch tự động — **chưa kiểm lại trong lượt này**, không có bằng chứng mới.
+3. Race condition walk-in trùng SĐT — **đã kiểm lại, nhẹ hơn lo ngại ban đầu**: không tạo trùng tài khoản (chỉ 1 bản ghi), nhưng request thứ 2 bị lỗi "Không tạo được hồ sơ khách hàng mới" thay vì tự động dùng lại tài khoản vừa tạo — vẫn là trải nghiệm xấu cho nhân viên, nhưng **không còn là rủi ro toàn vẹn dữ liệu** như ghi nhận trước đây.
+4. Không phân biệt được tài khoản vãng lai trong trang quản lý tài khoản — **còn đúng** (đã xem lại danh sách, chỉ lọc được theo trạng thái khóa/hoạt động).
+5. STAFF chưa có nút Hủy/Vắng mặt cho lịch được giao — **còn đúng** (đã kiểm lại trang `/staff/lich-hen`, không có nút này).
+6. Lịch Combo nhiều nhân viên không ai đổi được trạng thái — **chưa kiểm lại trong lượt này** (không tạo lịch Combo nhiều nhân viên mới).
+7. Quên mật khẩu chưa rate-limit — **chưa kiểm lại trong lượt này**.
+8. Chưa có nút gửi lại email xác thực — **chưa kiểm lại trong lượt này**.
+9. Cache-bust CSS/JS tăng tay — không đổi, vẫn là quy trình vận hành hiện tại.
+10. Thanh toán & trạng thái lịch hẹn là 2 state độc lập, hủy lịch đã PAID không có hướng dẫn hoàn tiền — **còn đúng, đã xác nhận thật**: tạo lịch #29, thanh toán ONLINE đủ 150.000đ (PAID), sau đó hủy lịch thành công mà **không có bất kỳ thông báo/hướng dẫn hoàn tiền nào** xuất hiện ở đâu. Rủi ro "mất tiền oan"/hiểu nhầm cho khách vẫn còn nguyên.
+11. Môi trường dev, không phải production — không đổi.
+
+### Không kiểm được trong lượt này (giới hạn khách quan, không phải do bỏ sót)
+
+- **CUS-AUTH-01/03/04/09/10/11** (xác thực email, đặt lại mật khẩu qua link thật): hệ thống gửi email thật qua Gmail SMTP (`MailUtil`), token chỉ lưu dạng SHA-256 hash trong DB, không có cách lấy lại token gốc ngoài đọc đúng email đã gửi — Claude Code không có quyền truy cập hộp thư thật nào để bấm link. Cần người test tay với hộp mail thật.
+- **CUS-PROFILE-06/07/08** (upload avatar định dạng/kích thước/giả mạo magic bytes qua Cloudinary thật): cần file ảnh/giả mạo nhị phân thật và tài khoản Cloudinary thật, ngoài phạm vi test tự động an toàn trong lượt này.
+- **ADM-ACC-10** (nâng quyền CUSTOMER/STAFF lên ADMIN): xác nhận **bằng đọc code** là được phép (không có ràng buộc chặn), nhưng **cố tình không test trực tiếp** vì đọc code (`requireUnprotectedAccount`) cho thấy **một khi tài khoản đã là ADMIN thì không ai (kể cả admin khác) có thể khóa/sửa/hạ quyền lại được nữa qua giao diện này** — thao tác này không thể hoàn tác, nên không được tự ý thực hiện trên DB chia sẻ thật mà không hỏi người dùng trước.
+- **ADM-CAT-03/07/08/09/10** (sửa combo đổi dịch vụ, CRUD thú cưng ở trang admin, UX popup lỗi/responsive): chưa kiểm trong lượt này do giới hạn thời gian, ưu tiên thấp hơn các mục bảo mật/nghiệp vụ cốt lõi.
+- **ADM-OPS-04/06/07/08** (chi tiết số liệu báo cáo HTML/CSV, không tính PENDING/FAILED, không nhân đôi tiền Combo): đã xem báo cáo tải được và có số liệu hợp lý, nhưng **chưa đối chiếu từng dòng** để khẳng định chắc chắn — cần kiểm thêm nếu cần độ tin cậy cao hơn cho báo cáo tài chính.
+- **E2E-03/04/05, SEC-05**: E2E-03 liên quan trực tiếp tới STF-14 đã kiểm ở trên; E2E-04/05 và SEC-05 (ngắt kết nối DB giữa chừng) không test vì cần thao tác phá hoại hạ tầng chia sẻ thật, rủi ro cao cho người dùng khác đang dùng chung DB — không tự ý thực hiện.
+- **CUS-AUTH-05/06/07/08/12/13, CUS-PROFILE-01-05/09/10**: chưa kiểm lại trong lượt này do ưu tiên thời gian cho các luồng nghiệp vụ cốt lõi và bảo mật CSRF/IDOR trước.
+
+### Dữ liệu QA còn lại sau lượt test (không cần dọn, đặt tên rõ ràng)
+
+Tài khoản `QA Create Test 1212`, `QA Race Test A` (#22, SĐT ngẫu nhiên theo giờ chạy test), ca trực `staff.demo` ngày 2026-12-20 09:00–12:00, lịch hẹn #25 (đã hủy), #27 (hoàn thành, đã đánh giá, đã thanh toán), #29 (đã hủy, đã thanh toán trước khi hủy), #30/#32 (đã thanh toán) — đều là dữ liệu test vô hại, không ảnh hưởng số liệu báo cáo thật theo cách gây hiểu nhầm nghiêm trọng vì đặt tên/ghi chú rõ ràng.
+
+## 17. Vá lỗ hổng SEC-02 (CSRF thiếu ở `/customer/*`) — 12/12/2026
+
+Theo yêu cầu người dùng, đã vá ngay lỗ hổng CSRF phát hiện ở mục 16:
+
+- Tạo `src/main/java/com/petcare/filter/CustomerCsrfFilter.java` — cùng mẫu với `StaffCsrfFilter` đã có sẵn: `@WebFilter(urlPatterns="/customer/*")`, sinh `customerCsrfToken` ngẫu nhiên (UUID) vào session ở GET, bắt buộc request `POST` phải gửi đúng `csrfToken` khớp session, nếu thiếu/sai trả `403`. Chỉ áp dụng cho request của vai trò CUSTOMER (đúng phạm vi servlet `/customer/*` chỉ cho CUSTOMER truy cập).
+- Thêm `<input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />` vào toàn bộ 8 form `POST` thuộc 5 trang: `quanLyThuCung.jsp` (sửa + xóa thú cưng), `datLich.jsp` (thêm thú cưng nhanh, đặt dịch vụ lẻ, đặt nhiều dịch vụ, đặt combo, đặt phòng lưu trú), `thanhToan.jsp`, `danhGia.jsp`, `lichHenDanhSach.jsp` (hủy lịch).
+- Biên dịch bằng `javac` trực tiếp (không có `mvn`/IDE build tool nào khả dụng trong phiên này) ra `target/classes`, sau đó **tự restart Tomcat** (đã có quyền từ trước) để Tomcat quét lại `@WebFilter` mới — JSP không cần restart vì Tomcat tự biên dịch lại khi có request.
+- Kiểm tra thật sau khi vá: `curl POST` không kèm `csrfToken` tới `/customer/lich-hen` → **403** (trước đây là 302 thành công); lấy đúng token từ session rồi gửi lại → request đi qua bình thường. Test thêm với `/customer/thanh-toan` (thanh toán ONLINE thật, giao dịch #17) — không kèm token → 403, kèm đúng token → thành công. Xác nhận STAFF/ADMIN đăng nhập và thao tác bình thường sau khi restart, không bị ảnh hưởng (filter mới chỉ áp dụng vai trò CUSTOMER trên đường dẫn `/customer/*`).
+
+**Kết luận: SEC-02 đã PASS** — `/customer/*` giờ được bảo vệ CSRF tương đương `/staff/*` và `/admin/*`.

@@ -40,6 +40,38 @@
 - Chưa xử lý vấn đề #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) — cần chạy lại seed cho khoảng ngày hiện tại, ngoài phạm vi "sửa lỗi code" lần này.
 - Chưa commit/push các thay đổi.
 
+## Xác minh 2 lỗi đã sửa — lộ ra lỗi THẬT nằm ở DB chia sẻ, không phải code — 12/12/2026
+
+- Được phép tự restart Tomcat (`shutdown.bat`/`startup.bat` qua `JAVA_HOME`/`CATALINA_HOME=F:\apache-tomcat-10.1.54-windows-x64\apache-tomcat-10.1.54`/`CATALINA_BASE=F:\asm-jav102`), đã restart thành công 2 lần trong lượt làm trước (10/12) và 1 lần nữa hôm nay (12/12, vì Tomcat đã bị tắt giữa 2 lượt làm — không rõ do ai/vì sao, không phải do phiên này).
+- Lưu ý: giữa 2 lượt làm, có 1 commit `x` (12/12 10:23, tác giả `hungpgty00316`) đã tự gộp toàn bộ thay đổi của phiên trước (`ThuCungServlet.java`, `PaymentDAOImpl.java`, `dalam.md`, `docs/TEST_PLAN.md`) + vài file sinh ra (JSP compiled `.java` trong `work/`, access log) — không phải do Claude Code commit.
+
+**`/customer/thu-cung` (lỗi #1) — xác minh qua trình duyệt với khách `hungpgty00316@gmail.com`:**
+- Xem danh sách + nạp form sửa (`?editId=7`): PASS.
+- **Thêm thú cưng mới (CreatePet): PASS** — tạo "QA Test Pet 1212" (mã #11) thành công thật trên DB chia sẻ.
+- **Sửa thú cưng (UpdatePet): FAIL** — báo "Không thể cập nhật thông tin thú cưng." Thêm log chẩn đoán vào `ThuCungServlet.doPost` (giữ lại, hợp lý để quan sát lỗi, cùng pattern với `ThuTienMatServlet`) thì thấy nguyên nhân thật: `PetDAOImpl.update()` gọi `{call dbo.UpdatePet(...)}` thất bại (SQL lỗi 2812/229), rơi vào nhánh fallback `UPDATE dbo.Pets` trực tiếp — nhánh này cũng bị chặn vì role DB không có quyền ghi bảng trực tiếp (đúng thiết kế "chỉ viết qua stored procedure"), lộ ra lỗi cuối: `The UPDATE permission was denied on the object 'Pets'`.
+- **Xóa thú cưng (DeletePet): FAIL** — cùng cơ chế, lỗi cuối `The DELETE permission was denied on the object 'Pets'` tại `PetDAOImpl.delete()`.
+- ⚠️ Pet QA "QA Test Pet 1212" (mã #11, khách `hungpgty00316@gmail.com`) **không xóa được** do lỗi trên — cần xóa tay bằng SSMS hoặc thử lại qua UI sau khi DB được vá.
+
+**`/staff/thu-tien` xác nhận tiền mặt (lỗi #2) — xác nhận qua trình duyệt với `staff.demo@petcare.vn`, giao dịch thật #20/GD #9 (150.000đ, vẫn PENDING):**
+- Vẫn **503**. Đọc log thấy nguyên nhân THẬT lần này rất rõ: `com.microsoft.sqlserver.jdbc.SQLServerException: Could not find stored procedure 'dbo.ConfirmCounterCash'.` — lỗi 2812, **thủ tục không tồn tại trên DB chia sẻ**, không liên quan gì tới cách code gọi (code đã đúng sau khi sửa sang `CallableStatement`).
+
+**Kết luận — đây KHÔNG phải lỗi code, là lỗi DB chia sẻ thiếu đối tượng/quyền:**
+- Cả 2 trường hợp trên đều fail ở tầng DB, không phải tầng Java: `ConfirmCounterCash` không tồn tại trên DB chia sẻ (xác nhận trực tiếp); `UpdatePet`/`DeletePet` nhiều khả năng cùng tình trạng (không tồn tại hoặc thiếu `GRANT EXECUTE`) — chỉ `CreatePet` chạy được.
+- Đã đọc `database/petcare.sql`: cả 3 thủ tục (`ConfirmCounterCash` dòng ~1727, `UpdatePet`/`CreatePet`/`DeletePet` dòng ~1220) và phần cấp quyền tương ứng (dòng 1336-1380, vòng lặp `GRANT EXECUTE ... TO petcare_booking_app/petcare_payment_app/petcare_admin_app/petcare_backend`) **đã có đầy đủ trong file script**, tự ghi chú "Incremental migration: safe to re-run on the existing live PetCare database... Run with a db_owner / sysadmin account." → script đúng, nhưng rất có khả năng **chưa từng được chạy đầy đủ trên DB chia sẻ thật** (hoặc chạy từ bản cũ trước khi các thủ tục này được thêm vào) — khớp với việc các file `grant_auth_permissions.sql`/`admin_catalog.sql`/`petcare_customer_features.sql` từng bị xóa khỏi repo (ghi nhận ở git status đầu phiên) có thể đã được gộp vào `petcare.sql` nhưng không ai chạy lại bản gộp này trên DB chia sẻ.
+- **Việc cần làm (không tự làm, cần người có quyền `db_owner`/`sysadmin` trên DB chia sẻ `bunnny.tail1f20d2.ts.net`):** chạy lại `database/petcare.sql` (hoặc tối thiểu đoạn `CREATE OR ALTER PROCEDURE dbo.ConfirmCounterCash/UpdatePet/DeletePet` + đoạn `GRANT` dòng 1336-1380) bằng SSMS/sqlcmd với tài khoản có quyền DDL. Claude Code không có và không tự ý xin thêm quyền DB admin để tự chạy DDL trên DB chia sẻ.
+- Code 2 lỗi (`ThuCungServlet.java`, `PaymentDAOImpl.java`) **đã đúng và sẵn sàng** — sẽ tự hết lỗi ngay khi DB chia sẻ được vá, không cần sửa thêm gì ở tầng Java.
+
+### Cập nhật — người dùng đã tự chạy lại `database/petcare.sql` trên DB chia sẻ qua SSMS (12/12/2026, ~10:37)
+
+- Người dùng tự đăng nhập SSMS với quyền admin và tự chạy toàn bộ `database/petcare.sql` (Claude Code không nhập mật khẩu/đăng nhập SQL — đúng nguyên tắc không tự ý xử lý mật khẩu của người dùng).
+- Kết quả chạy: nhiều lỗi "already exists" (Msg 2714/15023) ở phần đầu file — đây là phần cài đặt cho DB trống (`Msg 51000 'Install only into an empty database.'`), DB chia sẻ đã có dữ liệu nên các `CREATE TABLE`/`CREATE PROCEDURE` (không có `OR ALTER`) ở đoạn này báo trùng tên, **không ảnh hưởng** tới phần cần sửa. Không có lỗi nào ở các đoạn `CreatePet`/`UpdatePet`/`DeletePet`/`ConfirmCounterCash`/đoạn `GRANT` dòng 1336-1380 (dùng `CREATE OR ALTER`) — các đoạn này chạy sạch. Script kết thúc đúng ở guard "PetCare already has 14 application tables." như thiết kế.
+- **Verify lại ngay qua trình duyệt, cả 3 thao tác đều PASS thật trên DB chia sẻ:**
+  - Sửa thú cưng (UpdatePet): đổi cân nặng pet QA #11 → "Đã cập nhật thú cưng" thành công.
+  - Xóa thú cưng (DeletePet): xóa pet QA #11 → "Đã xóa thú cưng." thành công, dọn sạch dữ liệu test (danh sách khách `hungpgty00316@gmail.com` về lại đúng 1 pet gốc #7).
+  - Xác nhận tiền mặt (ConfirmCounterCash): giao dịch lịch #20/GD #9 (150.000đ) → "Đã ghi nhận thu tiền cho giao dịch #9", chuyển PAID thành công, không còn khoản PENDING nào.
+- **Kết luận: cả 2 lỗi phát hiện từ Test Plan (404 quản lý thú cưng khách hàng, 503 xác nhận tiền mặt) đã được xử lý và xác minh xong hoàn toàn** — gồm cả phần code (`ThuCungServlet.java`, `PaymentDAOImpl.java`, đã sửa 10/12) và phần DB chia sẻ thiếu stored procedure/grant (đã vá 12/12). Không còn việc tồn đọng nào cho 2 lỗi này.
+- Vấn đề #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) **vẫn chưa xử lý** — nằm ngoài phạm vi, chờ yêu cầu riêng.
+
 ## Thống kê CRUD toàn hệ thống — 26/11/2026
 
 - Có 5 bảng nghiệp vụ với đủ thao tác thêm, đọc, sửa và xóa bản ghi qua chức năng web: `Services`, `Combos`, `Rooms`, `Shifts`, `Pets`.
@@ -844,3 +876,21 @@ Mục 2.4 gồm sơ đồ đặt lịch có sẵn và bảy sơ đồ mới về
 - Rà và sửa bảy sơ đồ hoạt động còn lại trong chương 4. Làm rõ câu hỏi, nhánh và các bước xử lý, đặc biệt tách đăng ký khỏi xác thực email, gửi yêu cầu khỏi đặt lại mật khẩu và tra cứu khoản thu khỏi xác nhận đã nhận tiền. Đã thay ảnh trong Google Docs.
 
 - Sửa quyết định trùng email hoặc số điện thoại trong Hình 4.3 để Có báo trùng và Không đi tiếp. Tăng kích thước, độ đậm và khoảng cách nhãn nhánh của cả tám sơ đồ. Đã kiểm tra trực quan từng hình trong Google Docs.
+
+## Chạy toàn bộ phần còn lại của Test Plan — 12/12/2026
+
+- Theo yêu cầu người dùng "chạy tiếp toàn bộ" (sau khi 2 lỗi gốc đã PASS hoàn toàn ở mục 15 `docs/TEST_PLAN.md`), đã chạy thật qua browser + `curl` (cookie session thật, cả 3 vai trò) toàn bộ phần còn lại: đặt lịch 2 loại (dịch vụ/phòng), hủy lịch, thanh toán CASH/ONLINE, đánh giá, thông báo, check-in nhân viên, quản lý tài khoản/danh mục admin, báo cáo, và bảo mật (XSS/CSRF/IDOR/race condition). Chi tiết đầy đủ từng test case nằm ở mục 16 `docs/TEST_PLAN.md`.
+- **Phát hiện bảo mật thật, chưa từng ghi nhận trước đây: toàn bộ servlet `/customer/*` không có kiểm tra CSRF token** (khác với `/staff/*` có filter CSRF và `/admin/*` tự kiểm tra CSRF riêng từng servlet — cả 2 nhóm này đều chặn đúng). Xác nhận bằng `curl POST` không kèm token vào xóa thú cưng, đặt lịch, thanh toán, đánh giá, hủy lịch — tất cả đều thành công. **Cần vá**: thêm 1 `Filter` CSRF dùng chung cho `/customer/*`, có thể tái dùng gần như nguyên bản `StaffCsrfFilter`.
+- Xác nhận lại bằng test thật: hủy một lịch hẹn **đã thanh toán đủ (PAID)** vẫn thành công mà không có bất kỳ hướng dẫn hoàn tiền nào hiện ra — bất tiện mục 9.10 trong Test Plan vẫn còn tồn tại, không phải suy đoán.
+- Test lại race condition tạo khách vãng lai trùng SĐT (2 request đồng thời): **không tạo trùng tài khoản** (chỉ 1 bản ghi), nhẹ hơn lo ngại ban đầu — chỉ còn là trải nghiệm xấu (request thứ 2 báo lỗi phải thử lại) chứ không còn là rủi ro toàn vẹn dữ liệu.
+- Cố tình **không** live-test việc nâng một tài khoản lên ADMIN (ADM-ACC-10) dù đã đọc code xác nhận được phép — vì đọc code (`QuanLyTaiKhoanServlet.requireUnprotectedAccount`) cho thấy thao tác này **không thể hoàn tác** qua giao diện (không ai, kể cả admin khác, khóa/sửa/hạ quyền lại được tài khoản ADMIN), nên không tự ý tạo ra một tài khoản ADMIN vĩnh viễn trên DB chia sẻ thật.
+- Không test CUS-AUTH liên quan xác thực email/đặt lại mật khẩu qua link thật (cần hộp thư thật, không có công cụ đọc email trong phiên này) và không test upload avatar thật qua Cloudinary (cần file ảnh/giả mạo nhị phân thật) — cả hai cần người kiểm tra tay.
+- Dữ liệu QA tạo ra trong lượt test (tài khoản `QA Create Test 1212`, `QA Race Test A` #22, ca trực `staff.demo` 2026-12-20 09:00–12:00, lịch hẹn #25/#27/#29/#30) được giữ lại, đặt tên rõ ràng, không cần dọn — không ảnh hưởng dữ liệu thật.
+- Không sửa code/DB trong lượt này — chỉ test và ghi nhận kết quả. Việc vá lỗ hổng CSRF `/customer/*` và quyết định có vá bất tiện hoàn tiền/race condition walk-in hay không, để người dùng quyết định ở bước tiếp theo.
+
+## Vá lỗ hổng CSRF `/customer/*` (SEC-02) — 12/12/2026
+
+- Theo yêu cầu người dùng "vá CSRF ngay", đã tạo `src/main/java/com/petcare/filter/CustomerCsrfFilter.java` theo đúng mẫu `StaffCsrfFilter` có sẵn (sinh `customerCsrfToken` trong session, bắt buộc mọi POST của vai trò CUSTOMER phải gửi đúng token, sai/thiếu thì 403) và thêm hidden input `csrfToken` vào cả 8 form POST trong 5 trang customer (`quanLyThuCung.jsp`, `datLich.jsp`, `thanhToan.jsp`, `danhGia.jsp`, `lichHenDanhSach.jsp`).
+- Máy này không có `mvn` hay IDE build tool nào khả dụng cho Claude Code — biên dịch file filter mới trực tiếp bằng `javac` (JDK tại `C:\Program Files\Java\jdk-26.0.2`, classpath gồm `target/classes` + `servlet-api.jar` của Tomcat) ra thẳng `target/classes`, sau đó tự restart Tomcat (đã có quyền từ trước) để nạp `@WebFilter` mới.
+- Verify lại thật bằng `curl`: POST không kèm `csrfToken` tới `/customer/lich-hen` và `/customer/thanh-toan` đều bị chặn **403** (trước đây đi qua trót lọt); gửi kèm đúng token lấy từ session thì vẫn hoạt động bình thường — test thật một giao dịch thanh toán ONLINE (GD #17) và một lượt đặt lịch (lịch #32) để xác nhận không bị gãy chức năng. Xác nhận STAFF/ADMIN không bị ảnh hưởng.
+- Chi tiết đầy đủ ở mục 17 `docs/TEST_PLAN.md`. **Lỗ hổng SEC-02 đã được vá và xác nhận PASS.**

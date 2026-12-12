@@ -235,6 +235,7 @@
                                       onsubmit="return confirm('Bạn chắc chắn muốn hủy lịch hẹn #${appt.appointmentId}?');">
                                     <input type="hidden" name="action" value="cancel" />
                                     <input type="hidden" name="appointmentId" value="${appt.appointmentId}" />
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                     <div class="pc-form-group" style="margin-bottom:10px;">
                                         <label>Lý do hủy lịch <span class="pc-req">*</span></label>
                                         <input class="pc-input" type="text" name="cancelReason" required maxlength="255"
