@@ -4,8 +4,11 @@ import com.petcare.daos.PaymentDAO;
 import com.petcare.daos.PaymentDAOImpl;
 import com.petcare.models.AppointmentBalance;
 import com.petcare.models.Payments;
+import com.petcare.utils.PayOSClient;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,13 +37,19 @@ public class PaymentService {
     }
 
     private final PaymentDAO paymentDAO;
+    private final PayOSGateway payOSGateway;
 
     public PaymentService() {
-        this(new PaymentDAOImpl());
+        this(new PaymentDAOImpl(), new PayOSClient());
     }
 
     public PaymentService(PaymentDAO paymentDAO) {
+        this(paymentDAO, new PayOSClient());
+    }
+
+    public PaymentService(PaymentDAO paymentDAO, PayOSGateway payOSGateway) {
         this.paymentDAO = paymentDAO;
+        this.payOSGateway = payOSGateway;
     }
 
     /** The customer's own appointments that still have an outstanding balance. */
@@ -98,11 +107,11 @@ public class PaymentService {
     }
 
     /**
-     * Customer confirms their own ONLINE payment completed (simulates a successful gateway
-     * callback, since there is no real gateway). CASH charges must be confirmed by staff at the
-     * counter instead — a customer cannot self-confirm that they paid in cash.
+     * Customer confirms their own ONLINE payment completed. Verifies the real status with PayOS
+     * before marking PAID — never trusts the caller. CASH charges must be confirmed by staff at
+     * the counter instead — a customer cannot self-confirm that they paid in cash.
      */
-    public Payments confirmOnlinePayment(int customerId, int paymentId) throws SQLException {
+    public Payments confirmOnlinePayment(int customerId, int paymentId) throws SQLException, IOException {
         Payments payment = paymentDAO.findByIdForCustomer(paymentId, customerId);
         if (payment == null) {
             throw new IllegalArgumentException("Không tìm thấy thanh toán này.");
@@ -112,6 +121,12 @@ public class PaymentService {
         }
         if (payment.getStatus() != null && !Payments.STATUS_PENDING.equals(payment.getStatus())) {
             throw new IllegalArgumentException("Giao dịch này đã ở trạng thái cuối (" + payment.getStatusLabel() + ").");
+        }
+        String payosStatus = payOSGateway.getPaymentStatus(paymentId);
+        if (!Payments.STATUS_PAID.equals(payosStatus)) {
+            throw new IllegalArgumentException(
+                    "PayOS chưa ghi nhận thanh toán này (trạng thái: " + payosStatus
+                            + "). Vui lòng hoàn tất thanh toán trên PayOS rồi kiểm tra lại.");
         }
         try {
             paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
@@ -146,6 +161,48 @@ public class PaymentService {
             throw new SQLException(FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(),
                     "Không thể hủy yêu cầu thanh toán đang chờ."), e.getSQLState(), e.getErrorCode(), e);
         }
+    }
+
+    /**
+     * Creates a real PayOS checkout link for a PENDING ONLINE charge the customer just initiated,
+     * using the payment_id as PayOS's orderCode (already unique, no DB column needed for it). On
+     * any failure to reach PayOS, the orphaned PENDING charge is cancelled (-> FAILED) so the
+     * customer is never left with a charge they cannot act on, then the original error is rethrown.
+     *
+     * @return the PayOS checkoutUrl to redirect the customer's browser to
+     */
+    public String createPayOSCheckoutUrl(int customerId, int paymentId, String returnUrl, String cancelUrl)
+            throws SQLException, IOException {
+        Payments payment = paymentDAO.findByIdForCustomer(paymentId, customerId);
+        if (payment == null) {
+            throw new IllegalArgumentException("Không tìm thấy giao dịch thuộc tài khoản của bạn.");
+        }
+        if (!Payments.METHOD_ONLINE.equals(payment.getMethod())) {
+            throw new IllegalArgumentException("Chỉ áp dụng cho thanh toán Online.");
+        }
+        if (!Payments.STATUS_PENDING.equals(payment.getStatus())) {
+            throw new IllegalArgumentException("Giao dịch này đã ở trạng thái cuối (" + payment.getStatusLabel() + ").");
+        }
+
+        BigDecimal roundedAmount = payment.getAmount().setScale(0, RoundingMode.HALF_UP);
+        String description = truncate("PetCare LH" + payment.getAppointmentId(), 25);
+
+        try {
+            PayOSGateway.PaymentLinkResult result = payOSGateway.createPaymentLink(
+                    paymentId, roundedAmount, description, returnUrl, cancelUrl);
+            return result.checkoutUrl();
+        } catch (IOException e) {
+            try {
+                cancelPendingPayment(customerId, paymentId);
+            } catch (Exception cleanupFailure) {
+                // The original PayOS failure is what matters to the caller; swallow cleanup errors.
+            }
+            throw e;
+        }
+    }
+
+    private static String truncate(String value, int maxLength) {
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
     /**

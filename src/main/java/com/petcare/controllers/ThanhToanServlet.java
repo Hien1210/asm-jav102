@@ -91,7 +91,7 @@ public class ThanhToanServlet extends HttpServlet {
             } else {
                 throw new IllegalArgumentException("Hành động thanh toán không hợp lệ.");
             }
-        } catch (IllegalArgumentException | SQLException e) {
+        } catch (IllegalArgumentException | SQLException | IOException e) {
             session.setAttribute("payError", e.getMessage());
         }
 
@@ -105,7 +105,7 @@ public class ThanhToanServlet extends HttpServlet {
 
     private void handleInitiatePayment(HttpServletRequest request, HttpSession session,
                                        int customerId, String customerName, boolean legacyInstantOnline)
-            throws SQLException {
+            throws SQLException, IOException {
         int appointmentId = parseIntRequired(request.getParameter("appointmentId"),
                 "Vui lòng chọn lịch hẹn cần thanh toán.");
         BigDecimal amount = parseDecimalRequired(request.getParameter("amount"));

@@ -5,11 +5,13 @@ import com.petcare.models.AppointmentBalance;
 import com.petcare.models.Payments;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -65,8 +67,10 @@ class PaymentServiceTest {
                     }
                     default -> null;
                 });
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> "PAID");
 
-        PaymentService service = new PaymentService(dao);
+        PaymentService service = new PaymentService(dao, gateway);
         int pid = service.initiatePayment(1, 10, new BigDecimal("150000"), "ONLINE", UUID.randomUUID());
         assertEquals(77, pid);
         assertNotNull(capturedRef.get());
@@ -140,5 +144,132 @@ class PaymentServiceTest {
         assertEquals(2, service.getAllAppointmentBalances(1).size());
         assertEquals(1, service.getPayableAppointments(1).size());
         assertEquals(1, service.getPaymentHistory(1).size());
+    }
+
+    @Test
+    void createPayOSCheckoutUrlRoundsAmountAndReturnsCheckoutUrl() throws Exception {
+        Payments pendingOnline = new Payments();
+        pendingOnline.setPaymentId(77);
+        pendingOnline.setAppointmentId(10);
+        pendingOnline.setAmount(new BigDecimal("150000.50"));
+        pendingOnline.setMethod(Payments.METHOD_ONLINE);
+        pendingOnline.setPaymentType(Payments.TYPE_CHARGE);
+        pendingOnline.setStatus(Payments.STATUS_PENDING);
+
+        AtomicReference<BigDecimal> capturedAmount = new AtomicReference<>();
+        AtomicReference<Long> capturedOrderCode = new AtomicReference<>();
+
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> "findByIdForCustomer".equals(m.getName()) ? pendingOnline : null);
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> {
+                    if ("createPaymentLink".equals(m.getName())) {
+                        capturedOrderCode.set((Long) a[0]);
+                        capturedAmount.set((BigDecimal) a[1]);
+                        return new PayOSGateway.PaymentLinkResult("https://pay.payos.vn/web/abc", (Long) a[0]);
+                    }
+                    return null;
+                });
+
+        PaymentService service = new PaymentService(dao, gateway);
+        String checkoutUrl = service.createPayOSCheckoutUrl(1, 77, "https://x/return", "https://x/return");
+
+        assertEquals("https://pay.payos.vn/web/abc", checkoutUrl);
+        assertEquals(77L, capturedOrderCode.get());
+        assertEquals(new BigDecimal("150001"), capturedAmount.get()); // HALF_UP rounding
+    }
+
+    @Test
+    void createPayOSCheckoutUrlRejectsNonOnlineOrNonPending() {
+        Payments cash = new Payments();
+        cash.setPaymentId(1);
+        cash.setMethod(Payments.METHOD_CASH);
+        cash.setStatus(Payments.STATUS_PENDING);
+
+        Payments alreadyPaid = new Payments();
+        alreadyPaid.setPaymentId(2);
+        alreadyPaid.setMethod(Payments.METHOD_ONLINE);
+        alreadyPaid.setStatus(Payments.STATUS_PAID);
+
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> {
+                    int pid = (Integer) a[0];
+                    if ("findByIdForCustomer".equals(m.getName())) {
+                        return pid == 1 ? cash : (pid == 2 ? alreadyPaid : null);
+                    }
+                    return null;
+                });
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class}, (p, m, a) -> null);
+
+        PaymentService service = new PaymentService(dao, gateway);
+        assertThrows(IllegalArgumentException.class, () -> service.createPayOSCheckoutUrl(1, 1, "r", "c"));
+        assertThrows(IllegalArgumentException.class, () -> service.createPayOSCheckoutUrl(1, 2, "r", "c"));
+        assertThrows(IllegalArgumentException.class, () -> service.createPayOSCheckoutUrl(1, 999, "r", "c"));
+    }
+
+    @Test
+    void createPayOSCheckoutUrlCancelsPendingChargeWhenPayOSFails() {
+        Payments pendingOnline = new Payments();
+        pendingOnline.setPaymentId(77);
+        pendingOnline.setAmount(new BigDecimal("150000"));
+        pendingOnline.setMethod(Payments.METHOD_ONLINE);
+        pendingOnline.setPaymentType(Payments.TYPE_CHARGE);
+        pendingOnline.setStatus(Payments.STATUS_PENDING);
+
+        AtomicReference<String> capturedStatus = new AtomicReference<>();
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "findByIdForCustomer" -> pendingOnline;
+                    case "setStatus" -> { capturedStatus.set((String) a[1]); yield null; }
+                    default -> null;
+                });
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> { throw new IOException("PayOS down"); });
+
+        PaymentService service = new PaymentService(dao, gateway);
+        assertThrows(IOException.class, () -> service.createPayOSCheckoutUrl(1, 77, "r", "c"));
+        assertEquals(Payments.STATUS_FAILED, capturedStatus.get());
+    }
+
+    @Test
+    void confirmOnlinePaymentRejectsWhenPayOSNotYetPaid() {
+        Payments pendingOnline = new Payments();
+        pendingOnline.setPaymentId(77);
+        pendingOnline.setMethod(Payments.METHOD_ONLINE);
+        pendingOnline.setPaymentType(Payments.TYPE_CHARGE);
+        pendingOnline.setStatus(Payments.STATUS_PENDING);
+
+        AtomicBoolean setStatusCalled = new AtomicBoolean(false);
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "findByIdForCustomer" -> pendingOnline;
+                    case "setStatus" -> { setStatusCalled.set(true); yield null; }
+                    default -> null;
+                });
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> "PROCESSING");
+
+        PaymentService service = new PaymentService(dao, gateway);
+        assertThrows(IllegalArgumentException.class, () -> service.confirmOnlinePayment(1, 77));
+        assertFalse(setStatusCalled.get());
+    }
+
+    @Test
+    void confirmOnlinePaymentOnAlreadyPaidPaymentNeverCallsPayOSAgain() {
+        Payments alreadyPaid = new Payments();
+        alreadyPaid.setPaymentId(77);
+        alreadyPaid.setMethod(Payments.METHOD_ONLINE);
+        alreadyPaid.setPaymentType(Payments.TYPE_CHARGE);
+        alreadyPaid.setStatus(Payments.STATUS_PAID);
+
+        AtomicBoolean gatewayCalled = new AtomicBoolean(false);
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> "findByIdForCustomer".equals(m.getName()) ? alreadyPaid : null);
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> { gatewayCalled.set(true); return "PAID"; });
+
+        PaymentService service = new PaymentService(dao, gateway);
+        assertThrows(IllegalArgumentException.class, () -> service.confirmOnlinePayment(1, 77));
+        assertFalse(gatewayCalled.get());
     }
 }
