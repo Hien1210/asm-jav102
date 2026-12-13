@@ -267,7 +267,7 @@ public class PetDAOImpl implements PetDAO {
             ps.setInt(3, ownerId);
             ps.executeUpdate();
         } catch (SQLException ignored) {
-            // Remote role may deny direct table UPDATE until petcare_customer_features.sql is applied.
+            // Remote role may deny direct table UPDATE when the application role lacks the required grant.
         }
     }
 

@@ -490,6 +490,7 @@
                                                   style="margin-top:10px;padding:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;">
                                                 <input type="hidden" name="action" value="cancel" />
                                                 <input type="hidden" name="appointmentId" value="${appt.appointmentId}" />
+                                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                                 <div class="pc-form-group" style="margin-bottom:10px;">
                                                     <label for="cancelReason_${appt.appointmentId}">Lý do hủy lịch <span class="pc-req">*</span></label>
                                                     <input id="cancelReason_${appt.appointmentId}" class="pc-input" type="text" name="cancelReason" required maxlength="255"
@@ -513,6 +514,7 @@
         <form method="post" action="${pageContext.request.contextPath}/customer/lich-hen">
             <input type="hidden" name="action" value="cancel" />
             <input type="hidden" id="pcCancelApptId" name="appointmentId" value="" />
+            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
             <div class="pc-dialog-head">
                 <h3 id="pcCancelDialogTitle">Xác nhận hủy lịch hẹn <span id="pcCancelApptLabel" style="color:var(--pc-danger);"></span></h3>

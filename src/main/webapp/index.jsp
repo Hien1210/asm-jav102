@@ -1,13 +1,10 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="com.petcare.controllers.HomeServlet" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%
     if (request.getAttribute("services") == null) {
-        request.setAttribute("services", HomeServlet.buildDefaultServices());
-    }
-    if (request.getAttribute("reviews") == null) {
-        request.setAttribute("reviews", HomeServlet.buildDefaultReviews());
+        response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/home"));
+        return;
     }
 %>
 <!DOCTYPE html>
@@ -497,77 +494,65 @@
                             <span class="section-eyebrow">BẢNG GIÁ &amp; LIỆU TRÌNH MINH BẠCH</span>
                             <h2 class="section-main-title">Chọn Gói Dịch Vụ Phù Hợp Cho Bé</h2>
                             <p class="section-subtitle">
-                                Niêm yết rõ ràng theo cân nặng. Nhấn vào từng thẻ để xem chi tiết từng bước thực hiện.
+                                Xem giá, thời lượng và các dịch vụ có trong từng gói.
                             </p>
                         </div>
 
                         <div class="filter-tabs-bar" role="tablist">
                             <button type="button" class="filter-tab-btn active" data-filter="all">Tất cả dịch vụ</button>
-                            <button type="button" class="filter-tab-btn" data-filter="tam-spa">Tắm &amp; Spa</button>
-                            <button type="button" class="filter-tab-btn" data-filter="grooming">Grooming &amp; Cắt Tỉa</button>
-                            <button type="button" class="filter-tab-btn" data-filter="khach-san">Combo &amp; Lưu Trú</button>
+                            <button type="button" class="filter-tab-btn" data-filter="other">Dịch vụ khác</button>
+                            <button type="button" class="filter-tab-btn" data-filter="grooming">Grooming &amp; Spa</button>
+                            <button type="button" class="filter-tab-btn" data-filter="boarding">Combo &amp; Lưu Trú</button>
                         </div>
                     </div>
 
+                    <c:choose>
+                        <c:when test="${catalogUnavailable}">
+                            <p role="status">Tạm thời chưa tải được danh mục dịch vụ. Vui lòng thử lại sau.</p>
+                        </c:when>
+                        <c:when test="${empty services}">
+                            <p role="status">Hiện chưa có dịch vụ mở đặt lịch.</p>
+                        </c:when>
+                    </c:choose>
                     <div class="services-cards-grid">
                         <c:forEach var="srv" items="${services}">
                             <article class="service-price-card reveal-up" data-category="${srv.category}">
                                 <div class="spc-media-wrap">
-                                    <c:choose>
-                                        <c:when test="${srv.id == 'grooming-cat-tia'}">
-                                            <img src="${pageContext.request.contextPath}/assets/images/service-grooming.jpg" alt="${srv.title}" class="spc-media-img" />
-                                        </c:when>
-                                        <c:when test="${srv.id == 'spa-cham-soc-da'}">
-                                            <img src="${pageContext.request.contextPath}/assets/images/service-flea.jpg" alt="${srv.title}" class="spc-media-img" />
-                                        </c:when>
-                                        <c:when test="${srv.id == 've-sinh-tai-mong'}">
-                                            <img src="${pageContext.request.contextPath}/assets/images/service-shaving.jpg" alt="${srv.title}" class="spc-media-img" />
-                                        </c:when>
-                                        <c:when test="${srv.id == 'cham-soc-suc-khoe'}">
-                                            <img src="${pageContext.request.contextPath}/assets/images/service-petshop.jpg" alt="${srv.title}" class="spc-media-img" />
-                                        </c:when>
-                                        <c:when test="${srv.id == 'combo-cham-soc'}">
-                                            <img src="${pageContext.request.contextPath}/assets/images/service-boarding.jpg" alt="${srv.title}" class="spc-media-img" />
-                                        </c:when>
-                                        <c:otherwise>
-                                            <img src="${pageContext.request.contextPath}/assets/images/service-bath.jpg" alt="${srv.title}" class="spc-media-img" />
-                                        </c:otherwise>
-                                    </c:choose>
+                                    <img src="${pageContext.request.contextPath}/assets/images/${srv.image}" alt="" class="spc-media-img" />
                                     <div class="spc-media-overlay">
-                                        <span class="spc-duration-pill">${srv.badgeText}</span>
+                                        <span class="spc-duration-pill"><c:out value="${srv.badgeText}" /></span>
                                         <span class="spc-floating-price">${srv.priceValue}${srv.priceSuffix}</span>
                                     </div>
                                 </div>
 
                                 <div class="spc-top-row">
-                                    <span class="spc-badge ${srv.badgeTheme}">${srv.badgeText}</span>
-                                    <span class="spc-rating">${srv.ratingText}</span>
+                                    <span class="spc-badge badge-mint"><c:out value="${srv.badgeText}" /></span>
                                 </div>
 
-                                <h3>${srv.title}</h3>
-                                <p>${srv.description}</p>
+                                <h3><c:out value="${srv.title}" /></h3>
+                                <p><c:out value="${srv.description}" /></p>
 
                                 <div class="spc-tags">
                                     <c:forEach var="t" items="${srv.tags}">
-                                        <span class="spc-tag">${t}</span>
+                                        <span class="spc-tag"><c:out value="${t}" /></span>
                                     </c:forEach>
                                 </div>
 
                                 <div class="spc-footer">
                                     <div>
-                                        <span class="spc-price-label">${srv.priceLabel}</span>
+                                        <span class="spc-price-label">Giá niêm yết</span>
                                         <span class="spc-price-val">${srv.priceValue}</span>
                                         <c:if test="${not empty srv.priceSuffix}">
                                             <span class="spc-price-suffix">${srv.priceSuffix}</span>
                                         </c:if>
                                     </div>
-                                    <button type="button" class="btn-spc-book" data-open-booking="${srv.title}">
+                                    <a class="btn-spc-book" href="${pageContext.request.contextPath}/customer/dat-lich${fn:escapeXml(srv.bookingQuery)}">
                                         <span>Đặt lịch</span>
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
                                             <line x1="5" y1="12" x2="19" y2="12"></line>
                                             <polyline points="12 5 19 12 12 19"></polyline>
                                         </svg>
-                                    </button>
+                                    </a>
                                 </div>
                             </article>
                         </c:forEach>
@@ -971,7 +956,7 @@
         </div>
     </footer>
 
-    <script src="${pageContext.request.contextPath}/assets/js/home.js?v=20261117"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/home.js?v=20261210"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
 </body>
 </html>

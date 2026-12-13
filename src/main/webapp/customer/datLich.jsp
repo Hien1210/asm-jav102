@@ -193,6 +193,7 @@
                         <div class="bk-quick-add-body">
                             <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich">
                                 <input type="hidden" name="action" value="addPet" />
+                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                 <div class="pc-form-row">
                                     <div class="pc-form-group">
                                         <label for="quickPetName">Tên thú cưng <span class="pc-req">*</span></label>
@@ -381,6 +382,7 @@
                             <div class="pc-tab-panel ${activeTab == 'service' || empty activeTab ? 'active' : ''}" id="tab-service">
                                 <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich">
                                     <input type="hidden" name="action" value="book" />
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                                     <div class="pc-form-group">
                                         <label>Thú cưng <span class="pc-req">*</span></label>
@@ -436,6 +438,7 @@
                             <div class="pc-tab-panel ${activeTab == 'multi' ? 'active' : ''}" id="tab-multi">
                                 <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich" id="multiServiceForm">
                                     <input type="hidden" name="action" value="bookMulti" />
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                                     <div class="pc-form-group">
                                         <label>Thú cưng <span class="pc-req">*</span></label>
@@ -495,6 +498,7 @@
                                     <c:otherwise>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich" id="comboBookingForm">
                                             <input type="hidden" name="action" value="bookCombo" />
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                                             <div class="pc-form-group">
                                                 <label>Thú cưng <span class="pc-req">*</span></label>
@@ -586,6 +590,7 @@
                                     <c:otherwise>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich" id="boardingForm">
                                             <input type="hidden" name="action" value="bookBoarding" />
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                                             <div class="pc-form-group">
                                                 <label>Thú cưng <span class="pc-req">*</span></label>

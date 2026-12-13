@@ -192,6 +192,7 @@
                                     <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
                                         <input type="hidden" name="action" value="confirmOnline" />
                                         <input type="hidden" name="paymentId" value="${p.paymentId}" />
+                                        <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                         <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">
                                             &#10003; Xác nhận đã chuyển khoản
                                         </button>
@@ -201,6 +202,7 @@
                                 <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
                                     <input type="hidden" name="action" value="cancelPending" />
                                     <input type="hidden" name="paymentId" value="${p.paymentId}" />
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                     <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">
                                         Hủy yêu cầu
                                     </button>
@@ -252,6 +254,7 @@
                         <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan">
                             <input type="hidden" name="action" value="pay" />
                             <input type="hidden" name="paymentKey" value="${fn:escapeXml(paymentKey)}" />
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                             <div class="pc-form-group">
                                 <label for="payApptSelect">Chọn lịch hẹn cần thanh toán <span class="pc-req">*</span></label>
