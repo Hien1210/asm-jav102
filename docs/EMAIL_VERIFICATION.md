@@ -1,5 +1,16 @@
 # Xác thực email khi đăng ký — 20/11/2026
 
+## Cập nhật đối chiếu tài liệu giai đoạn 1–2, mục 4.2.1–4.2.2 — 09/12/2026
+
+Trước khi chỉnh sửa ngày 09/12/2026, hai mục trong tài liệu Google Docs còn mô tả luồng **liên kết xác thực/đặt lại mật khẩu** trước ngày 08/12/2026. Mã nguồn hiện tại đã chuyển cả hai luồng sang **mã OTP 6 chữ số nhập trên trang web**; các phần bên dưới của file này là ghi chép lịch sử của luồng liên kết.
+
+- **4.2.1 Xác thực email khi đăng ký:** Sau khi tạo tài khoản, PetCare gửi OTP qua Gmail SMTP. Khách nhập OTP tại `/xac-thuc-email` để xác thực rồi đăng nhập. Mã có hiệu lực 24 giờ và dùng một lần; có thể yêu cầu gửi lại khi mã hết hạn. Không còn bước bấm liên kết trong email. Tài khoản vẫn bị chặn đăng nhập khi còn mã xác thực chưa dùng, kể cả mã đã hết hạn. Cần áp dụng migration `database/petcare_email_otp.sql` bên cạnh bảng `EmailVerificationTokens` trước khi triển khai bản mã nguồn này.
+- **4.2.2 Đặt lại mật khẩu qua email:** Từ trang đăng nhập, người dùng yêu cầu đặt lại mật khẩu; hệ thống gửi OTP qua Gmail SMTP nếu tài khoản phù hợp. Người dùng nhập OTP và mật khẩu mới tại `/dat-lai-mat-khau`, sau đó đăng nhập lại. OTP có hiệu lực 15 phút và dùng một lần; mật khẩu chỉ đổi khi OTP hợp lệ. Không còn liên kết mở trang đặt lại mật khẩu trong email.
+
+Đối chiếu này dựa trên mã nguồn và ảnh chụp hai mục tài liệu. Chưa xác nhận migration OTP đã chạy trên DB dùng chung hoặc luồng gửi Gmail đã hoạt động trên bản triển khai thực tế.
+
+Đã sửa trực tiếp bốn đoạn thuộc mục 4.2.1 và 4.2.2 trong tài liệu Google Docs `Nhom2_PetCare_SD21308_GIAIDOAN1,2` ngày 09/12/2026. Kiểm tra lại bản xuất văn bản cho thấy nội dung OTP mới có mặt, các câu mô tả liên kết cũ trong hai mục đã hết, và giao diện báo **Đã lưu vào Drive**.
+
 ## Phạm vi
 - Đăng ký (`/register`) vẫn tạo tài khoản `CUSTOMER` với `is_active = true` như cũ (không đổi gì ở `dbo.Users`/các procedure đang chạy sẵn trên DB chính).
 - Ngay sau khi tạo tài khoản, hệ thống gửi 1 email chứa link `/xac-thuc-email?token=...` (hiệu lực 24 giờ, dùng 1 lần).
