@@ -346,4 +346,86 @@ class PaymentServiceTest {
         assertEquals("PAID", checkPaid.status());
         assertEquals(Payments.STATUS_PAID, capturedStatus.get());
     }
+
+    @Test
+    void cancelPendingPaymentCallsPayOSCancelForOnlineCharge() throws Exception {
+        Payments pendingOnline = new Payments();
+        pendingOnline.setPaymentId(77);
+        pendingOnline.setAppointmentId(10);
+        pendingOnline.setMethod(Payments.METHOD_ONLINE);
+        pendingOnline.setPaymentType(Payments.TYPE_CHARGE);
+        pendingOnline.setStatus(Payments.STATUS_PENDING);
+
+        AtomicReference<String> capturedDaoStatus = new AtomicReference<>();
+        AtomicReference<Long> capturedCancelOrderCode = new AtomicReference<>();
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "findByIdForCustomer" -> pendingOnline;
+                    case "setStatus" -> { capturedDaoStatus.set((String) a[1]); yield null; }
+                    default -> null;
+                });
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> {
+                    if ("cancel".equals(m.getName())) {
+                        capturedCancelOrderCode.set((Long) a[0]);
+                    }
+                    return null;
+                });
+
+        PaymentService service = new PaymentService(dao, gateway);
+        Payments cancelled = service.cancelPendingPayment(1, 77);
+
+        assertEquals(Payments.STATUS_FAILED, cancelled.getStatus());
+        assertEquals(Payments.STATUS_FAILED, capturedDaoStatus.get());
+        assertEquals(77L, capturedCancelOrderCode.get());
+    }
+
+    @Test
+    void cancelPendingPaymentSkipsPayOSCancelForCashCharge() throws Exception {
+        Payments pendingCash = new Payments();
+        pendingCash.setPaymentId(91);
+        pendingCash.setAppointmentId(12);
+        pendingCash.setMethod(Payments.METHOD_CASH);
+        pendingCash.setPaymentType(Payments.TYPE_CHARGE);
+        pendingCash.setStatus(Payments.STATUS_PENDING);
+
+        AtomicBoolean cancelCalled = new AtomicBoolean(false);
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "findByIdForCustomer" -> pendingCash;
+                    case "setStatus" -> null;
+                    default -> null;
+                });
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> { if ("cancel".equals(m.getName())) cancelCalled.set(true); return null; });
+
+        PaymentService service = new PaymentService(dao, gateway);
+        service.cancelPendingPayment(1, 91);
+
+        assertFalse(cancelCalled.get());
+    }
+
+    @Test
+    void cancelPendingPaymentStillSucceedsWhenPayOSCancelThrows() throws Exception {
+        Payments pendingOnline = new Payments();
+        pendingOnline.setPaymentId(77);
+        pendingOnline.setAppointmentId(10);
+        pendingOnline.setMethod(Payments.METHOD_ONLINE);
+        pendingOnline.setPaymentType(Payments.TYPE_CHARGE);
+        pendingOnline.setStatus(Payments.STATUS_PENDING);
+
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "findByIdForCustomer" -> pendingOnline;
+                    case "setStatus" -> null;
+                    default -> null;
+                });
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> { throw new RuntimeException("PayOS unreachable"); });
+
+        PaymentService service = new PaymentService(dao, gateway);
+        Payments cancelled = service.cancelPendingPayment(1, 77);
+
+        assertEquals(Payments.STATUS_FAILED, cancelled.getStatus());
+    }
 }

@@ -887,3 +887,21 @@ SQL Server đã xác minh bản sao lưu trước khi đổi schema tại `F:\Mi
 ### Thiết kế lại slide công nghệ trong Canva — 10/12/2026
 
 Chỉnh trực tiếp slide 24 của bản Canva gốc. Giữ danh mục công nghệ, logo FPT Polytechnic, nền và số trang. Sắp xếp nội dung thành năm khối có thể chỉnh sửa với tiêu đề xanh–cam. Đã kiểm tra bố cục và trạng thái lưu trên slide 24/60.
+
+## Sửa rủi ro "Hủy online không hủy link PayOS" — 15/12/2026
+
+- Rủi ro đã ghi ở mục "Kiểm tra lại tích hợp PayOS — 15/12/2026": `cancelPendingPayment` trước đây chỉ đổi trạng thái nội bộ sang `FAILED`, không gọi PayOS hủy link/QR đã tạo — nếu khách bấm Hủy đúng lúc link còn hiệu lực (60 giây) thì vẫn có thể bị quét/trả tiền sau đó mà hệ thống không đối soát lại được.
+- Đã thêm `cancel(long orderCode)` vào `PayOSGateway` (không throws, best-effort — theo đúng mẫu `CloudinaryUtil.deleteByUrl`) và triển khai trong `PayOSClient` gọi `payOS.paymentRequests().cancel(orderCode)` của SDK `vn.payos:payos-java:2.0.1`, nuốt lỗi + log SLF4J nếu PayOS từ chối (link đã PAID/đã hết hạn/mất mạng...) — không chặn việc khách hủy phía ứng dụng.
+- `PaymentService.cancelPendingPayment` gọi `payOSGateway.cancel(paymentId)` trước khi đổi `FAILED` nội bộ, chỉ khi `method == ONLINE` (CASH không có link PayOS nên bỏ qua); có thêm lớp bọc `try/catch` ở tầng service để chắc chắn lỗi gateway không bao giờ chặn việc hủy cục bộ.
+- 3 test mới trong `PaymentServiceTest` (TDD, theo đúng kiểu mock `Proxy` sẵn có của `PayOSGateway`/`PaymentDAO`): gọi `cancel` đúng mã khi hủy ONLINE, bỏ qua khi hủy CASH, và vẫn hủy cục bộ thành công khi `cancel` ném lỗi. `mvn test`: 147 test, 0 lỗi, 3 tích hợp bỏ qua.
+- Chưa test bằng tiền thật cho đúng nhánh "hủy giữa chừng rồi quét QR cũ" (rủi ro thấp sau khi đã sửa, do PayOS tự chặn link đã bị hủy phía họ) — chỉ xác minh qua test giả lập.
+
+## Sửa lỗi OTP xác thực email/đặt lại mật khẩu bị gãy sau migration 14 bảng — 15/12/2026
+
+- Người dùng báo lỗi "Không thể xử lý lúc này. Vui lòng thử lại sau." khi nhập đúng mã OTP ở `/xac-thuc-email`. Dùng quy trình debug có hệ thống (đọc code → tái hiện lỗi thật trên DB dùng chung qua `sqlcmd` → xác nhận nguyên nhân) thay vì đoán.
+- Nguyên nhân gốc: migration `petcare_14_tables.sql` (10/12/2026) gộp `EmailVerificationTokens`/`PasswordResetTokens` thành view trên `UserTokens`, nhưng bảng mới và 2 view không có cột `failed_attempts` — trong khi `ConsumeEmailVerificationOtp`/`ConsumePasswordResetOtp` (từ `petcare_email_otp.sql`) vẫn đọc/ghi cột này. Gọi thử trực tiếp 2 procedure trên DB dùng chung tái hiện đúng lỗi SQL 207 `Invalid column name 'failed_attempts'` — xảy ra với **mọi** mã OTP, không phân biệt đúng/sai, nên ảnh hưởng toàn bộ người dùng đăng ký từ sau 10/12, cả luồng xác thực email lẫn quên mật khẩu.
+- Xác nhận riêng: bước tạo tài khoản (`AuthService.registerCustomer`) ghi `Users` và gửi OTP **trước, độc lập** với bước nhập OTP — nên tài khoản test trước đó của người dùng vẫn được tạo thành công bình thường, chỉ riêng bước xác thực bị lỗi. Không phải dữ liệu rác.
+- Đã thêm `database/petcare_usertokens_failed_attempts.sql` (idempotent): thêm cột `failed_attempts INT NOT NULL DEFAULT 0` vào `UserTokens`, `CREATE OR ALTER` lại 2 view để lộ cột này ra. Không đổi 2 procedure (vốn đã đúng từ đầu, lỗi nằm ở schema).
+- Tài khoản ứng dụng `petcare_backend` không có quyền `ALTER TABLE` (đúng thiết kế phân quyền) nên người dùng tự chạy migration bằng SSMS trên DB dùng chung `bunnny.tail1f20d2.ts.net`. Sau khi chạy: gọi lại đúng 2 lệnh đã tái hiện lỗi trước đó qua `sqlcmd`, xác nhận hết lỗi 207; người dùng tự xác thực email thật qua web cho tài khoản bị kẹt trước đó, thành công.
+- Lưu ý khi test đăng ký lại: tài khoản dùng email/SĐT cũ **đã tồn tại** (đăng ký thành công từ trước, chỉ chưa xác thực) — đăng ký lại cùng email/SĐT sẽ báo "đã được sử dụng"; cần vào thẳng `/xac-thuc-email` xác thực hoặc dùng "Gửi lại mã" cho đúng tài khoản đó, không đăng ký mới.
+- Chưa chạy lại toàn bộ Maven test suite sau thay đổi này vì không đụng code Java, chỉ sửa schema DB dùng chung.

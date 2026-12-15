@@ -92,8 +92,8 @@
 - BookingService.java — đặt dịch vụ đơn, đa dịch vụ, gói combo (tự động xếp nối tiếp tránh trùng giờ), phòng lưu trú và hủy lịch phía khách hàng.
 - InvoicePdf.java — xuất hóa đơn lịch hẹn khách hàng thành PDF (iText 5.5.13.3, nhúng font hỗ trợ tiếng Việt).
 - NotificationService.java — lưu thông báo vào DB (best-effort) kết hợp đẩy toast realtime qua WebSocket.
-- PaymentService.java — kiểm tra quyền sở hữu/công nợ, tạo giao dịch `CASH`/`ONLINE`, tạo link/QR PayOS (`createPayOSCheckout`, hết hạn theo cấu hình), kiểm tra/đồng bộ trạng thái PayOS (`confirmOnlinePayment`, `pollOnlinePaymentStatus` tự đóng giao dịch `PENDING` thành `FAILED` nếu `EXPIRED`/`CANCELLED`/`FAILED`) và hủy `PENDING` (`FAILED`).
-- PayOSGateway.java — giao diện kết nối cổng thanh toán PayOS (`createPaymentLink` trả `PaymentLinkResult` gồm `checkoutUrl`, `qrCode`, thông tin tài khoản, `expiredAt`; `getPaymentStatus`).
+- PaymentService.java — kiểm tra quyền sở hữu/công nợ, tạo giao dịch `CASH`/`ONLINE`, tạo link/QR PayOS (`createPayOSCheckout`, hết hạn theo cấu hình), kiểm tra/đồng bộ trạng thái PayOS (`confirmOnlinePayment`, `pollOnlinePaymentStatus` tự đóng giao dịch `PENDING` thành `FAILED` nếu `EXPIRED`/`CANCELLED`/`FAILED`) và hủy `PENDING` (`FAILED`, kèm gọi `PayOSGateway.cancel` hủy luôn link PayOS phía khách ONLINE, best-effort).
+- PayOSGateway.java — giao diện kết nối cổng thanh toán PayOS (`createPaymentLink` trả `PaymentLinkResult` gồm `checkoutUrl`, `qrCode`, thông tin tài khoản, `expiredAt`; `getPaymentStatus`; `cancel` hủy link, không throw).
 - PetService.java — kiểm tra hợp lệ theo schema SQL, kiểm tra chủ sở hữu và chặn xóa thú cưng đã có lịch hẹn.
 - ReportExcel.java — xuất báo cáo quản trị Excel `.xlsx` 6 sheet (Apache POI 5.2.5) kèm biểu đồ, so sánh kỳ trước và đối soát hóa đơn 2 chiều.
 - ReviewService.java — kiểm tra điểm 1-5 sao, độ dài nhận xét và ánh xạ lỗi SQL từ `dbo.SubmitReview`.
@@ -107,7 +107,7 @@
 - DBUtil.java — kết nối SQL Server JDBC kèm fallback SQL Server local (`localhost\SQLEXPRESS`) hỗ trợ tham số `INT`/`BIT`/`DECIMAL`/`GUID`/`STRING`.
 - EmailTemplateUtil.java — tạo email HTML chứa OTP xác thực email/đặt lại mật khẩu và các mẫu link cũ chưa dùng.
 - MailUtil.java — gửi email qua Gmail SMTP (Jakarta Mail), cấu hình qua `mail.smtp.*` trong `ConfigUtil`.
-- PayOSClient.java — triển khai `PayOSGateway` dùng SDK `vn.payos:payos-java:2.0.1`, thiết lập `expiredAt` cho link/QR PayOS theo `payos.link.timeout.seconds` (mặc định 60 giây) và trả về payload `qrCode`/thông tin chuyển khoản.
+- PayOSClient.java — triển khai `PayOSGateway` dùng SDK `vn.payos:payos-java:2.0.1`, thiết lập `expiredAt` cho link/QR PayOS theo `payos.link.timeout.seconds` (mặc định 60 giây), trả về payload `qrCode`/thông tin chuyển khoản, và `cancel` gọi `payOS.paymentRequests().cancel` (best-effort, nuốt lỗi + log, không throw).
 - QrCodeUtil.java — tạo ảnh PNG dạng `data:image/png;base64,...` từ chuỗi `qrCode` VietQR bằng ZXing `core` (offline, không phụ thuộc CDN ngoài).
 - SessionUtil.java
 - ValidationUtil.java
@@ -146,7 +146,8 @@
 - `database/petcare_email_verification.sql` — bảng `dbo.EmailVerificationTokens` + `CreateEmailVerificationToken`/`ConsumeEmailVerificationToken` cho xác thực email khi đăng ký. Người dùng xác nhận xác thực email đã có trên DB ngày 22/11/2026; chưa kiểm tra độc lập procedure/quyền.
 - `database/petcare_email_otp.sql` — migration chuyển hai luồng sang OTP: đếm lần nhập sai, tối đa 5 lần/mã, giới hạn gửi lại 60 giây, procedure tiêu thụ OTP. Chạy bằng db_owner trước khi triển khai ứng dụng mới.
 - `database/petcare_user_media.sql` — bảng `dbo.UserMedia` (`user_id`, `avatar_url`, `banner_url`) + 3 stored procedure (`GetUserMedia`, `UpsertUserAvatar`, `UpsertUserBanner`). Đã áp dụng trên SQL Server cục bộ (`localhost\SQLEXPRESS`).
-- `database/petcare_14_tables.sql` — bước cuối sau khi cài schema và các script bổ sung. Chuyển media vào `Users`, thông tin lưu trú và đánh giá vào `Appointments`, hai loại token vào `UserTokens`. Năm tên cũ được dùng làm view để thủ tục và DAO hiện có tiếp tục truy cập dữ liệu. Đã áp dụng trên `PetCare` cục bộ ngày 10/12/2026. Với database đã chuyển đổi, chỉ chạy lại migration 14 bảng khi cần xác nhận trạng thái.
+- `database/petcare_14_tables.sql` — bước cuối sau khi cài schema và các script bổ sung. Chuyển media vào `Users`, thông tin lưu trú và đánh giá vào `Appointments`, hai loại token vào `UserTokens`. Năm tên cũ được dùng làm view để thủ tục và DAO hiện có tiếp tục truy cập dữ liệu. Đã áp dụng trên `PetCare` cục bộ ngày 10/12/2026 và trên DB dùng chung (`bunnny.tail1f20d2.ts.net`). Với database đã chuyển đổi, chỉ chạy lại migration 14 bảng khi cần xác nhận trạng thái.
+- `database/petcare_usertokens_failed_attempts.sql` — sửa lỗi `UserTokens`/2 view `EmailVerificationTokens`/`PasswordResetTokens` (tạo bởi `petcare_14_tables.sql`) thiếu cột `failed_attempts` mà `ConsumeEmailVerificationOtp`/`ConsumePasswordResetOtp` (từ `petcare_email_otp.sql`) vẫn đọc/ghi — khiến mọi lần nhập OTP xác thực email và đặt lại mật khẩu đều lỗi `SQLException` (đúng/sai mã đều như nhau). Thêm lại cột (mặc định 0) và tạo lại 2 view có lộ cột này. Đã áp dụng trên DB dùng chung ngày 15/12/2026 bằng SSMS (tài khoản `petcare_backend` không có quyền `ALTER TABLE`); đã xác thực email thật qua web sau khi sửa.
 - `database/petcare_customer_enhancements.sql` — migration tăng dần (idempotent) cho hộp thư thông báo tương tác (`dbo.NotificationStates`, `dbo.UserNotificationPrefs`), sửa/xóa đánh giá (`UpdateCustomerReview`, `DeleteCustomerReview`) và tự động bổ sung ca trực (`EnsureRollingStaffShifts`).
 
 ## Kiểm thử (cập nhật 2026-11-19)
