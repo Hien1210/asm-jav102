@@ -1,5 +1,15 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Kiểm thử hồi quy sau merge `origin/Thanhhien` — 16/12/2026
+
+Theo yêu cầu người dùng: "thực hiện kiểm thử hồi quy" sau khi merge `origin/Thanhhien` vào `GiaHung` (commit `eea3a14`).
+
+- **`mvn test`**: 147 test, 144 đạt, 3 lỗi (gap môi trường có sẵn từ trước, không do merge gây ra — `PaymentServiceTest` cần `payos.client.id`/`payos.api.key`/`payos.checksum.key` thật trong `application-local.properties`, không có ở máy này), 3 bỏ qua (tích hợp).
+- **Phát hiện 1 lỗi merge nghiêm trọng (đã sửa)**: `ThuCungKhachHangServlet.java` (mới, từ Thanhhien) và `ThuCungServlet.java` (cũ, có sẵn trên `GiaHung`) cùng map `@WebServlet` vào `/customer/thu-cung` → Tomcat báo lỗi `IllegalArgumentException` khi khởi động/reload context, **sập toàn bộ ứng dụng** (mọi trang đều lỗi, không riêng trang thú cưng). Đã xác minh `ThuCungKhachHangServlet` là bản nâng cấp (PRG pattern chống submit lại, flash message qua session, lưu nháp khi lỗi, thêm thống kê chó/mèo/ghi chú sức khỏe/tổng lịch mà `customer/quanLyThuCung.jsp` đã nâng cấp để đọc) nên đã **xóa `ThuCungServlet.java`** (bản cũ trùng lặp, không còn nơi nào tham chiếu). Xác nhận qua UI thật: `/customer/thu-cung` tải đúng, có đủ 4 thẻ thống kê mới.
+- **Phát hiện 1 gap cần người dùng xác nhận (chưa tự xử lý)**: migration `database/petcare_customer_enhancements.sql` (đã dịch sang tiếng Việt khi gộp merge) **chưa được chạy trên DB thật** — bấm "Đánh dấu đã đọc"/"Ghim" trên `/customer/thong-bao` báo lỗi `Could not find stored procedure 'dbo.SetNotificationReadState'`. Cần người dùng xác nhận trước khi chạy file này trên DB dùng chung (`bunnny.tail1f20d2.ts.net`), vì đây là thay đổi schema trên CSDL sống.
+- **Gap môi trường có sẵn (không phải lỗi merge)**: `/customer/thanh-toan` lỗi 500 toàn trang (`PaymentService`→`PayOSClient` ném `IllegalStateException` ngay khi khởi tạo servlet) vì thiếu cấu hình PayOS thật trong `application-local.properties` ở máy này — đúng với ghi chú "thanh toán online ở mức mô phỏng" đã có từ trước.
+- **Đã kiểm thử tay qua UI thật** (Tomcat 10.1.54 chạy sẵn tại `localhost:8080`, reload qua watched-resource `WEB-INF/web.xml`): đăng nhập admin (`admin.web@petcare.vn`) và khách (`hungpgty00316@gmail.com`) OK; trang Báo cáo hệ thống (donut/cột/phân kỳ, click-dim slice) vẫn đúng, không tái phát lỗi outline vuông; trang Lịch hẹn của tôi (KPI bấm lọc nhanh, thanh tiến độ vòng đời 4 bước, chi tiết phòng lưu trú) đúng theo đã gộp; trang Đánh giá dịch vụ tải đúng (`dbo.Reviews`); trang Thông báo tải đúng sau khi sửa lỗi servlet (13 thông báo, đúng bộ đếm theo loại).
+
 ## Merge `origin/Thanhhien` vào `GiaHung` — 16/12/2026
 
 Theo yêu cầu người dùng: "cập nhật code bên nhánh của thanhhien" → chọn hướng lấy code mới nhất từ `Thanhhien` về `GiaHung` (xác nhận merge 106 file, ~13.400 dòng thêm: PayOS, hóa đơn PDF, tìm kiếm lịch hẹn, OTP email, hộp thư thông báo tương tác, CSRF filter, sinh ca trực tự động).
