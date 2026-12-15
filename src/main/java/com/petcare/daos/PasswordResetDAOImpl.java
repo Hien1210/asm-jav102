@@ -45,6 +45,16 @@ public class PasswordResetDAOImpl implements PasswordResetDAO {
                     conn.setAutoCommit(true);
                 }
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                DBUtil.executeLocalNonQuery(
+                        "EXEC dbo.CreatePasswordResetToken @user_id = @p0, @token_hash = @p1, @expires_at = @p2;",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash),
+                        DBUtil.localLocalDateTimeParam(expiresAt));
+                return;
+            }
+            throw e;
         }
     }
 
@@ -58,6 +68,15 @@ public class PasswordResetDAOImpl implements PasswordResetDAO {
                 cs.execute();
                 return cs.getBoolean(3);
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                return DBUtil.executeLocalScalarInt(
+                        "DECLARE @m BIT = 0; EXEC dbo.ConsumePasswordResetOtp @user_id = @p0, @token_hash = @p1, "
+                                + "@matched = @m OUTPUT; SELECT CAST(@m AS INT);",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash)) == 1;
+            }
+            throw e;
         }
     }
 }

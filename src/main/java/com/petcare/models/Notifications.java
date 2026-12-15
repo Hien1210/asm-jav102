@@ -26,6 +26,9 @@ public class Notifications {
     private String content;
     private String status;
     private LocalDateTime createdAt;
+    private boolean read;
+    private boolean pinned;
+    private LocalDateTime readAt;
 
     public Integer getNotificationId() {
         return notificationId;
@@ -93,6 +96,30 @@ public class Notifications {
 
     public String getFormattedCreatedAt() {
         return DateUtil.formatDateTime(createdAt);
+    }
+
+    public boolean isRead() {
+        return read;
+    }
+
+    public void setRead(boolean read) {
+        this.read = read;
+    }
+
+    public boolean isPinned() {
+        return pinned;
+    }
+
+    public void setPinned(boolean pinned) {
+        this.pinned = pinned;
+    }
+
+    public LocalDateTime getReadAt() {
+        return readAt;
+    }
+
+    public void setReadAt(LocalDateTime readAt) {
+        this.readAt = readAt;
     }
 
     public String getTypeLabel() {

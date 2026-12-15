@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class EmailVerificationDAOImpl implements EmailVerificationDAO {
 
@@ -46,6 +47,16 @@ public class EmailVerificationDAOImpl implements EmailVerificationDAO {
                     conn.setAutoCommit(true);
                 }
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                DBUtil.executeLocalNonQuery(
+                        "EXEC dbo.CreateEmailVerificationToken @user_id = @p0, @token_hash = @p1, @expires_at = @p2;",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash),
+                        DBUtil.localLocalDateTimeParam(expiresAt));
+                return;
+            }
+            throw e;
         }
     }
 
@@ -59,6 +70,15 @@ public class EmailVerificationDAOImpl implements EmailVerificationDAO {
                 cs.execute();
                 return cs.getBoolean(3);
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                return DBUtil.executeLocalScalarInt(
+                        "DECLARE @m BIT = 0; EXEC dbo.ConsumeEmailVerificationOtp @user_id = @p0, @token_hash = @p1, "
+                                + "@matched = @m OUTPUT; SELECT CAST(@m AS INT);",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash)) == 1;
+            }
+            throw e;
         }
     }
 
@@ -67,11 +87,29 @@ public class EmailVerificationDAOImpl implements EmailVerificationDAO {
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT 1 FROM dbo.EmailVerificationTokens "
-                     + "WHERE user_id = ? AND used_at IS NULL")) {
+                             + "WHERE user_id = ? AND used_at IS NULL")) {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                try {
+                    List<String[]> rows = DBUtil.queryLocalSql(
+                            "SELECT TOP (1) 1 FROM dbo.EmailVerificationTokens WHERE user_id = @p0 AND used_at IS NULL",
+                            DBUtil.localIntParam(userId));
+                    return !rows.isEmpty();
+                } catch (SQLException localErr) {
+                    if (localErr.getErrorCode() == 208 || localErr.getErrorCode() == 229) {
+                        return false;
+                    }
+                    throw localErr;
+                }
+            }
+            if (e.getErrorCode() == 208 || e.getErrorCode() == 229) {
+                return false;
+            }
+            throw e;
         }
     }
 }

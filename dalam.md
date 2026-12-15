@@ -1,5 +1,31 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Sửa lỗi Circuit Breaker khi đăng nhập, hoàn thiện trang Reset mật khẩu Email OTP 3 bước và đầy đủ chức năng Khách hàng — 15/12/2026
+
+- **Sửa lỗi `Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`**:
+  - **Nguyên nhân**: Khi chưa có `application-local.properties`, `DBUtil.getConnection()` vẫn thử kết nối TCP tới `localhost:1433` bằng thông số mẫu `CHANGE_ME` và kích hoạt circuit breaker 10 phút; đồng thời `EmailVerificationDAOImpl` và `PasswordResetDAOImpl` chưa có tầng fallback `localhost\SQLEXPRESS` khi chạy cục bộ, và database `PetCare` cục bộ chưa chạy 3 script OTP (`petcare_password_reset.sql`, `petcare_email_verification.sql`, `petcare_email_otp.sql`).
+  - **Đã xử lý**:
+    - `DBUtil.getConnection()` từ chối ngay khi `db.username`/`db.password` còn giá trị mẫu `CHANGE_ME` hoặc rỗng (trả `SQLState=08S01` để chuyển thẳng sang local SQL fallback mà không chờ timeout hay khóa circuit breaker).
+    - Bổ sung local SQL fallback (`DBUtil.isConnectionFailure`) cho toàn bộ `EmailVerificationDAOImpl` và `PasswordResetDAOImpl`, giữ fail-open trong `hasPendingVerification` nếu bảng chưa tồn tại.
+    - Cập nhật `MailUtil.isConfigured()` và kiểm tra `CHANGE_ME` trong `MailUtil.send(...)` để báo rõ khi chưa cấu hình Gmail SMTP trong `application-local.properties`.
+    - Áp dụng 3 migration OTP lên SQL Server cục bộ (`localhost\SQLEXPRESS`, DB `PetCare`): đã tạo đủ `dbo.EmailVerificationTokens`, `dbo.PasswordResetTokens` (kèm cột `failed_attempts`) và 4 stored procedure OTP.
+- **Trang Reset mật khẩu riêng 3 bước qua Email OTP (`/reset-mat-khau`, `/dat-lai-mat-khau`, `/doi-mat-khau`)**:
+  - `AuthService`: bổ sung `requestPasswordResetByEmail`, `verifyPasswordResetOtp`, `completeVerifiedPasswordReset` (giữ nguyên các hàm cũ để tương thích test).
+  - `DatLaiMatKhauServlet` + `QuenMatKhauServlet` + `datLaiMatKhau.jsp` + `login.css?v=3`: chuyển sang luồng 3 bước có thanh tiến trình rõ ràng: **Bước 1** nhập Email (nếu đang đăng nhập thì tự điền và kiểm tra khớp email tài khoản) → **Bước 2** hệ thống gửi mã OTP 6 chữ số về Gmail và người dùng nhập OTP (hỗ trợ gửi lại mã, đổi email) → **Bước 3** sau khi xác thực OTP hợp lệ mới mở form đặt mật khẩu mới (kèm thước đo độ mạnh và kiểm tra khớp).
+  - Cập nhật `profile.jsp` (nút **"Reset mật khẩu"** dẫn sang `/reset-mat-khau?step=email`), `login.jsp` (link **"Quên mật khẩu?"** trỏ tới `/reset-mat-khau?step=email`) và nâng cấp giao diện `xacThucEmail.jsp`.
+  - Nâng cấp `EmailTemplateUtil.buildOtpHtml(...)` đồng bộ nhận diện PetCare nhưng giữ nguyên thẻ OTP để không phá vỡ regex trong `AuthServiceTest`.
+- **Hoàn thiện toàn bộ chức năng Khách hàng (`CUSTOMER`)**:
+  - **Đánh giá (`/customer/danh-gia`)**: bổ sung chỉnh sửa đánh giá (`dbo.UpdateCustomerReview`) qua modal `<dialog>` + fallback `<details>` và xóa đánh giá (`dbo.DeleteCustomerReview`) trong `ReviewDAO`/`ReviewDAOImpl`, `ReviewService`, `DanhGiaServlet`, `danhGia.jsp`, `customer.js?v=4`.
+  - **Thông báo (`/customer/thong-bao`)**: nối `dbo.NotificationStates` và `dbo.UserNotificationPrefs` (`NotificationPrefs`, `NotificationDAO`/`NotificationDAOImpl`, `NotificationService`, `ThongBaoServlet`, `thongBao.jsp`, `customer.css?v=4`) hỗ trợ lọc Chưa đọc/Đã ghim, đánh dấu đã đọc/chưa đọc, đánh dấu tất cả đã đọc, ghim/bỏ ghim, xóa/dọn đã đọc và lưu cài đặt nhận thông báo.
+  - **Đặt lịch (`/customer/dat-lich`)**: bổ sung tự động gọi `dbo.EnsureRollingStaffShifts` trong `StaffDAOImpl.findUpcomingShifts` khi danh sách ca sắp tới trống.
+  - Tạo script tổng hợp idempotent `database/petcare_customer_enhancements.sql`.
+- **Kiểm chứng**:
+  - Biên dịch sạch 112 file `src/main/java` và 22 file `src/test/java` (`javac --release 17`).
+  - JUnit 5 suite: **122/122 PASS** (3 test tích hợp QA opt-in bỏ qua theo điều kiện môi trường).
+  - Xác minh trực tiếp trên `localhost\SQLEXPRESS` (`PetCare`): tra cứu `baotgty00311@gmail.com` + `hasPendingVerification` + `AuthService.authenticate` không còn lỗi circuit breaker; thử tạo/tiêu thụ/chống dùng lại OTP trên `PasswordResetTokens` (đã dọn sạch token thử nghiệm); kiểm tra đọc thông báo/cài đặt, đánh giá và ca trực sắp tới.
+  - Kiểm tra cân bằng thẻ JSTL/HTML trên 7 JSP đã sửa và cú pháp JS (`node --check assets/js/customer.js`) đều đạt.
+- **Lưu ý vận hành**: Để Gmail SMTP gửi mã OTP thật ra hộp thư người dùng, cần tạo file `application-local.properties` ở thư mục gốc dự án với `mail.smtp.username`, `mail.smtp.password` (Google App Password) và `mail.smtp.from` thật, đồng thời restart/redeploy SmartTomcat để nạp class mới trong `target/classes`.
+
 ## Khôi phục tự dò `application-local.properties` trong `ConfigUtil` sau khi pull `d1c40ed` — 10/12/2026
 
 - **Nguyên nhân**: Sau khi pull nhánh mới `d1c40ed`, `ConfigUtil.java` quay về bản chỉ tìm `application-local.properties` theo thư mục làm việc hiện tại (`user.dir`). Khi chạy SmartTomcat từ IntelliJ không đặt `-Dpetcare.config`, ứng dụng rơi về `application.properties` (`localhost:1433`, `CHANGE_ME`) và kích hoạt circuit breaker (`Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`).

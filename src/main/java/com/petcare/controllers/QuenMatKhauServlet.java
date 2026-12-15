@@ -1,11 +1,16 @@
 package com.petcare.controllers;
 
+import com.petcare.models.Users;
 import com.petcare.services.AuthService;
+import com.petcare.utils.SessionUtil;
+import com.petcare.utils.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.logging.Level;
@@ -15,10 +20,6 @@ import java.util.logging.Logger;
 public class QuenMatKhauServlet extends HttpServlet {
 
     private static final Logger LOGGER = Logger.getLogger(QuenMatKhauServlet.class.getName());
-    private static final String GENERIC_SUCCESS_MESSAGE =
-            "Nếu số điện thoại/email này có tài khoản, PetCare đã gửi mã OTP đặt lại mật khẩu. "
-            + "Vui lòng kiểm tra hộp thư (kể cả mục Spam).";
-
     private final AuthService authService = new AuthService();
 
     @Override
@@ -26,7 +27,7 @@ public class QuenMatKhauServlet extends HttpServlet {
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         response.setCharacterEncoding("UTF-8");
-        request.getRequestDispatcher("/quenMatKhau.jsp").forward(request, response);
+        response.sendRedirect(request.getContextPath() + "/reset-mat-khau?step=email");
     }
 
     @Override
@@ -36,26 +37,39 @@ public class QuenMatKhauServlet extends HttpServlet {
         response.setCharacterEncoding("UTF-8");
 
         String identifier = request.getParameter("identifier");
+        if (identifier == null || identifier.isBlank()) {
+            identifier = request.getParameter("email");
+        }
         identifier = (identifier != null) ? identifier.trim() : "";
-        request.setAttribute("identifier", identifier);
 
+        HttpSession session = request.getSession(true);
         if (identifier.isEmpty()) {
-            request.setAttribute("errorMessage", "Vui lòng nhập số điện thoại hoặc email đã đăng ký.");
-            request.getRequestDispatcher("/quenMatKhau.jsp").forward(request, response);
+            session.setAttribute("resetStep", "email");
+            session.setAttribute("resetError", "Vui lòng nhập email đã đăng ký.");
+            response.sendRedirect(request.getContextPath() + "/reset-mat-khau");
             return;
         }
 
+        Users loggedIn = SessionUtil.getCurrentUser(request);
         try {
-            authService.requestPasswordReset(identifier);
-            request.getSession(true).setAttribute("resetIdentifier", identifier);
-            request.getSession().setAttribute("resetNotice", GENERIC_SUCCESS_MESSAGE);
-            response.sendRedirect(request.getContextPath() + "/dat-lai-mat-khau");
-            return;
+            authService.requestPasswordResetByEmail(
+                    identifier, loggedIn != null ? loggedIn.getUserId() : null);
+            String normalized = ValidationUtil.normalizeEmail(identifier);
+            session.setAttribute("resetEmail", normalized);
+            session.setAttribute("resetStep", "otp");
+            session.setAttribute("resetSuccess",
+                    "Mã OTP 6 chữ số đã được gửi tới email " + normalized
+                            + ". Vui lòng kiểm tra hộp thư (kể cả mục Spam) và nhập mã trong vòng 15 phút.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            session.setAttribute("resetEmail", identifier);
+            session.setAttribute("resetStep", "email");
+            session.setAttribute("resetError", e.getMessage());
         } catch (SQLException e) {
             LOGGER.log(Level.SEVERE, "Yêu cầu đặt lại mật khẩu thất bại do lỗi cơ sở dữ liệu.", e);
-            request.setAttribute("errorMessage", "Không thể xử lý yêu cầu lúc này. Vui lòng thử lại sau.");
+            session.setAttribute("resetEmail", identifier);
+            session.setAttribute("resetStep", "email");
+            session.setAttribute("resetError", "Không thể xử lý yêu cầu lúc này. Vui lòng thử lại sau.");
         }
-        request.getRequestDispatcher("/quenMatKhau.jsp").forward(request, response);
+        response.sendRedirect(request.getContextPath() + "/reset-mat-khau");
     }
-
 }

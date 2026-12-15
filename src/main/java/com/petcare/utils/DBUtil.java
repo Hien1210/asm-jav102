@@ -137,8 +137,10 @@ public final class DBUtil {
         String user = ConfigUtil.get("db.username", "DB_USER",
                 ConfigUtil.get("db.user", "DB_USER", ""));
         String password = ConfigUtil.get("db.password", "DB_PASSWORD", "");
-        if (user.isBlank() || password.isEmpty()) {
-            throw new SQLException("Set DB_USER and DB_PASSWORD or an external petcare.config file.");
+        if (user.isBlank() || password.isEmpty()
+                || "CHANGE_ME".equals(user) || "CHANGE_ME".equals(password)) {
+            throw new SQLException(
+                    "Database credentials not configured for remote JDBC; using local fallback.", "08S01");
         }
         Properties properties = new Properties();
         if (url.isBlank()) {

@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=4" />
 </head>
 <body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
@@ -304,6 +304,51 @@
                                         <p style="margin:0;font-size:0.82rem;color:var(--pc-muted);font-style:italic;">Không có nhận xét văn bản kèm theo.</p>
                                     </c:otherwise>
                                 </c:choose>
+
+                                <div class="pc-review-actions">
+                                    <button type="button"
+                                            class="pc-btn pc-btn-outline pc-btn-sm"
+                                            hidden
+                                            data-open-edit-review
+                                            data-review-id="${rev.reviewId}"
+                                            data-appt-id="${rev.appointmentId}"
+                                            data-pet-name="${fn:escapeXml(rev.petName)}"
+                                            data-rating="${rev.rating}"
+                                            data-comment="${fn:escapeXml(rev.comment)}">
+                                        Chỉnh sửa
+                                    </button>
+                                    <details>
+                                        <summary class="pc-btn pc-btn-outline pc-btn-sm" style="list-style:none;">Chỉnh sửa</summary>
+                                        <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia"
+                                              style="margin-top:10px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+                                            <input type="hidden" name="action" value="update" />
+                                            <input type="hidden" name="reviewId" value="${rev.reviewId}" />
+                                            <div class="pc-form-group" style="margin-bottom:10px;">
+                                                <label for="editRatingFallback_${rev.reviewId}">Số sao (1–5)</label>
+                                                <select id="editRatingFallback_${rev.reviewId}" name="rating" class="pc-select">
+                                                    <option value="5" ${rev.rating == 5 ? 'selected' : ''}>5 sao — Tuyệt vời</option>
+                                                    <option value="4" ${rev.rating == 4 ? 'selected' : ''}>4 sao — Hài lòng</option>
+                                                    <option value="3" ${rev.rating == 3 ? 'selected' : ''}>3 sao — Bình thường</option>
+                                                    <option value="2" ${rev.rating == 2 ? 'selected' : ''}>2 sao — Chưa hài lòng</option>
+                                                    <option value="1" ${rev.rating == 1 ? 'selected' : ''}>1 sao — Rất tệ</option>
+                                                </select>
+                                            </div>
+                                            <div class="pc-form-group" style="margin-bottom:10px;">
+                                                <label for="editCommentFallback_${rev.reviewId}">Nhận xét</label>
+                                                <textarea id="editCommentFallback_${rev.reviewId}" name="comment" class="pc-textarea" maxlength="1000">${fn:escapeXml(rev.comment)}</textarea>
+                                            </div>
+                                            <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">Lưu thay đổi</button>
+                                        </form>
+                                    </details>
+
+                                    <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia"
+                                          style="margin:0;"
+                                          onsubmit="return confirm('Bạn chắc chắn muốn xóa đánh giá #' + '${rev.reviewId}' + '?');">
+                                        <input type="hidden" name="action" value="delete" />
+                                        <input type="hidden" name="reviewId" value="${rev.reviewId}" />
+                                        <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">Xóa</button>
+                                    </form>
+                                </div>
                             </article>
                         </c:forEach>
                     </c:otherwise>
@@ -312,7 +357,55 @@
         </div>
     </main>
 
-    <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=3"></script>
+    <!-- NATIVE MODAL FOR EDITING REVIEW -->
+    <dialog id="pcEditReviewDialog" class="pc-dialog" aria-labelledby="pcEditReviewTitle">
+        <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia">
+            <input type="hidden" name="action" value="update" />
+            <input type="hidden" id="pcEditReviewId" name="reviewId" value="" />
+
+            <div class="pc-dialog-head">
+                <h3 id="pcEditReviewTitle">Chỉnh sửa đánh giá <span id="pcEditReviewLabel" style="color:var(--pc-primary);"></span></h3>
+                <button type="button" class="pc-dialog-close" data-close-dialog aria-label="Đóng">&times;</button>
+            </div>
+
+            <div class="pc-dialog-body">
+                <div class="pc-form-group">
+                    <label>Mức độ hài lòng <span class="pc-req">*</span></label>
+                    <div class="pc-star-box">
+                        <div class="pc-star-radio" role="radiogroup" aria-label="Chọn số sao từ 1 đến 5">
+                            <input type="radio" id="editStar5" name="rating" value="5" />
+                            <label for="editStar5" title="5 sao">&#9733;</label>
+                            <input type="radio" id="editStar4" name="rating" value="4" />
+                            <label for="editStar4" title="4 sao">&#9733;</label>
+                            <input type="radio" id="editStar3" name="rating" value="3" />
+                            <label for="editStar3" title="3 sao">&#9733;</label>
+                            <input type="radio" id="editStar2" name="rating" value="2" />
+                            <label for="editStar2" title="2 sao">&#9733;</label>
+                            <input type="radio" id="editStar1" name="rating" value="1" />
+                            <label for="editStar1" title="1 sao">&#9733;</label>
+                        </div>
+                        <span class="pc-star-sentiment" id="pcEditStarSentiment"></span>
+                    </div>
+                </div>
+
+                <div class="pc-form-group" style="margin-bottom:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+                        <label for="pcEditReviewComment" style="margin-bottom:0;">Nhận xét chi tiết</label>
+                        <span id="pcEditReviewCharCount" style="font-size:0.74rem;color:var(--pc-muted);font-weight:600;">0 / 1000</span>
+                    </div>
+                    <textarea id="pcEditReviewComment" name="comment" class="pc-textarea" maxlength="1000"
+                              placeholder="Cập nhật nhận xét của bạn..."></textarea>
+                </div>
+            </div>
+
+            <div class="pc-dialog-foot">
+                <button type="button" class="pc-btn pc-btn-ghost pc-btn-sm" data-close-dialog>Hủy</button>
+                <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">Lưu đánh giá</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=4"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
 </body>
 </html>
