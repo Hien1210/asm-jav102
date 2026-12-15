@@ -20,9 +20,10 @@
     <c:if test="${sessionScope.currentUser.role == 'STAFF'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff.css?v=workspace-20261128"></c:if>
     <c:if test="${sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=workspace-20261128"></c:if>
     <c:if test="${sessionScope.currentUser.role == 'STAFF' or sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"></c:if>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
-<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="profile" data-skeleton-entry>
 
     <c:choose>
         <c:when test="${sessionScope.currentUser.role == 'STAFF'}">
@@ -1626,6 +1627,7 @@
     <script src="${pageContext.request.contextPath}/assets/js/profile-media-editor.js?v=2"></script>
     <script src="${pageContext.request.contextPath}/assets/js/pw-toggle.js?v=1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 
 </html>

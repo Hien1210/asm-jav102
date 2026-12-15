@@ -14,6 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=16" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
 <body>
@@ -126,7 +127,11 @@
                         </form>
                     </div>
 
-                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post" class="login-form">
+                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post" class="login-form"
+                          data-auth-loading
+                          data-loading-title="Đang xác thực mã OTP..."
+                          data-loading-sub="Hệ thống đang kiểm tra mã OTP 6 chữ số của bạn."
+                          data-loading-btn="Đang xác nhận...">
                         <input type="hidden" name="action" value="verifyOtp" />
                         <input type="hidden" name="email" value="${fn:escapeXml(email)}" />
 
@@ -149,7 +154,11 @@
                         </button>
                     </form>
 
-                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post">
+                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post"
+                          data-auth-loading
+                          data-loading-title="Đang gửi lại mã OTP..."
+                          data-loading-sub="Hệ thống đang gửi mã OTP mới tới email của bạn."
+                          data-loading-btn="Đang gửi lại...">
                         <input type="hidden" name="action" value="resendOtp" />
                         <input type="hidden" name="email" value="${fn:escapeXml(email)}" />
                         <button type="submit" class="btn-secondary-outline">
@@ -173,7 +182,11 @@
                         </span>
                     </div>
 
-                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post" class="login-form" id="resetPasswordForm">
+                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post" class="login-form" id="resetPasswordForm"
+                          data-auth-loading
+                          data-loading-title="Đang cập nhật mật khẩu..."
+                          data-loading-sub="Hệ thống đang mã hóa BCrypt và lưu mật khẩu mới cho bạn."
+                          data-loading-btn="Đang đặt lại mật khẩu...">
                         <input type="hidden" name="action" value="resetPassword" />
 
                         <div class="form-group">
@@ -261,7 +274,11 @@
                 </c:when>
 
                 <c:otherwise>
-                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post" class="login-form">
+                    <form action="${pageContext.request.contextPath}/reset-mat-khau" method="post" class="login-form"
+                          data-auth-loading
+                          data-loading-title="Đang gửi mã OTP..."
+                          data-loading-sub="Hệ thống đang tạo và gửi mã OTP 6 chữ số về email của bạn."
+                          data-loading-btn="Đang gửi mã OTP...">
                         <input type="hidden" name="action" value="sendOtp" />
 
                         <div class="form-group">
@@ -338,6 +355,7 @@
     </footer>
 
     <script src="${pageContext.request.contextPath}/assets/js/pw-toggle.js?v=1"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1"></script>
     <script>
         (function () {
             var otpInput = document.getElementById("otp");

@@ -16,6 +16,7 @@
         rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=16" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
 <body>
@@ -89,7 +90,11 @@
                 </div>
             </c:if>
 
-            <form action="${pageContext.request.contextPath}/login" method="post" class="login-form">
+            <form action="${pageContext.request.contextPath}/login" method="post" class="login-form"
+                  data-auth-loading
+                  data-loading-title="Đang đăng nhập..."
+                  data-loading-sub="Hệ thống đang kiểm tra thông tin tài khoản PetCare của bạn."
+                  data-loading-btn="Đang đăng nhập...">
                 <div class="form-group">
                     <div class="form-label-row">
                         <label for="identifier" class="form-label">Số điện thoại hoặc Email <span
@@ -252,6 +257,7 @@
     </footer>
 
     <script src="${pageContext.request.contextPath}/assets/js/pw-toggle.js?v=1"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1"></script>
 </body>
 
 </html>

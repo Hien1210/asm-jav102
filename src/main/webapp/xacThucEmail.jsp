@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=16" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 <body>
 <header class="site-header">
@@ -54,7 +55,11 @@
             </div>
         </c:if>
 
-        <form action="${pageContext.request.contextPath}/xac-thuc-email" method="post" class="login-form">
+        <form action="${pageContext.request.contextPath}/xac-thuc-email" method="post" class="login-form"
+              data-auth-loading
+              data-loading-title="Đang xác thực email..."
+              data-loading-sub="Hệ thống đang kiểm tra mã OTP xác thực tài khoản."
+              data-loading-btn="Đang xác thực...">
             <div class="form-group">
                 <div class="form-label-row">
                     <label for="identifier" class="form-label">Email đăng ký <span class="req">*</span></label>
@@ -90,7 +95,11 @@
             </button>
         </form>
 
-        <form action="${pageContext.request.contextPath}/xac-thuc-email" method="post">
+        <form action="${pageContext.request.contextPath}/xac-thuc-email" method="post"
+              data-auth-loading
+              data-loading-title="Đang gửi lại mã OTP..."
+              data-loading-sub="Hệ thống đang gửi mã OTP mới tới hộp thư của bạn."
+              data-loading-btn="Đang gửi lại...">
             <input type="hidden" name="identifier" value="${fn:escapeXml(identifier)}" />
             <input type="hidden" name="action" value="resend" />
             <button type="submit" class="btn-secondary-outline">Gửi lại mã OTP</button>
@@ -112,5 +121,6 @@
         </div>
     </div>
 </footer>
+<script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1"></script>
 </body>
 </html>

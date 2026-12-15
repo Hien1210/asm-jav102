@@ -1,5 +1,38 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Bổ sung Loading khung xương (Skeleton) và Loading đăng nhập / đăng ký / OTP — 15/12/2026
+
+- **Tài nguyên dùng chung**:
+  - `src/main/webapp/assets/css/loading.css` (`?v=1`): hiệu ứng shimmer khung xương theo tông xanh ngọc/bạc hà PetCare, thanh tiến trình mảnh đầu trang (`.pc-top-progress`), lớp phủ kính mờ (`.pc-auth-overlay`) kèm vòng xoay có biểu tượng dấu chân chó và spinner trong nút bấm (`.pc-btn-spinner`), hỗ trợ `prefers-reduced-motion`.
+  - `src/main/webapp/assets/js/loading.js` (`?v=1`): tự động kích hoạt khi gửi form `data-auth-loading` (spinner nút bấm, khóa bấm đúp bất đồng bộ bằng `setTimeout(..., 0)` để không làm mất tham số nút `action`, phủ overlay trạng thái), bật skeleton khớp 4 bố cục (`customer`, `profile`, `workspace`, `home`) khi chuyển trang/tải trang, shimmer ảnh đang tải, bỏ qua liên kết ngoài/anchor/CSV (`format=csv` hoặc `data-no-skeleton`), tự reset trên `pageshow` và có timer an toàn.
+- **Phạm vi gắn vào giao diện**:
+  - **Trang xác thực (Auth Loading)**: `login.jsp`, `register.jsp`, `datLaiMatKhau.jsp`, `xacThucEmail.jsp`.
+  - **Trang khách hàng, hồ sơ & công khai (Skeleton Loading)**: 6 trang `/customer/*` (`datLich.jsp`, `lichHenDanhSach.jsp`, `quanLyThuCung.jsp`, `thanhToan.jsp`, `danhGia.jsp`, `thongBao.jsp`), `profile.jsp`, `index.jsp`, `services.jsp`, `branches.jsp`.
+  - **Khu vực Admin & Nhân viên (Skeleton Loading)**: `admin/quanLiTaiKhoan.jsp`, `WEB-INF/views/admin/appointments.jsp`, `catalog.jsp`, `reports.jsp` (gắn `data-no-skeleton` cho nút Xuất CSV) và 4 trang `WEB-INF/views/staff/*.jsp`.
+- **Kiểm chứng**:
+  - `node --check src/main/webapp/assets/js/loading.js`: **PASS**.
+  - Kiểm tra cân bằng thẻ JSTL/HTML và nhúng `loading.css`/`loading.js` trên tất cả **22 JSP**: **22/22 PASS**.
+  - Kiểm thử HTTP trên SmartTomcat (`/java` context): tất cả trang công khai, xác thực, admin, staff, customer, profile và asset `loading.css`/`loading.js` đều trả **HTTP 200** với đầy đủ marker loading.
+
+## Sửa lỗi kẹt fallback DB cục bộ 10 phút khiến không đăng nhập được `admin.web@petcare.vn` — 15/12/2026
+
+- **Nguyên nhân gốc**: `DBUtil.TCP_CIRCUIT_BREAKER_MS` đặt `10 * 60_000L` (10 phút) và không có log/retry. Khi SmartTomcat mới khởi động lúc `12:58:45`, một sự cố chập chờn TCP/Tailscale thoáng qua tới `bunnny.tail1f20d2.ts.net:1433` đã kích hoạt circuit breaker trong suốt 10 phút (`12:58:45` → `13:08:45`), ép mọi truy vấn rơi sang `localhost\SQLEXPRESS`. Vì DB cục bộ chỉ có `admin@petcare.vn` mà chưa có `admin.web@petcare.vn`, thao tác đăng nhập `admin.web@petcare.vn` / `Admin@123` bị báo sai thông tin trong khoảng thời gian đó (hết 10 phút thì tự đăng nhập lại được).
+- **Đã xử lý**:
+  - `src/main/java/com/petcare/utils/DBUtil.java`: giảm `TCP_CIRCUIT_BREAKER_MS` từ `10 phút` xuống `15 giây` (`15_000L`), thêm 1 lần thử lại sau `300 ms` khi lỗi kết nối thoáng qua trước khi mở circuit breaker, và ghi log `WARNING` (đã ẩn thông tin đăng nhập) khi chuyển mạch.
+  - Đồng bộ tài khoản test `admin.web@petcare.vn` (mật khẩu `Admin@123`, role `ADMIN`, `is_active = 1`) vào `localhost\SQLEXPRESS` (`PetCare`) để vẫn đăng nhập được ngay cả khi mất kết nối DB từ xa.
+- **Kiểm chứng**:
+  - Biên dịch `DBUtil.java` sạch (`--release 17`); toàn bộ JUnit 5 đạt **122/122 PASS** (3 test tích hợp QA bỏ qua).
+  - Xác thực `admin.web@petcare.vn` / `Admin@123` thành công trên cả DB từ xa (`user_id=13`), DB cục bộ (`user_id=8`) và HTTP `POST http://localhost:8080/login` trả về `302 -> /admin/tai-khoan`.
+
+## Tách cấu hình thật sang `application-local.properties` và kiểm tra kết nối DB từ xa — 15/12/2026
+
+- Đã chuyển toàn bộ cấu hình DB SQL Server, Gmail SMTP và khóa cục bộ từ `src/main/resources/application.properties` sang `application-local.properties` ở thư mục gốc dự án (đã xác nhận thuộc `.gitignore`, không bị commit/đóng gói WAR).
+- Đã khôi phục `src/main/resources/application.properties` và `target/classes/application.properties` về template an toàn (`CHANGE_ME`).
+- Đã kiểm chứng tự động nhận cấu hình qua `ConfigUtil`:
+  - `MailUtil.isConfigured() = true` (sẵn sàng gửi OTP qua Gmail SMTP).
+  - `CloudinaryUtil.isConfigured() = false` (chưa cấu hình `cloudinary.url`).
+  - `DBUtil.getConnection()` kết nối thành công tới database `PetCare` trên `bunnny.tail1f20d2.ts.net:1433` (`Users = 24`, đã có `UserTokens`, view `EmailVerificationTokens`/`PasswordResetTokens` và đủ 4 thủ tục OTP).
+
 ## Sửa lỗi Circuit Breaker khi đăng nhập, hoàn thiện trang Reset mật khẩu Email OTP 3 bước và đầy đủ chức năng Khách hàng — 15/12/2026
 
 - **Sửa lỗi `Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`**:

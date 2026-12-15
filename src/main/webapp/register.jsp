@@ -14,8 +14,9 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
         rel="stylesheet" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=9" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=2" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=16" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
 <body>
@@ -91,7 +92,11 @@
                 </div>
             </c:if>
 
-            <form action="${pageContext.request.contextPath}/register" method="post" class="login-form">
+            <form action="${pageContext.request.contextPath}/register" method="post" class="login-form"
+                  data-auth-loading
+                  data-loading-title="Đang tạo tài khoản..."
+                  data-loading-sub="Hệ thống đang khởi tạo tài khoản và gửi mã OTP xác thực về email của bạn."
+                  data-loading-btn="Đang đăng ký...">
                 <div class="form-group">
                     <div class="form-label-row">
                         <label for="fullName" class="form-label">Họ và tên chủ thú cưng <span
@@ -332,6 +337,7 @@
     </footer>
 
     <script src="${pageContext.request.contextPath}/assets/js/pw-toggle.js?v=1"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1"></script>
 </body>
 
 </html>

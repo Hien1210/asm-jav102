@@ -14,8 +14,9 @@
     <title><c:out value="${module.title}"/> | Quản trị PetCare</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body>
+<body data-skeleton-variant="workspace" data-skeleton-entry>
 <%@ include file="shell-start.jspf" %>
 <main id="main-content">
     <div class="page-heading">
@@ -111,5 +112,6 @@
     </div>
 </main>
 <%@ include file="shell-end.jspf" %>
+<script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>
