@@ -47,4 +47,34 @@ class ReviewServiceTest {
         new ReviewService(okDao).submitReview(1, 10, 5, "Rất hài lòng!");
         assertEquals(5, savedRating.get());
     }
+
+    @Test
+    void updatesAndDeletesOwnedReviewWithValidation() throws Exception {
+        AtomicInteger updatedRating = new AtomicInteger();
+        AtomicInteger deletedId = new AtomicInteger();
+        ReviewDAO okDao = (ReviewDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{ReviewDAO.class},
+                (p, m, a) -> {
+                    if ("updateReview".equals(m.getName())) {
+                        updatedRating.set((int) a[2]);
+                    } else if ("deleteReview".equals(m.getName())) {
+                        deletedId.set((int) a[0]);
+                    }
+                    return null;
+                });
+        ReviewService service = new ReviewService(okDao);
+        assertThrows(IllegalArgumentException.class, () -> service.updateReview(1, 0, 5, "ok"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateReview(1, 9, 0, "ok"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateReview(1, 9, 5, "x".repeat(1001)));
+        assertThrows(IllegalArgumentException.class, () -> service.deleteReview(1, -1));
+
+        service.updateReview(1, 9, 4, "Cập nhật nhận xét");
+        assertEquals(4, updatedRating.get());
+        service.deleteReview(1, 9);
+        assertEquals(9, deletedId.get());
+
+        ReviewDAO notOwnedDao = (ReviewDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{ReviewDAO.class},
+                (p, m, a) -> { throw new SQLException("Not owned", "S0000", 51072); });
+        SQLException ex = assertThrows(SQLException.class, () -> new ReviewService(notOwnedDao).deleteReview(1, 9));
+        assertTrue(ex.getMessage().contains("không thuộc tài khoản"));
+    }
 }

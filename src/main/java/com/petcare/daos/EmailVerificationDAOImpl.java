@@ -8,8 +8,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class EmailVerificationDAOImpl implements EmailVerificationDAO {
 
@@ -47,68 +47,69 @@ public class EmailVerificationDAOImpl implements EmailVerificationDAO {
                     conn.setAutoCommit(true);
                 }
             }
-        }
-    }
-
-    @Override
-    public Integer consumeToken(String tokenHash) throws SQLException {
-        try (Connection conn = DBUtil.getConnection()) {
-            try (CallableStatement cs = conn.prepareCall("{call dbo.ConsumeEmailVerificationToken(?, ?)}")) {
-                cs.setString(1, tokenHash);
-                cs.registerOutParameter(2, Types.INTEGER);
-                cs.execute();
-                int userId = cs.getInt(2);
-                return cs.wasNull() ? null : userId;
-            } catch (SQLException procErr) {
-                if (procErr.getErrorCode() != 2812 && procErr.getErrorCode() != 229) {
-                    throw procErr;
-                }
-                conn.setAutoCommit(false);
-                try {
-                    Integer userId = null;
-                    try (PreparedStatement select = conn.prepareStatement(
-                            "SELECT user_id FROM dbo.EmailVerificationTokens WITH (UPDLOCK, HOLDLOCK) "
-                            + "WHERE token_hash = ? AND used_at IS NULL AND expires_at > SYSDATETIME()")) {
-                        select.setString(1, tokenHash);
-                        try (ResultSet rs = select.executeQuery()) {
-                            if (rs.next()) {
-                                userId = rs.getInt("user_id");
-                            }
-                        }
-                    }
-                    if (userId != null) {
-                        try (PreparedStatement update = conn.prepareStatement(
-                                "UPDATE dbo.EmailVerificationTokens SET used_at = SYSDATETIME() WHERE token_hash = ?")) {
-                            update.setString(1, tokenHash);
-                            update.executeUpdate();
-                        }
-                    }
-                    conn.commit();
-                    return userId;
-                } catch (SQLException e) {
-                    conn.rollback();
-                    throw e;
-                } finally {
-                    conn.setAutoCommit(true);
-                }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                DBUtil.executeLocalNonQuery(
+                        "EXEC dbo.CreateEmailVerificationToken @user_id = @p0, @token_hash = @p1, @expires_at = @p2;",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash),
+                        DBUtil.localLocalDateTimeParam(expiresAt));
+                return;
             }
+            throw e;
         }
     }
 
     @Override
-    public boolean hasPendingVerification(int userId) {
-        // Fail-open: if the table/migration isn't there yet, or the DB hiccups,
-        // never let this check be the reason a login fails.
+    public boolean consumeOtp(int userId, String tokenHash) throws SQLException {
+        try (Connection conn = DBUtil.getConnection()) {
+            try (CallableStatement cs = conn.prepareCall("{call dbo.ConsumeEmailVerificationOtp(?, ?, ?)}")) {
+                cs.setInt(1, userId);
+                cs.setString(2, tokenHash);
+                cs.registerOutParameter(3, java.sql.Types.BIT);
+                cs.execute();
+                return cs.getBoolean(3);
+            }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                return DBUtil.executeLocalScalarInt(
+                        "DECLARE @m BIT = 0; EXEC dbo.ConsumeEmailVerificationOtp @user_id = @p0, @token_hash = @p1, "
+                                + "@matched = @m OUTPUT; SELECT CAST(@m AS INT);",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash)) == 1;
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public boolean hasPendingVerification(int userId) throws SQLException {
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT 1 FROM dbo.EmailVerificationTokens "
-                     + "WHERE user_id = ? AND used_at IS NULL AND expires_at > SYSDATETIME()")) {
+                             + "WHERE user_id = ? AND used_at IS NULL")) {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
         } catch (SQLException e) {
-            return false;
+            if (DBUtil.isConnectionFailure(e)) {
+                try {
+                    List<String[]> rows = DBUtil.queryLocalSql(
+                            "SELECT TOP (1) 1 FROM dbo.EmailVerificationTokens WHERE user_id = @p0 AND used_at IS NULL",
+                            DBUtil.localIntParam(userId));
+                    return !rows.isEmpty();
+                } catch (SQLException localErr) {
+                    if (localErr.getErrorCode() == 208 || localErr.getErrorCode() == 229) {
+                        return false;
+                    }
+                    throw localErr;
+                }
+            }
+            if (e.getErrorCode() == 208 || e.getErrorCode() == 229) {
+                return false;
+            }
+            throw e;
         }
     }
 }

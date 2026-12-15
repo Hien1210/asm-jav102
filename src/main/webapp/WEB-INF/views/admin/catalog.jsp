@@ -13,8 +13,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><c:out value="${module.title}"/> | Quản trị PetCare</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body>
+<body data-skeleton-variant="workspace" data-skeleton-entry>
 <%@ include file="shell-start.jspf" %>
 <main id="main-content">
     <div class="page-heading">
@@ -28,7 +30,7 @@
         <div class="overview-card secondary-card"><div><small>Quản lý tập trung</small><strong>Thông tin & trạng thái</strong></div><span class="overview-icon"><svg aria-hidden="true"><use href="#i-spark"/></svg></span></div>
     </div>
     <div class="catalog-layout">
-        <section class="card form-card" id="editor" aria-labelledby="form-title">
+        <section class="card form-card" id="editor" aria-labelledby="form-title" data-popup-editor data-popup-title="${empty edit[module.id] ? 'Thêm mới' : 'Chỉnh sửa'} · ${fn:escapeXml(module.title)}" data-popup-auto="${not empty edit[module.id] || (not empty errorMessage && param.action == 'save')}">
             <div class="card-heading"><h2 id="form-title">${empty edit[module.id] ? 'Thêm mới' : 'Chỉnh sửa bản ghi'} <c:if test="${not empty edit[module.id]}"><span class="count-pill">#<c:out value="${edit[module.id]}"/></span></c:if></h2></div>
             <div class="card-body">
             <form method="post" action="${pageContext.request.contextPath}/admin/${module.path}">
@@ -110,5 +112,6 @@
     </div>
 </main>
 <%@ include file="shell-end.jspf" %>
+<script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

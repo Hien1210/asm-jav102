@@ -21,6 +21,32 @@ Runtime target: Apache Tomcat 10.1. Use jakarta.servlet imports, not javax.servl
 3. Deploy target/petcare.war to Apache Tomcat 10.1.
 4. Visit http://localhost:8080/petcare/ or /petcare/home.
 
+### Run from the VS Code terminal (PowerShell, Windows)
+
+Open this repository in VS Code, then open **Terminal > New Terminal**. The project needs JDK 17, Maven, and Tomcat 10.1. On the current development machine, Java 17 is installed; Maven and Tomcat are at the paths below. Replace those paths if using another machine. `mvn` is not on this machine's PATH, so invoke `mvn.cmd` by its full path.
+
+```powershell
+$project = (Get-Location).Path
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
+$mvn = 'D:\IntelliJ IDEA 2026.1.1\plugins\maven-plugin\lib\maven3\bin\mvn.cmd'
+$tomcat = 'D:\apache-tomcat-10.1.54-windows-x64\apache-tomcat-10.1.54'
+$base = Join-Path $project 'target\vscode-tomcat'
+
+& $mvn clean package
+New-Item -ItemType Directory -Force $base, "$base\bin", "$base\conf", "$base\logs", "$base\temp", "$base\webapps", "$base\work" | Out-Null
+Copy-Item -Path "$tomcat\conf\*" -Destination "$base\conf" -Recurse -Force
+$serverXml = Join-Path $base 'conf\server.xml'
+(Get-Content -LiteralPath $serverXml -Raw).Replace('<Server port="8005"', '<Server port="8006"').Replace('<Connector port="8080"', '<Connector port="8081"') | Set-Content -LiteralPath $serverXml
+Copy-Item -LiteralPath 'target\petcare.war' -Destination "$base\webapps\petcare.war" -Force
+
+$env:CATALINA_HOME = $tomcat
+$env:CATALINA_BASE = $base
+$env:CATALINA_OPTS = '-Dpetcare.config="' + (Join-Path $project 'application-local.properties') + '"'
+& "$tomcat\bin\catalina.bat" run
+```
+
+Open <http://localhost:8081/petcare/> (or <http://localhost:8081/petcare/home>). Initial deployment may take about 30 seconds. Press **Ctrl+C** in the terminal to stop Tomcat. Port 8081 is used because 8080 is occupied on this development machine. `application-local.properties` must exist in the project root and contain working database settings; it is excluded from the WAR. After changing code, stop Tomcat, run `& $mvn package` (without `clean`, which would delete the separate Tomcat directory), copy the new WAR to `$base\webapps\petcare.war`, then start Tomcat with the last command above.
+
 This is a structure scaffold. JSP pages contain placeholders only.
 Login, authorization filters, CRUD, booking and payments
 are not implemented. Role folders are not access controls; do not place real
@@ -89,3 +115,6 @@ All deployed JSP and assets now reside under src/main/webapp.
 The old web scaffold is preserved outside the build in docs/legacy-web.
 The new index.jsp, login.jsp, register.jsp and WEB-INF/web.xml are retained.
 Admin, staff and customer placeholder pages and their assets were copied across.
+
+### Tailscale SQL hostname update (2026-11-26)
+The server's current MagicDNS name is bunnny.tail1f20d2.ts.net (100.90.157.31), TCP port 1433. The former hung211 hostname no longer resolves. Update the server hostname in your ignored application-local.properties or DB_URL, then restart Tomcat. Direct JDBC against the new hostname was verified with a read-only query. Local configuration files are not distributed by Git.

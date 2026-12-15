@@ -17,6 +17,8 @@ public class ReviewService {
         FRIENDLY_ERRORS.put(51001, "Hệ thống đang bận, vui lòng thử lại sau.");
         FRIENDLY_ERRORS.put(51015, "Chỉ có thể đánh giá các lịch hẹn đã hoàn thành.");
         FRIENDLY_ERRORS.put(51044, "Chỉ chủ sở hữu lịch hẹn đã hoàn thành mới được gửi đánh giá.");
+        FRIENDLY_ERRORS.put(51071, "Điểm đánh giá phải từ 1 đến 5 sao.");
+        FRIENDLY_ERRORS.put(51072, "Đánh giá không tồn tại hoặc không thuộc tài khoản của bạn.");
         FRIENDLY_ERRORS.put(2627, "Lịch hẹn này đã được đánh giá rồi.");
         FRIENDLY_ERRORS.put(2601, "Lịch hẹn này đã được đánh giá rồi.");
     }
@@ -56,6 +58,39 @@ public class ReviewService {
         } catch (SQLException e) {
             throw new SQLException(
                     FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(), "Không thể gửi đánh giá. Vui lòng thử lại."),
+                    e.getSQLState(), e.getErrorCode(), e);
+        }
+    }
+
+    public void updateReview(int customerId, int reviewId, int rating, String comment) throws SQLException {
+        if (reviewId <= 0) {
+            throw new IllegalArgumentException("Mã đánh giá không hợp lệ.");
+        }
+        if (rating < 1 || rating > 5) {
+            throw new IllegalArgumentException("Điểm đánh giá phải từ 1 đến 5 sao.");
+        }
+        String cleanComment = comment == null ? "" : comment.trim();
+        if (cleanComment.length() > 1000) {
+            throw new IllegalArgumentException("Nội dung nhận xét tối đa 1000 ký tự.");
+        }
+        try {
+            reviewDAO.updateReview(reviewId, customerId, rating, cleanComment);
+        } catch (SQLException e) {
+            throw new SQLException(
+                    FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(), "Không thể cập nhật đánh giá. Vui lòng thử lại."),
+                    e.getSQLState(), e.getErrorCode(), e);
+        }
+    }
+
+    public void deleteReview(int customerId, int reviewId) throws SQLException {
+        if (reviewId <= 0) {
+            throw new IllegalArgumentException("Mã đánh giá không hợp lệ.");
+        }
+        try {
+            reviewDAO.deleteReview(reviewId, customerId);
+        } catch (SQLException e) {
+            throw new SQLException(
+                    FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(), "Không thể xóa đánh giá. Vui lòng thử lại."),
                     e.getSQLState(), e.getErrorCode(), e);
         }
     }

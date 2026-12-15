@@ -1,6 +1,8 @@
 package com.petcare.daos;
 
 import com.petcare.models.AdminReport;
+import com.petcare.models.ReportInvoice;
+import com.petcare.models.ReportInvoice.Item;
 import com.petcare.services.AdminOperationsPolicy;
 import com.petcare.services.AdminOperationsPolicy.Range;
 import com.petcare.utils.DBUtil;
@@ -61,6 +63,67 @@ public class AdminOperationsDAO {
                 c.commit(); return ((Number)rows.get(0).get("customer_id")).intValue();
             } catch(SQLException|RuntimeException e) { c.rollback(); throw e; }
         }
+    }
+    public List<ReportInvoice> invoices(Range range) throws SQLException {
+        String sql = """
+                SELECT a.appointment_id, a.created_at, a.status, a.total_amount, a.adjustment_amount,
+                       u.full_name, p.name pet, a.combo_price_at_booking, co.name combo_name,
+                       s.name service_name, l.price_at_booking, l.line_status, staff.full_name staff_name,
+                       r.room_code, r.room_type, b.daily_rate_at_booking,
+                       DATEDIFF(day,b.check_in_date,b.check_out_date) nights,
+                       ISNULL(pay.paid,0) paid, ISNULL(pay.pending,0) pending, ISNULL(pay.refunded,0) refunded
+                FROM dbo.Appointments a
+                JOIN dbo.Users u ON u.user_id=a.customer_id
+                JOIN dbo.Pets p ON p.pet_id=a.pet_id
+                LEFT JOIN dbo.Combos co ON co.combo_id=a.combo_id
+                LEFT JOIN dbo.AppointmentServices l ON l.appointment_id=a.appointment_id
+                LEFT JOIN dbo.Services s ON s.service_id=l.service_id
+                LEFT JOIN dbo.Users staff ON staff.user_id=l.staff_id
+                LEFT JOIN dbo.BoardingDetails b ON b.appointment_id=a.appointment_id
+                LEFT JOIN dbo.Rooms r ON r.room_id=b.room_id
+                OUTER APPLY (
+                    SELECT SUM(CASE WHEN payment_type='CHARGE' AND status='PAID' THEN amount END) paid,
+                           SUM(CASE WHEN payment_type='CHARGE' AND status='PENDING' THEN amount END) pending,
+                           SUM(CASE WHEN payment_type='REFUND' AND status='PAID' THEN amount END) refunded
+                    FROM dbo.Payments WHERE appointment_id=a.appointment_id
+                ) pay
+                WHERE a.created_at>=? AND a.created_at<? AND a.status<>'DRAFT'
+                ORDER BY a.created_at, a.appointment_id, l.scheduled_start, l.service_id
+                """;
+        List<ReportInvoice> invoices = new ArrayList<>();
+        try (Connection c = DBUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setTimestamp(1, range.getStart());
+            ps.setTimestamp(2, range.getUntil());
+            try (ResultSet rs = ps.executeQuery()) {
+                ReportInvoice invoice = null;
+                while (rs.next()) {
+                    int id = rs.getInt("appointment_id");
+                    BigDecimal combo = rs.getBigDecimal("combo_price_at_booking");
+                    if (invoice == null || invoice.id() != id) {
+                        invoice = new ReportInvoice(id, rs.getDate("created_at").toLocalDate(),
+                                rs.getString("full_name"), rs.getString("pet"), rs.getString("status"),
+                                rs.getBigDecimal("total_amount"), rs.getBigDecimal("paid"),
+                                rs.getBigDecimal("pending"), rs.getBigDecimal("refunded"), new ArrayList<>());
+                        invoices.add(invoice);
+                        if (combo != null)
+                            invoice.items().add(new Item("Combo: " + rs.getString("combo_name"), "", 1, combo, "Giá gói"));
+                        if (rs.getString("room_code") != null)
+                            invoice.items().add(new Item("Phòng " + rs.getString("room_code") + " • " + rs.getString("room_type"),
+                                    "", rs.getLong("nights"), rs.getBigDecimal("daily_rate_at_booking"), "Đêm"));
+                        BigDecimal adjustment = rs.getBigDecimal("adjustment_amount");
+                        if (adjustment.signum() != 0)
+                            invoice.items().add(new Item("Điều chỉnh", "", 1, adjustment, ""));
+                    }
+                    if (rs.getString("service_name") != null) {
+                        String note = combo == null ? "" : "Trong combo";
+                        if ("CANCELLED".equals(rs.getString("line_status"))) note = ("Đã hủy " + note).trim();
+                        invoice.items().add(new Item(rs.getString("service_name"), rs.getString("staff_name"),
+                                1, combo == null ? rs.getBigDecimal("price_at_booking") : null, note));
+                    }
+                }
+            }
+        }
+        return invoices;
     }
     public AdminReport report(Range range) throws SQLException {
         try(Connection c=DBUtil.getConnection()) {

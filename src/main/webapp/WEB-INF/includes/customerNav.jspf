@@ -15,13 +15,11 @@
 
         <div class="pc-user-bar">
             <a href="${pageContext.request.contextPath}/profile" class="pc-user-chip" title="Xem hồ sơ cá nhân">
-                <span class="pc-user-avatar${not empty sessionScope.loggedInAvatarUrl ? ' has-photo' : ''}" aria-hidden="true">
-                    <c:choose>
-                        <c:when test="${not empty sessionScope.loggedInAvatarUrl}">
-                            <img src="${fn:escapeXml(sessionScope.loggedInAvatarUrl)}" alt="" />
-                        </c:when>
-                        <c:otherwise>${fn:toUpperCase(fn:substring(fn:trim(sessionScope.loggedInUser), 0, 1))}</c:otherwise>
-                    </c:choose>
+                <span class="pc-user-avatar${not empty sessionScope.loggedInAvatarUrl ? ' has-photo' : ''}" data-pf-avatar-slot aria-hidden="true">
+                    <c:if test="${not empty sessionScope.loggedInAvatarUrl}">
+                        <img src="${fn:escapeXml(sessionScope.loggedInAvatarUrl)}" alt="" class="pf-avatar-img" />
+                    </c:if>
+                    <span data-pf-avatar-letter${not empty sessionScope.loggedInAvatarUrl ? ' hidden' : ''}>${fn:toUpperCase(fn:substring(fn:trim(sessionScope.loggedInUser), 0, 1))}</span>
                 </span>
                 <span class="pc-user-greeting">Xin chào, <strong>${fn:escapeXml(sessionScope.loggedInUser)}</strong></span>
             </a>
@@ -100,7 +98,8 @@
                 </svg>
                 <span>Thông báo</span>
             </a>
-            <a href="${pageContext.request.contextPath}/profile">
+            <a href="${pageContext.request.contextPath}/profile"
+               class="${activeCustomerNav == 'profile' ? 'active' : ''}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>

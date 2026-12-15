@@ -7,6 +7,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class EmailTemplateUtilTest {
 
     @Test
+    void otpEmailsContainCodeAndNoVerificationLink() {
+        String verify = EmailTemplateUtil.buildVerificationOtpHtml("Lan", "012345", 24);
+        String reset = EmailTemplateUtil.buildPasswordResetOtpHtml("Lan", "987654", 15);
+        assertTrue(verify.contains("012345"));
+        assertTrue(verify.contains("24 giờ"));
+        assertFalse(verify.contains("?token="));
+        assertTrue(reset.contains("987654"));
+        assertTrue(reset.contains("15 phút"));
+        assertFalse(reset.contains("?token="));
+    }
+
+    @Test
     void emailVerificationHtmlContainsBrandAndUserInfo() {
         String html = EmailTemplateUtil.buildEmailVerificationHtml("Phan Thanh Hiền", "http://localhost:8080/xac-thuc-email?token=abc123xyz", 24);
 

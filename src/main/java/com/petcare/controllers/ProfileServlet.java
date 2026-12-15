@@ -87,6 +87,7 @@ public class ProfileServlet extends HttpServlet {
         }
 
         if (effectiveUser.isCustomer()) {
+            request.setAttribute("activeCustomerNav", "profile");
             loadCustomerSummary(request, effectiveUser.getUserId());
         }
 
