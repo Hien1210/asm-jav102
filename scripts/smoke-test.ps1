@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$BaseUrl = 'http://localhost:8080/asm-jav102',
     [string]$AdminEmail = $env:PETCARE_QA_ADMIN_EMAIL,
     [string]$AdminPassword = $env:PETCARE_QA_ADMIN_PASSWORD
@@ -62,11 +62,12 @@ Check 'Login normalizes phone' ($page.BaseResponse.RequestMessage.RequestUri.Abs
 $page = Get-Page '/profile' $customer
 $idMatch = [regex]::Match($page.Content, 'data-user-id="(\d+)"')
 $customerId = $idMatch.Groups[1].Value
-$page = Post-Form '/profile' @{action='updateProfile';fullName='QA <Smoke>';phone=$phone;email=$email} $customer
+$profileCsrf = [regex]::Match($page.Content, 'name="csrfToken"\s+value="([^"]+)"').Groups[1].Value
+$page = Post-Form '/profile' @{csrfToken=$profileCsrf;action='updateProfile';fullName='QA <Smoke>';phone=$phone;email=$email} $customer
 Check 'Profile save persists and escapes user input' ($page.Content -match 'Cập nhật hồ sơ người dùng thành công' -and $page.Content -notmatch 'value="QA <Smoke>"' -and $page.Content -match 'QA &lt;Smoke&gt;')
-$page = Post-Form '/profile' @{action='updateProfile';fullName='QA Smoke Test';phone=$phone;email=$email} $customer
+$page = Post-Form '/profile' @{csrfToken=$profileCsrf;action='updateProfile';fullName='QA Smoke Test';phone=$phone;email=$email} $customer
 Check 'Restore QA profile' ($page.Content -match 'Cập nhật hồ sơ người dùng thành công')
-$page = Post-Form '/profile' @{action='updateProfile';fullName='QA';phone='not-a-phone';email=$email} $customer
+$page = Post-Form '/profile' @{csrfToken=$profileCsrf;action='updateProfile';fullName='QA';phone='not-a-phone';email=$email} $customer
 Check 'Invalid profile phone rejected' ($page.Content -match 'Số điện thoại không hợp lệ')
 $page = Get-Page '/services.jsp' $customer
 Check 'Service booking links use real booking route' ($page.Content -notmatch '/login" class="btn-svc-book"' -and $page.Content -match '/customer/dat-lich" class="btn-svc-book"')
@@ -76,25 +77,26 @@ $page = Get-Page '/staff/quanLyLichHen.jsp' $customer
 Check 'Customer forbidden from staff' ($page.StatusCode -eq 403)
 $page = Get-Page '/customer/dat-lich' $customer
 Check 'Booking form data loads' ($page.StatusCode -eq 200 -and $page.Content -notmatch 'Không tải được dữ liệu')
+$custCsrf = [regex]::Match($page.Content, 'name="csrfToken"\s+value="([^"]+)"').Groups[1].Value
 if ($page.Content -notmatch '>QA Pet Smoke \(') {
-    $page = Post-Form '/customer/dat-lich' @{action='addPet';petName='QA Pet Smoke';petSpecies='Chó';petBreed='QA'} $customer
+    $page = Post-Form '/customer/dat-lich' @{csrfToken=$custCsrf;action='addPet';petName='QA Pet Smoke';petSpecies='Chó';petBreed='QA'} $customer
     Check 'Add QA pet' ($page.Content -match 'Đã thêm thú cưng')
 }
 $pet = [regex]::Match($page.Content, '<option value="(\d+)">QA Pet Smoke \(').Groups[1].Value
 $staff = [regex]::Match($page.Content, '<option value="(\d+_\d+)">').Groups[1].Value
 Check 'Bookable service and staff available' (![string]::IsNullOrEmpty($staff))
 if ($pet -and $staff) {
-    $invalid = Post-Form '/customer/dat-lich' @{action='book';petId=$pet;staffChoice=$staff;bookingDate='2020-01-01';bookingTime='10:00'} $customer
+    $invalid = Post-Form '/customer/dat-lich' @{csrfToken=$custCsrf;action='book';petId=$pet;staffChoice=$staff;bookingDate='2020-01-01';bookingTime='10:00'} $customer
     Check 'Past booking rejected' ($invalid.Content -match 'phải ở trong tương lai')
     $tomorrow = (Get-Date).AddDays(1).ToString('yyyy-MM-dd')
-    $invalid = Post-Form '/customer/dat-lich' @{action='book';petId='2147483647';staffChoice=$staff;bookingDate=$tomorrow;bookingTime='10:00'} $customer
+    $invalid = Post-Form '/customer/dat-lich' @{csrfToken=$custCsrf;action='book';petId='2147483647';staffChoice=$staff;bookingDate=$tomorrow;bookingTime='10:00'} $customer
     Check 'Unknown or foreign pet rejected' ($invalid.Content -match 'không thuộc tài khoản')
-    $invalid = Post-Form '/customer/dat-lich' @{action='book';petId=$pet;staffChoice=$staff;bookingDate=$tomorrow;bookingTime='23:00'} $customer
+    $invalid = Post-Form '/customer/dat-lich' @{csrfToken=$custCsrf;action='book';petId=$pet;staffChoice=$staff;bookingDate=$tomorrow;bookingTime='23:00'} $customer
     Check 'Outside shift rejected' ($invalid.Content -match 'ca làm việc|giờ mở cửa')
     # Store the successful booking slot so reruns do not create more appointments.
     $statePath = Join-Path $PSScriptRoot '../target/qa-booking-state.json'
     if (!(Test-Path $statePath)) {
-        $booked = Post-Form '/customer/dat-lich' @{action='book';petId=$pet;staffChoice=$staff;bookingDate=$tomorrow;bookingTime='11:15'} $customer
+        $booked = Post-Form '/customer/dat-lich' @{csrfToken=$custCsrf;action='book';petId=$pet;staffChoice=$staff;bookingDate=$tomorrow;bookingTime='11:15'} $customer
         Check 'Real appointment created' ($booked.Content -match 'Mã lịch hẹn của bạn là #\d+')
         if ($booked.Content -match 'Mã lịch hẹn của bạn là #(\d+)') {
             @{date=$tomorrow;time='11:15';appointmentId=$Matches[1]} | ConvertTo-Json | Set-Content $statePath
@@ -102,7 +104,7 @@ if ($pet -and $staff) {
     }
     if (Test-Path $statePath) {
         $state = Get-Content $statePath -Raw | ConvertFrom-Json
-        $overlap = Post-Form '/customer/dat-lich' @{action='book';petId=$pet;staffChoice=$staff;bookingDate=$state.date;bookingTime=$state.time} $customer
+        $overlap = Post-Form '/customer/dat-lich' @{csrfToken=$custCsrf;action='book';petId=$pet;staffChoice=$staff;bookingDate=$state.date;bookingTime=$state.time} $customer
         Check 'Overlapping appointment rejected' ($overlap.Content -match 'trùng giờ')
     }
 }

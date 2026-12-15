@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
-<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="profile" data-skeleton-entry>
+<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-csrf-token="${fn:escapeXml(sessionScope.profileCsrfToken)}" data-skeleton-variant="profile" data-skeleton-entry>
 
     <c:choose>
         <c:when test="${sessionScope.currentUser.role == 'STAFF'}">
@@ -817,6 +817,7 @@
                         </div>
 
                         <form action="${pageContext.request.contextPath}/profile" method="post" class="pf-form" id="profileInfoForm">
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.profileCsrfToken)}" />
                             <input type="hidden" name="action" value="updateProfile" />
 
                             <div class="pf-field">

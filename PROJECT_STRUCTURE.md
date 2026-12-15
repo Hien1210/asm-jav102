@@ -11,7 +11,7 @@
 - DanhGiaServlet.java (`/customer/danh-gia`) — xem lịch hoàn thành chờ đánh giá, gửi đánh giá 1-5 sao qua `dbo.SubmitReview`, chỉnh sửa/xóa đánh giá qua `dbo.UpdateCustomerReview`/`dbo.DeleteCustomerReview`, xem lịch sử đánh giá.
 - DatLichServlet.java (`/customer/dat-lich`) — thêm thú cưng nhanh, đặt dịch vụ lẻ, đặt nhiều dịch vụ, đặt gói Combo (`dbo.BookServiceAppointment`) và đặt phòng lưu trú (`dbo.BookBoardingAppointment`), hiển thị giờ mở cửa & ca trực nhân viên.
 - HomeServlet.java (`/home`, `/trang-chu`, `/dat-lich`) — trang chủ, nạp đánh giá thật từ DB (fallback dữ liệu mẫu), chuyển `/dat-lich` về `/customer/dat-lich`.
-- LichHenKhachHangServlet.java (`/customer/lich-hen`) — danh sách lịch hẹn của khách hàng, lọc theo trạng thái/loại, chi tiết dịch vụ/lưu trú/thanh toán và hủy lịch (`dbo.SetAppointmentStatus`).
+- LichHenKhachHangServlet.java (`/customer/lich-hen`) — danh sách lịch hẹn của khách hàng, tìm kiếm & lọc nâng cao (`AppointmentSearch`), xem chi tiết hóa đơn (`WEB-INF/views/customer/hoaDon.jsp`), tải hóa đơn PDF (`InvoicePdf`) và hủy lịch (`dbo.SetAppointmentStatus`).
 - LichHenNhanVienServlet.java
 - LichLamViecServlet.java
 - LoginServlet.java
@@ -53,6 +53,8 @@
 ## filter
 
 - AuthFilter.java — xác minh trạng thái/vai trò hiện tại từ DB trước khi truy cập khu vực bảo vệ.
+- CustomerCsrfFilter.java — bảo vệ CSRF cho mọi POST `/customer/*` (kiểm tra `customerCsrfToken` qua form field hoặc header `X-CSRF-Token`).
+- ProfileCsrfFilter.java — bảo vệ CSRF cho mọi POST `/profile`, `/profile/*`, `/ho-so` gồm cả upload/xóa ảnh `/profile/media` (`profileCsrfToken`).
 - StaffHomeRedirectFilter.java — chuyển phiên STAFF từ `/home`, `/trang-chu`, `/index.jsp` về `/staff/lich-hen`.
 - package-info.java
 
@@ -73,6 +75,7 @@
 - Notifications.java
 - Payments.java
 - Pets.java
+- ReportInvoice.java
 - Reviews.java
 - Rooms.java
 - ServiceBookingItem.java
@@ -84,12 +87,15 @@
 
 ## services
 
+- AppointmentSearch.java — phân tích tham số và lọc lịch hẹn khách hàng theo từ khóa không dấu, trạng thái, loại, thanh toán, ngày tạo và khoảng tiền.
 - AuthService.java — đăng ký/đăng nhập/đổi hồ sơ/đổi mật khẩu; gửi OTP 6 chữ số qua Gmail SMTP cho xác thực email (24 giờ) và đặt lại mật khẩu (15 phút). OTP được băm theo mục đích và tài khoản; `authenticate` chặn tài khoản có mã xác thực chưa dùng.
 - BookingService.java — đặt dịch vụ đơn, đa dịch vụ, gói combo (tự động xếp nối tiếp tránh trùng giờ), phòng lưu trú và hủy lịch phía khách hàng.
+- InvoicePdf.java — xuất hóa đơn lịch hẹn khách hàng thành PDF (iText 5.5.13.3, nhúng font hỗ trợ tiếng Việt).
 - NotificationService.java — lưu thông báo vào DB (best-effort) kết hợp đẩy toast realtime qua WebSocket.
 - PaymentService.java — kiểm tra quyền sở hữu/công nợ, tạo giao dịch `CASH`/`ONLINE`, tạo link/QR PayOS (`createPayOSCheckout`, hết hạn theo cấu hình), kiểm tra/đồng bộ trạng thái PayOS (`confirmOnlinePayment`, `pollOnlinePaymentStatus` tự đóng giao dịch `PENDING` thành `FAILED` nếu `EXPIRED`/`CANCELLED`/`FAILED`) và hủy `PENDING` (`FAILED`).
 - PayOSGateway.java — giao diện kết nối cổng thanh toán PayOS (`createPaymentLink` trả `PaymentLinkResult` gồm `checkoutUrl`, `qrCode`, thông tin tài khoản, `expiredAt`; `getPaymentStatus`).
 - PetService.java — kiểm tra hợp lệ theo schema SQL, kiểm tra chủ sở hữu và chặn xóa thú cưng đã có lịch hẹn.
+- ReportExcel.java — xuất báo cáo quản trị Excel `.xlsx` 6 sheet (Apache POI 5.2.5) kèm biểu đồ, so sánh kỳ trước và đối soát hóa đơn 2 chiều.
 - ReviewService.java — kiểm tra điểm 1-5 sao, độ dài nhận xét và ánh xạ lỗi SQL từ `dbo.SubmitReview`.
 
 ## utils
@@ -123,7 +129,7 @@
 - `profile.jsp` — trang hồ sơ tài khoản đồng bộ `home.css?v=16` & `profile.css?v=2`: thẻ định danh cover-avatar, bố cục 2 cột (cột trái: tổng quan 2x2 Bento, danh sách bé cưng nhanh hoặc lối tắt STAFF/ADMIN, trạng thái & bảo mật; cột phải: thanh chuyển nhanh, form cập nhật hồ sơ có phát hiện thay đổi & hoàn tác, form đổi mật khẩu kèm thanh đo độ mạnh + 4 tiêu chí trực tiếp) và khu tiện ích phân theo vai trò.
 - `customer/quanLyThuCung.jsp` — quản lý thú cưng (thêm/sửa/xóa, cân nặng, ngày sinh, ghi chú sức khỏe).
 - `customer/datLich.jsp` — trung tâm đặt lịch 4 chế độ (Dịch vụ lẻ, Nhiều dịch vụ, Gói Combo, Phòng lưu trú) với hero banner + thanh tiến trình 2 bước, thẻ chọn nhanh bé cưng, gợi ý loài nhanh, thẻ xem trước 4 chế độ khi chưa có thú cưng, 4 thẻ chọn chế độ đặt lịch, giờ mở cửa & ca trực nhân viên (hỗ trợ bấm chọn nhanh ca trực, gợi ý kiểm tra giờ tương lai/giờ mở cửa/ca trực theo thời gian thực và giữ nguyên dữ liệu đã nhập khi báo lỗi).
-- `customer/lichHenDanhSach.jsp` — danh sách lịch hẹn của tôi, lọc trạng thái/loại, chi tiết hóa đơn và hủy lịch kèm lý do.
+- `customer/lichHenDanhSach.jsp` — danh sách lịch hẹn của tôi, tìm kiếm & lọc nâng cao (`AppointmentSearch`), chi tiết hóa đơn/tải PDF (`WEB-INF/views/customer/hoaDon.jsp`, `WEB-INF/includes/appointmentItems.jspf`) và hủy lịch kèm lý do.
 - `customer/thanhToan.jsp` — thanh toán hóa đơn `ONLINE` (hiển thị mã QR PayOS + thông tin chuyển khoản + đồng hồ đếm ngược 60 giây & tự động kiểm tra/hết hạn ngay trên trang) / `CASH`, kiểm tra trạng thái/hủy giao dịch đang chờ và lịch sử thanh toán.
 - `customer/danhGia.jsp` — gửi đánh giá 1-5 sao cho lịch hẹn `COMPLETED`, chỉnh sửa/xóa đánh giá đã gửi và xem lại lịch sử đánh giá.
 - `customer/thongBao.jsp` — trung tâm thông báo tương tác lọc theo loại/trạng thái, đánh dấu đọc/chưa đọc, ghim, xóa và cài đặt thông báo.

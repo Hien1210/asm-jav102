@@ -155,6 +155,7 @@
 
                     <c:otherwise>
                         <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia">
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                             <input type="hidden" name="action" value="submit" />
 
                             <div class="pc-form-group">
@@ -322,6 +323,7 @@
                                         <summary class="pc-btn pc-btn-outline pc-btn-sm" style="list-style:none;">Chỉnh sửa</summary>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia"
                                               style="margin-top:10px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                             <input type="hidden" name="action" value="update" />
                                             <input type="hidden" name="reviewId" value="${rev.reviewId}" />
                                             <div class="pc-form-group" style="margin-bottom:10px;">
@@ -345,6 +347,7 @@
                                     <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia"
                                           style="margin:0;"
                                           onsubmit="return confirm('Bạn chắc chắn muốn xóa đánh giá #' + '${rev.reviewId}' + '?');">
+                                        <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                         <input type="hidden" name="action" value="delete" />
                                         <input type="hidden" name="reviewId" value="${rev.reviewId}" />
                                         <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">Xóa</button>
@@ -361,6 +364,7 @@
     <!-- NATIVE MODAL FOR EDITING REVIEW -->
     <dialog id="pcEditReviewDialog" class="pc-dialog" aria-labelledby="pcEditReviewTitle">
         <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia">
+            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
             <input type="hidden" name="action" value="update" />
             <input type="hidden" id="pcEditReviewId" name="reviewId" value="" />
 

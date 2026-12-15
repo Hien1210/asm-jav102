@@ -384,6 +384,7 @@
                                 </a>
                             </c:if>
                             <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;" id="payosCancelQrForm">
+                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                 <input type="hidden" name="action" value="cancelPending" />
                                 <input type="hidden" name="paymentId" value="${activePayOSQr.paymentId}" />
                                 <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm" id="payosCancelQrBtn">
@@ -448,6 +449,7 @@
                             <div class="pc-btn-group">
                                 <c:if test="${p.method == 'ONLINE'}">
                                     <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
+                                        <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                         <input type="hidden" name="action" value="confirmOnline" />
                                         <input type="hidden" name="paymentId" value="${p.paymentId}" />
                                         <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">
@@ -457,6 +459,7 @@
                                 </c:if>
 
                                 <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                     <input type="hidden" name="action" value="cancelPending" />
                                     <input type="hidden" name="paymentId" value="${p.paymentId}" />
                                     <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">
@@ -508,6 +511,7 @@
 
                     <c:otherwise>
                         <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan">
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                             <input type="hidden" name="action" value="pay" />
                             <input type="hidden" name="paymentKey" value="${fn:escapeXml(paymentKey)}" />
 

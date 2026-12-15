@@ -136,6 +136,7 @@
                 <span class="pc-badge pc-badge-primary">Tùy chỉnh</span>
             </summary>
             <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" class="pc-prefs-form">
+                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                 <input type="hidden" name="action" value="savePrefs" />
                 <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
                 <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
@@ -227,6 +228,7 @@
                     <div class="pc-btn-group" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--pc-border);">
                         <c:if test="${unreadCount != null && unreadCount > 0}">
                             <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                 <input type="hidden" name="action" value="markAllRead" />
                                 <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
                                 <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
@@ -235,6 +237,7 @@
                         </c:if>
                         <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;"
                               onsubmit="return confirm('Xóa tất cả thông báo đã đọc (trừ thông báo đã ghim)?');">
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                             <input type="hidden" name="action" value="clearRead" />
                             <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
                             <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
@@ -358,6 +361,7 @@
 
                                     <div class="pc-notif-actions">
                                         <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                             <input type="hidden" name="notificationId" value="${n.notificationId}" />
                                             <input type="hidden" name="action" value="${n.read ? 'markUnread' : 'markRead'}" />
                                             <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
@@ -365,6 +369,7 @@
                                             <button type="submit" class="pc-mini-action">${n.read ? 'Đánh dấu chưa đọc' : 'Đánh dấu đã đọc'}</button>
                                         </form>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                             <input type="hidden" name="notificationId" value="${n.notificationId}" />
                                             <input type="hidden" name="action" value="togglePin" />
                                             <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
@@ -372,6 +377,7 @@
                                             <button type="submit" class="pc-mini-action">${n.pinned ? 'Bỏ ghim' : 'Ghim'}</button>
                                         </form>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                             <input type="hidden" name="notificationId" value="${n.notificationId}" />
                                             <input type="hidden" name="action" value="dismiss" />
                                             <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />

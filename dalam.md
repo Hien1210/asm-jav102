@@ -1,5 +1,16 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Tích hợp có chọn lọc các tính năng từ `origin/GiaHung` vào `Thanhhien` — 15/12/2026
+
+- **Phạm vi tích hợp (không kéo theo xóa `customer.css`/`customer.js`/`database/*.sql` hay file rác `work/Catalina`/`logs/`)**:
+  1. **Tìm kiếm lịch hẹn & Hóa đơn PDF cho Khách hàng**: thêm `AppointmentSearch.java`, `InvoicePdf.java` (iText `5.5.13.3` trong `pom.xml`), `WEB-INF/includes/appointmentItems.jspf`, `WEB-INF/views/customer/hoaDon.jsp` (kèm `customer.css?v=3`, `loading.css`/`loading.js`), nâng cấp `LichHenKhachHangServlet.java` & `customer/lichHenDanhSach.jsp` (giữ nguyên toàn bộ KPI, PayOS, Botanical Atelier UI).
+  2. **Thống kê nâng cao & Xuất Excel 6 sheet cho Admin**: thêm `ReportInvoice.java`, `ReportExcel.java` (Apache POI `5.2.5` trong `pom.xml`), mở rộng `AdminReport.java`, `AdminOperationsDAO.java` (`invoices`), `AdminOperationsServlet.java` (`previous` period + `?format=xlsx`) và `WEB-INF/views/admin/reports.jsp` (giữ `loading.css`/`loading.js` và `data-no-skeleton`).
+  3. **Bảo vệ CSRF cho Customer & Profile**: thêm `CustomerCsrfFilter.java` (`/customer/*`) và `ProfileCsrfFilter.java` (`/profile`, `/profile/*`, `/ho-so`) hỗ trợ cả field `csrfToken` và header `X-CSRF-Token`, gắn token vào toàn bộ form POST trong 6 JSP `customer/*.jsp`, `profile.jsp`, `assets/js/profile-media-editor.js` và `scripts/smoke-test.ps1`.
+- **Kiểm chứng**:
+  - Thêm `AppointmentSearchTest.java` (3 test), `ExportTest.java` (3 test) và mở rộng `AdminReportTest.java` (4 test).
+  - Cân bằng thẻ JSTL trên 9 JSP đã sửa và `node --check` cho `profile-media-editor.js` đạt 100%.
+  - Biên dịch sạch 121 file nguồn và 26 file test; Maven Surefire `3.5.6`: **144 test (141 pass, 3 integration test opt-in bỏ qua, 0 lỗi)**. Chưa test HTTP thực tế với Tomcat sau lượt tích hợp này; cần Reload Maven Project (nạp `itextpdf`, `poi-ooxml`) và restart Tomcat khi chạy.
+
 ## Đồng bộ code từ nhánh `origin/bao` vào `Thanhhien` — 15/12/2026
 
 - **Kết quả kiểm tra các nhánh remote**:

@@ -1,10 +1,15 @@
 package com.petcare.controllers;
 
+import com.petcare.daos.AppointmentDAOImpl;
+import com.petcare.daos.PaymentDAOImpl;
 import com.petcare.models.Appointments;
 import com.petcare.models.Notifications;
 import com.petcare.models.Users;
+import com.petcare.services.AppointmentSearch;
 import com.petcare.services.BookingService;
+import com.petcare.services.InvoicePdf;
 import com.petcare.services.NotificationService;
+import com.petcare.utils.DateUtil;
 import com.petcare.utils.SessionUtil;
 import com.petcare.websocket.NotificationEndpoint;
 import jakarta.servlet.ServletException;
@@ -32,6 +37,10 @@ public class LichHenKhachHangServlet extends HttpServlet {
         response.setCharacterEncoding("UTF-8");
 
         if (!requireCustomer(request, response)) {
+            return;
+        }
+        if (request.getParameter("invoiceId") != null) {
+            showInvoice(request, response);
             return;
         }
         popFlash(request);
@@ -80,15 +89,61 @@ public class LichHenKhachHangServlet extends HttpServlet {
             request.setAttribute("formattedTotalUnpaid", com.petcare.utils.DateUtil.formatVnd(totalUnpaid));
             request.setAttribute("reviewableCount", reviewableCount);
 
-            List<Appointments> filtered = ("ALL".equalsIgnoreCase(statusFilter) && "ALL".equalsIgnoreCase(typeFilter))
-                    ? allAppointments
-                    : bookingService.listCustomerAppointments(customerId, statusFilter, typeFilter);
-            request.setAttribute("appointments", filtered);
+            AppointmentSearch search = AppointmentSearch.parse(statusFilter, typeFilter,
+                    trimOrDefault(request.getParameter("q"), ""),
+                    trimOrDefault(request.getParameter("payment"), "ALL"),
+                    trimOrDefault(request.getParameter("from"), ""),
+                    trimOrDefault(request.getParameter("to"), ""),
+                    trimOrDefault(request.getParameter("min"), ""),
+                    trimOrDefault(request.getParameter("max"), ""));
+            request.setAttribute("appointments", allAppointments.stream().filter(search::matches).toList());
+        } catch (IllegalArgumentException e) {
+            request.setAttribute("errorMessage", e.getMessage());
         } catch (SQLException e) {
             request.setAttribute("errorMessage", "Không tải được danh sách lịch hẹn: " + e.getMessage());
         }
 
         request.getRequestDispatcher("/customer/lichHenDanhSach.jsp").forward(request, response);
+    }
+
+    private void showInvoice(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        response.setHeader("Cache-Control", "private, no-store");
+        Users customer = SessionUtil.getCurrentUser(request);
+        int id;
+        try {
+            id = Integer.parseInt(request.getParameter("invoiceId"));
+        } catch (NumberFormatException e) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
+        try {
+            Appointments appt = new AppointmentDAOImpl().findDetailByIdForCustomer(id, customer.getUserId());
+            if (appt == null || Appointments.STATUS_DRAFT.equals(appt.getStatus())) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            var payments = new PaymentDAOImpl().findByAppointment(id);
+            if ("pdf".equals(request.getParameter("format"))) {
+                byte[] pdf = InvoicePdf.create(appt, customer.getFullName(), payments,
+                        getServletContext().getResource("/assets/images/logo.png"));
+                response.setContentType("application/pdf");
+                response.setHeader("Content-Disposition", "attachment; filename=petcare-hoa-don-" + id + ".pdf");
+                response.setContentLength(pdf.length);
+                response.getOutputStream().write(pdf);
+                return;
+            }
+            request.setAttribute("payments", payments);
+            request.setAttribute("appt", appt);
+            request.setAttribute("customerName", customer.getFullName());
+            request.setAttribute("refunded", DateUtil.formatVnd(appt.getRefundedAmount()));
+            request.setAttribute("activeCustomerNav", "appointments");
+        } catch (SQLException e) {
+            log("Không tải được hóa đơn #" + id, e);
+            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Không tải được hóa đơn.");
+            return;
+        }
+        request.getRequestDispatcher("/WEB-INF/views/customer/hoaDon.jsp").forward(request, response);
     }
 
     @Override

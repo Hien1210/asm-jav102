@@ -164,6 +164,7 @@
                 </div>
 
                 <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung">
+                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                     <c:choose>
                         <c:when test="${not empty editingPet}">
                             <input type="hidden" name="action" value="update" />
@@ -363,6 +364,7 @@
                                                     Xóa
                                                 </button>
                                                 <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung" style="display:inline;">
+                                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                                     <input type="hidden" name="action" value="delete" />
                                                     <input type="hidden" name="petId" value="${pet.petId}" />
                                                     <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">Xóa</button>
@@ -427,6 +429,7 @@
     <!-- NATIVE MODAL FOR DELETING PET -->
     <dialog id="pcDeletePetDialog" class="pc-dialog" aria-labelledby="pcDeletePetTitle">
         <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung">
+            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
             <input type="hidden" name="action" value="delete" />
             <input type="hidden" id="pcDeletePetId" name="petId" value="" />
 
