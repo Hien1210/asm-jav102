@@ -5,8 +5,11 @@ import com.petcare.models.Notifications;
 import com.petcare.models.Payments;
 import com.petcare.models.Users;
 import com.petcare.services.NotificationService;
+import com.petcare.services.PayOSGateway;
 import com.petcare.services.PaymentService;
 import com.petcare.utils.DateUtil;
+import com.petcare.utils.PayOSClient;
+import com.petcare.utils.QrCodeUtil;
 import com.petcare.utils.SessionUtil;
 import com.petcare.utils.ValidationUtil;
 import com.petcare.websocket.NotificationEndpoint;
@@ -18,8 +21,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +33,7 @@ import java.util.UUID;
 public class ThanhToanServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static final String SESSION_PAYMENT_KEY = "customerPaymentIdempotencyKey";
+    private static final String SESSION_ACTIVE_PAYOS_QR = "customerActivePayOSQr";
 
     private final PaymentService paymentService = new PaymentService();
     private final NotificationService notificationService = new NotificationService();
@@ -41,9 +47,46 @@ public class ThanhToanServlet extends HttpServlet {
         if (!requireCustomer(request, response)) {
             return;
         }
-        popFlash(request);
 
         int customerId = SessionUtil.getCurrentUser(request).getUserId();
+
+        if ("pollStatus".equals(trim(request.getParameter("action")))) {
+            handlePollStatus(request, response, customerId);
+            return;
+        }
+
+        String orderCodeParam = trim(request.getParameter("orderCode"));
+        String cancelParam = trim(request.getParameter("cancel"));
+        if (!orderCodeParam.isEmpty() && !cancelParam.isEmpty()) {
+            HttpSession returnSession = request.getSession(true);
+            try {
+                int paymentId = Integer.parseInt(orderCodeParam); // orderCode == our payment_id
+                clearActiveQrIfMatches(returnSession, paymentId);
+                if ("true".equalsIgnoreCase(cancelParam)) {
+                    paymentService.cancelPendingPayment(customerId, paymentId);
+                    String statusParam = trim(request.getParameter("status"));
+                    if ("EXPIRED".equalsIgnoreCase(statusParam)) {
+                        returnSession.setAttribute("payError",
+                                "Mã QR thanh toán PayOS đã hết hạn. Vui lòng tạo giao dịch mới để thanh toán.");
+                    } else {
+                        returnSession.setAttribute("paySuccess", "Bạn đã hủy thanh toán online.");
+                    }
+                } else {
+                    Payments settled = paymentService.confirmOnlinePayment(customerId, paymentId);
+                    returnSession.setAttribute("paySuccess", "Thanh toán trực tuyến thành công! Giao dịch #"
+                            + paymentId + " (" + settled.getFormattedAmount() + ") đã hoàn tất.");
+                    notifyPaid(customerId, SessionUtil.getCurrentUser(request).getFullName(),
+                            settled.getAppointmentId(), paymentId, settled.getFormattedAmount());
+                }
+            } catch (IllegalArgumentException | SQLException | IOException e) {
+                returnSession.setAttribute("payError", e.getMessage());
+            }
+            response.sendRedirect(request.getContextPath() + "/customer/thanh-toan");
+            return;
+        }
+
+        popFlash(request);
+
         HttpSession session = request.getSession(true);
         UUID freshKey = UUID.randomUUID();
         session.setAttribute(SESSION_PAYMENT_KEY, freshKey.toString());
@@ -51,8 +94,10 @@ public class ThanhToanServlet extends HttpServlet {
         request.setAttribute("activeCustomerNav", "payments");
         request.setAttribute("paymentKey", freshKey.toString());
         request.setAttribute("selectedAppointmentId", trim(request.getParameter("appointmentId")));
+        request.setAttribute("payosTimeoutSeconds", PayOSClient.resolveLinkTimeoutSeconds());
 
         loadPaymentData(request, customerId);
+        attachActivePayOSQr(request, session);
         request.getRequestDispatcher("/customer/thanhToan.jsp").forward(request, response);
     }
 
@@ -73,18 +118,30 @@ public class ThanhToanServlet extends HttpServlet {
 
         try {
             if (action.isEmpty() || "pay".equals(action)) {
-                handleInitiatePayment(request, session, customerId, customerName, action.isEmpty());
+                String checkoutUrl = handleInitiatePayment(request, session, customerId, customerName);
+                if (checkoutUrl != null) {
+                    response.sendRedirect(checkoutUrl);
+                    return;
+                }
             } else if ("confirmOnline".equals(action)) {
                 int paymentId = parseIntRequired(request.getParameter("paymentId"), "Mã giao dịch không hợp lệ.");
-                Payments settled = paymentService.confirmOnlinePayment(customerId, paymentId);
-
-                session.setAttribute("paySuccess",
-                        "Xác nhận thanh toán trực tuyến #" + paymentId + " (" + settled.getFormattedAmount()
-                                + ") cho lịch hẹn #" + settled.getAppointmentId() + " thành công!");
-                notifyPaid(customerId, customerName, settled.getAppointmentId(), paymentId, settled.getFormattedAmount());
+                try {
+                    Payments settled = paymentService.confirmOnlinePayment(customerId, paymentId);
+                    clearActiveQrIfMatches(session, paymentId);
+                    session.setAttribute("paySuccess",
+                            "Xác nhận thanh toán trực tuyến #" + paymentId + " (" + settled.getFormattedAmount()
+                                    + ") cho lịch hẹn #" + settled.getAppointmentId() + " thành công!");
+                    notifyPaid(customerId, customerName, settled.getAppointmentId(), paymentId, settled.getFormattedAmount());
+                } catch (IllegalArgumentException ex) {
+                    if (ex.getMessage() != null && (ex.getMessage().contains("hết hạn") || ex.getMessage().contains("đã bị hủy"))) {
+                        clearActiveQrIfMatches(session, paymentId);
+                    }
+                    throw ex;
+                }
             } else if ("cancelPending".equals(action)) {
                 int paymentId = parseIntRequired(request.getParameter("paymentId"), "Mã giao dịch không hợp lệ.");
                 Payments cancelled = paymentService.cancelPendingPayment(customerId, paymentId);
+                clearActiveQrIfMatches(session, paymentId);
                 session.setAttribute("paySuccess",
                         "Đã hủy yêu cầu thanh toán đang chờ #" + paymentId + " (lịch hẹn #"
                                 + cancelled.getAppointmentId() + "). Số dư thanh toán đã được hoàn lại hạn mức.");
@@ -103,9 +160,13 @@ public class ThanhToanServlet extends HttpServlet {
         response.sendRedirect(redirect);
     }
 
-    private void handleInitiatePayment(HttpServletRequest request, HttpSession session,
-                                       int customerId, String customerName, boolean legacyInstantOnline)
-            throws SQLException, IOException {
+    /**
+     * Initiates a payment. For CASH, registers the pending counter payment and returns null (the
+     * caller redirects locally). For ONLINE, returns the PayOS checkoutUrl to redirect the
+     * customer's browser to; returns null if PayOS could not be reached (payError already set).
+     */
+    private String handleInitiatePayment(HttpServletRequest request, HttpSession session,
+                                          int customerId, String customerName) throws SQLException {
         int appointmentId = parseIntRequired(request.getParameter("appointmentId"),
                 "Vui lòng chọn lịch hẹn cần thanh toán.");
         BigDecimal amount = parseDecimalRequired(request.getParameter("amount"));
@@ -115,23 +176,41 @@ public class ThanhToanServlet extends HttpServlet {
         int paymentId = paymentService.initiatePayment(customerId, appointmentId, amount, method, paymentKey);
         session.removeAttribute(SESSION_PAYMENT_KEY);
 
-        boolean instantOnline = legacyInstantOnline || "true".equalsIgnoreCase(request.getParameter("instantConfirm"));
-
         if (Payments.METHOD_ONLINE.equals(method)) {
-            if (instantOnline) {
-                Payments settled = paymentService.confirmOnlinePayment(customerId, paymentId);
-                session.setAttribute("paySuccess",
-                        "Thanh toán trực tuyến thành công! Giao dịch #" + paymentId + " ("
-                                + settled.getFormattedAmount() + ") cho lịch hẹn #" + appointmentId + " đã hoàn tất.");
-                notifyPaid(customerId, customerName, appointmentId, paymentId, settled.getFormattedAmount());
-            } else {
-                session.setAttribute("paySuccess",
-                        "Đã khởi tạo lệnh chuyển khoản #" + paymentId + " (" + DateUtil.formatVnd(amount)
-                                + ") cho lịch hẹn #" + appointmentId
-                                + ". Vui lòng kiểm tra thông tin chuyển khoản và bấm \"Xác nhận đã chuyển khoản\" bên dưới.");
-                NotificationEndpoint.notifyRoles(new String[]{Users.ROLE_ADMIN, Users.ROLE_STAFF}, "new_payment",
-                        "Yêu cầu thanh toán mới",
-                        customerName + " vừa tạo giao dịch Online #" + paymentId + " cho lịch hẹn #" + appointmentId + ".");
+            String baseUrl = request.getScheme() + "://" + request.getServerName()
+                    + (("http".equals(request.getScheme()) && request.getServerPort() == 80)
+                       || ("https".equals(request.getScheme()) && request.getServerPort() == 443)
+                       ? "" : ":" + request.getServerPort())
+                    + request.getContextPath() + "/customer/thanh-toan";
+            try {
+                PayOSGateway.PaymentLinkResult link = paymentService.createPayOSCheckout(
+                        customerId, paymentId, baseUrl, baseUrl);
+                String qrDataUri = QrCodeUtil.toPngDataUri(link.qrCode(), 240);
+                if (!qrDataUri.isEmpty()) {
+                    long timeoutSec = PayOSClient.resolveLinkTimeoutSeconds();
+                    long expiredAt = link.expiredAt() > 0
+                            ? link.expiredAt()
+                            : (Instant.now().getEpochSecond() + timeoutSec);
+                    PayOSQrView qrView = new PayOSQrView(
+                            paymentId,
+                            appointmentId,
+                            qrDataUri,
+                            link.checkoutUrl(),
+                            link.bin(),
+                            link.accountNumber(),
+                            link.accountName(),
+                            DateUtil.formatVnd(amount),
+                            link.description(),
+                            expiredAt,
+                            timeoutSec
+                    );
+                    session.setAttribute(SESSION_ACTIVE_PAYOS_QR, qrView);
+                    return request.getContextPath() + "/customer/thanh-toan#payosQrCard";
+                }
+                return link.checkoutUrl();
+            } catch (IOException e) {
+                session.setAttribute("payError", "Không thể kết nối tới PayOS. Vui lòng thử lại sau.");
+                return null;
             }
         } else {
             session.setAttribute("paySuccess",
@@ -148,6 +227,7 @@ public class ThanhToanServlet extends HttpServlet {
             NotificationEndpoint.notifyRoles(new String[]{Users.ROLE_ADMIN, Users.ROLE_STAFF}, "new_payment",
                     "Khách đăng ký trả tiền mặt tại quầy",
                     customerName + " vừa đăng ký trả tiền mặt #" + paymentId + " cho lịch hẹn #" + appointmentId + ".");
+            return null;
         }
     }
 
@@ -271,6 +351,145 @@ public class ThanhToanServlet extends HttpServlet {
             request.setAttribute("errorMessage", error);
             session.removeAttribute("payError");
         }
+    }
+
+    private void handlePollStatus(HttpServletRequest request, HttpServletResponse response, int customerId)
+            throws IOException {
+        response.setContentType("application/json; charset=UTF-8");
+        response.setHeader("Cache-Control", "no-store");
+        try {
+            int paymentId = parseIntRequired(request.getParameter("paymentId"), "Mã giao dịch không hợp lệ.");
+            PaymentService.OnlineStatusCheck check = paymentService.pollOnlinePaymentStatus(customerId, paymentId);
+            HttpSession session = request.getSession(false);
+            if (Payments.STATUS_PAID.equals(check.status())) {
+                clearActiveQrIfMatches(session, paymentId);
+                if (session != null) {
+                    session.setAttribute("paySuccess", check.message());
+                }
+                if (check.payment() != null) {
+                    notifyPaid(customerId, SessionUtil.getCurrentUser(request).getFullName(),
+                            check.payment().getAppointmentId(), paymentId, check.payment().getFormattedAmount());
+                }
+            } else if ("EXPIRED".equals(check.status()) || "CANCELLED".equals(check.status())
+                    || Payments.STATUS_FAILED.equals(check.status())) {
+                clearActiveQrIfMatches(session, paymentId);
+            }
+            writeJson(response, HttpServletResponse.SC_OK, check.status(), check.message());
+        } catch (IllegalArgumentException | SQLException | IOException e) {
+            writeJson(response, HttpServletResponse.SC_OK, "ERROR", e.getMessage());
+        }
+    }
+
+    private void attachActivePayOSQr(HttpServletRequest request, HttpSession session) {
+        if (session == null) {
+            return;
+        }
+        Object raw = session.getAttribute(SESSION_ACTIVE_PAYOS_QR);
+        if (!(raw instanceof PayOSQrView qrView)) {
+            return;
+        }
+        Object pendingObj = request.getAttribute("pendingPayments");
+        boolean stillPending = false;
+        if (pendingObj instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Payments p && p.getPaymentId() == qrView.getPaymentId()
+                        && Payments.STATUS_PENDING.equals(p.getStatus())) {
+                    stillPending = true;
+                    break;
+                }
+            }
+        }
+        if (!stillPending) {
+            session.removeAttribute(SESSION_ACTIVE_PAYOS_QR);
+            return;
+        }
+        request.setAttribute("activePayOSQr", qrView);
+        request.setAttribute("serverNowEpochSeconds", Instant.now().getEpochSecond());
+    }
+
+    private void clearActiveQrIfMatches(HttpSession session, int paymentId) {
+        if (session == null) {
+            return;
+        }
+        Object raw = session.getAttribute(SESSION_ACTIVE_PAYOS_QR);
+        if (raw instanceof PayOSQrView qrView && qrView.getPaymentId() == paymentId) {
+            session.removeAttribute(SESSION_ACTIVE_PAYOS_QR);
+        }
+    }
+
+    private void writeJson(HttpServletResponse response, int statusCode, String status, String message)
+            throws IOException {
+        response.setStatus(statusCode);
+        String json = "{\"status\":\"" + escapeJson(status) + "\",\"message\":\"" + escapeJson(message) + "\"}";
+        response.getWriter().write(json);
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            switch (ch) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (ch < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) ch));
+                    } else {
+                        sb.append(ch);
+                    }
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    public static final class PayOSQrView implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final int paymentId;
+        private final int appointmentId;
+        private final String qrImageDataUri;
+        private final String checkoutUrl;
+        private final String bin;
+        private final String accountNumber;
+        private final String accountName;
+        private final String formattedAmount;
+        private final String description;
+        private final long expiredAt;
+        private final long timeoutSeconds;
+
+        public PayOSQrView(int paymentId, int appointmentId, String qrImageDataUri, String checkoutUrl,
+                           String bin, String accountNumber, String accountName, String formattedAmount,
+                           String description, long expiredAt, long timeoutSeconds) {
+            this.paymentId = paymentId;
+            this.appointmentId = appointmentId;
+            this.qrImageDataUri = qrImageDataUri;
+            this.checkoutUrl = checkoutUrl;
+            this.bin = bin;
+            this.accountNumber = accountNumber;
+            this.accountName = accountName;
+            this.formattedAmount = formattedAmount;
+            this.description = description;
+            this.expiredAt = expiredAt;
+            this.timeoutSeconds = timeoutSeconds;
+        }
+
+        public int getPaymentId() { return paymentId; }
+        public int getAppointmentId() { return appointmentId; }
+        public String getQrImageDataUri() { return qrImageDataUri; }
+        public String getCheckoutUrl() { return checkoutUrl; }
+        public String getBin() { return bin; }
+        public String getAccountNumber() { return accountNumber; }
+        public String getAccountName() { return accountName; }
+        public String getFormattedAmount() { return formattedAmount; }
+        public String getDescription() { return description; }
+        public long getExpiredAt() { return expiredAt; }
+        public long getTimeoutSeconds() { return timeoutSeconds; }
     }
 
     private String trim(String value) {

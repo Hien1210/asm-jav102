@@ -18,7 +18,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 
 public final class DBUtil {
-    private static final long TCP_CIRCUIT_BREAKER_MS = 10 * 60_000L;
+    private static final long TCP_CIRCUIT_BREAKER_MS = 30_000L;
     private static final String DEFAULT_LOCAL_CONN =
             "Server=localhost\\SQLEXPRESS;Database=PetCare;Integrated Security=True;TrustServerCertificate=True";
     private static final String LOCAL_PS_SCRIPT = String.join("\n",
@@ -152,8 +152,8 @@ public final class DBUtil {
         }
         properties.setProperty("user", user);
         properties.setProperty("password", password);
-        properties.setProperty("loginTimeout", "10");
-        properties.setProperty("socketTimeout", "15000");
+        properties.setProperty("loginTimeout", "30");
+        properties.setProperty("socketTimeout", "30000");
         properties.setProperty("applicationName", "PetCare");
         String trustStore = ConfigUtil.get("db.trustStore", "DB_TRUST_STORE", "");
         if (!trustStore.isBlank()) {

@@ -1,5 +1,40 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Hiển thị mã QR PayOS + đếm ngược 60 giây ngay trên giao diện thanh toán — 15/12/2026
+
+- **Lý do mở rộng**: Trang hosted `pay.payos.vn` không hiển thị đồng hồ đếm ngược 60 giây trên UI khi truyền `expiredAt`, khiến người dùng không thấy thời gian còn lại trước khi QR hết hạn.
+- **Thay đổi triển khai**:
+  - `pom.xml`: thêm `com.google.zxing:core:3.5.3` và tạo `QrCodeUtil.java` để render chuỗi `qrCode` VietQR của PayOS thành ảnh PNG nội tuyến (`data:image/png;base64,...`), không cần CDN ngoài.
+  - `PayOSGateway.java` & `PayOSClient.java`: mở rộng `PaymentLinkResult` (giữ constructor 2 tham số tương thích ngược) để trả `qrCode`, `bin`, `accountNumber`, `accountName`, `amount`, `description`, `expiredAt`.
+  - `PaymentService.java`: thêm `createPayOSCheckout(...)` và `pollOnlinePaymentStatus(...)` phục vụ kiểm tra trạng thái không ném ngoại lệ (tự đóng giao dịch `PENDING` thành `FAILED` khi PayOS báo `EXPIRED`/`CANCELLED`/`FAILED`).
+  - `ThanhToanServlet.java` & `customer/thanhToan.jsp`: lưu thông tin QR vào session khi tạo giao dịch Online và hiển thị khung quét QR PayOS ngay trên `/customer/thanh-toan` kèm đồng hồ đếm ngược `60s → 0s`, thanh tiến trình, tự động kiểm tra trạng thái mỗi 3 giây, nút mở trang PayOS dự phòng và trạng thái khóa/tạo mã mới ngay khi hết hạn.
+- **Kiểm thử**:
+  - Thêm `QrCodeUtilTest.java` (2 test) và bổ sung test `pollOnlinePaymentStatus` trong `PaymentServiceTest.java` (11 test).
+  - Node `--check` cho `<script>` trên `thanhToan.jsp` thoát 0; cân bằng thẻ JSTL đạt 100%; Maven (`D:\netbeans\java\maven\bin\mvn.cmd`, Surefire `3.5.6`) đạt **130 test: 127 pass, 3 integration test opt-in bỏ qua, 0 lỗi**. Chưa test giao dịch tiền thật trên PayOS sau sửa đổi; cần reload/redeploy Tomcat (kèm dependency `zxing:core`) để kiểm tra trên trình duyệt.
+
+## Thiết lập timeout 60 giây cho mã QR PayOS — 15/12/2026
+
+- **Cấu hình & SDK**:
+  - Thêm `payos.link.timeout.seconds=60` trong `src/main/resources/application.properties` (có thể ghi đè qua `application-local.properties` hoặc biến môi trường `PAYOS_LINK_TIMEOUT_SECONDS`).
+  - `PayOSClient.java`: bổ sung `resolveLinkTimeoutSeconds()` (mặc định 60 giây) và truyền `.expiredAt(Instant.now().getEpochSecond() + timeoutSeconds)` vào `CreatePaymentLinkRequest` khi tạo liên kết/QR PayOS.
+- **Xử lý khi mã QR hết hạn (`EXPIRED`)**:
+  - `PaymentService.confirmOnlinePayment(...)`: khi gọi PayOS trả về `EXPIRED`, `CANCELLED` hoặc `FAILED`, tự động cập nhật giao dịch `PENDING` trong DB sang `FAILED` để giải phóng lại số dư hóa đơn cho khách tạo giao dịch mới, và trả thông báo tiếng Việt rõ ràng.
+  - `ThanhToanServlet.java` & `customer/thanhToan.jsp`: nhận diện `status=EXPIRED` khi PayOS chuyển về qua `cancelUrl` và hiển thị rõ thời hạn 60 giây của mã QR PayOS trên giao diện.
+- **Kiểm thử**:
+  - Thêm `src/test/java/com/petcare/utils/PayOSClientTest.java` (2 test) và mở rộng `src/test/java/com/petcare/services/PaymentServiceTest.java` (lên 10 test, kiểm tra `EXPIRED`/`CANCELLED`).
+  - Chạy toàn bộ test qua `D:\netbeans\java\maven\bin\mvn.cmd`: 127 test (124 đạt, 3 integration test opt-in bỏ qua, 0 lỗi). Kiểm tra cân bằng thẻ JSTL của `thanhToan.jsp` đạt 100%. Chưa test giao dịch PayOS thật sau chỉnh sửa (chỉ test unit/mock theo quy ước trong `docs/superpowers/specs/2026-12-12-payos-integration-design.md`).
+
+## Cải thiện form đặt lịch khách hàng (`customer/datLich.jsp`) — 15/12/2026
+
+- **Nguyên nhân lỗi đã xác định**:
+  1. Khi có lỗi submit (ví dụ chọn giờ buổi sáng của ngày hôm nay đã qua so với `DateUtil.nowVn()` → `"Thời gian đặt lịch phải ở trong tương lai."`), `datLich.jsp` gán cứng `value="${tomorrowIso}"` và `value="09:00"` nên form tự reset về ngày mai `09:00` khi render lại, gây hiểu nhầm.
+  2. Trigger `TR_Appointments_Integrity` (`database/petcare.sql`) yêu cầu khung giờ đặt dịch vụ phải thỏa **đồng thời** giờ mở cửa (`dbo.BusinessHours`) **và** nằm trọn trong ca trực (`dbo.Shifts`) của đúng nhân viên được chọn (`51009`).
+- **Đã sửa trong `src/main/webapp/customer/datLich.jsp`** (không đổi backend `DatLichServlet` và giữ nguyên contract `<option value="...">` cho `scripts/smoke-test.ps1`):
+  - Giữ lại đầy đủ giá trị người dùng vừa nhập (`petId`, `staffChoice`, `bookingDate`, `bookingTime`, các dòng `multi*`, `comboId`/`comboDate`/`comboTime`/`comboStaff_*`, `roomId`/`checkInDate`/`checkOutDate`, và form thêm thú cưng nhanh `addPet`) khi có `errorMessage`.
+  - Bổ sung hộp gợi ý trực tiếp (`#singleScheduleHint`, `#comboScheduleHint`) kiểm tra giờ tương lai theo múi giờ Việt Nam, giờ mở cửa theo thứ trong tuần và ca trực 7 ngày tới (`upcomingShifts`), kèm nút áp dụng nhanh ca trực gần nhất của nhân viên.
+  - Cho phép bấm trực tiếp vào từng thẻ trong mục **Ca trực sắp tới** ở cột phải để điền nhanh ngày, giờ hợp lệ và tự chọn nhân viên tương ứng.
+- **Kiểm tra**: Cân bằng thẻ JSTL (`c:choose`/`c:when`/`c:otherwise`/`c:if`/`c:forEach`) đạt 100%, `node --check` cho `<script>` thoát 0.
+
 ## Xử lý lỗi cache Maven `angus-mail:2.0.3` — 28/11/2026
 
 - Kiểm tra lỗi `Cannot resolve org.eclipse.angus:angus-mail:2.0.3` khi Sync Maven trong IntelliJ: `pom.xml` hợp lệ, nguyên nhân do tải `angus-mail-2.0.3.jar` bị `Read timed out` tới `repo.maven.apache.org:443`, để lại file cache lỗi `C:\Users\ADMIN\.m2\repository\org\eclipse\angus\angus-mail\2.0.3\angus-mail-2.0.3.jar.lastUpdated`.
@@ -665,3 +700,17 @@ Theo yêu cầu người dùng: kiểm tra nhánh nào "làm việc" nhiều đ�
 - DB có `dbo.Payments` với `payment_id`, `appointment_id`, `amount`, `method`, `status`, `transaction_ref`, `paid_at`, `payment_key`, `payment_type`, `original_payment_id`; có `dbo.RecordPayment`, `dbo.SetPaymentStatus`, unique index `UX_Payments_TransactionRef` và trigger `TR_Payments_Integrity` đang bật.
 - Không thấy bảng/thủ tục/cột có tên PayOS, Webhook, `order_code`, `payment_link` hay `checkout_url` trong metadata mà tài khoản DB hiện tại nhìn thấy. Schema nguồn cũng chưa có các phần này. Vì vậy DB mới có nền tảng thanh toán chung, chưa có lưu trữ/đối soát riêng cho PayOS.
 - Dữ liệu hiện có: `ONLINE/PAID` 8 giao dịch (5 dùng mã ứng dụng `PC-ONL-*`, 3 mã khác); `CASH/PAID` 9 và `CASH/PENDING` 1. Không được mặc định xem các giao dịch `ONLINE/PAID` cũ là đã qua PayOS khi tích hợp.
+
+## Kiểm tra lại tích hợp PayOS — 15/12/2026
+
+- Nhánh `Thanhhien` tại commit `deb1912` đã có dependency `vn.payos:payos-java:2.0.1`, `PayOSClient` đọc ba khóa cấu hình và gọi API tạo link/lấy trạng thái; `PaymentService` chỉ chốt `PAID` sau khi PayOS trả trạng thái `PAID`. Hai file `ThanhToanServlet.java` và `customer/thanhToan.jsp` đang sửa nhưng chưa commit: tạo link rồi chuyển khách sang PayOS, xử lý URL quay về và có nút kiểm tra lại trạng thái; đã bỏ UI xác nhận giả lập tức thì.
+- Chưa có endpoint webhook; thiết kế trong `docs/superpowers/specs/2026-12-12-payos-integration-design.md` chọn URL quay về và nút kiểm tra thủ công vì web chạy local. Chưa kiểm thử luồng HTTP/DB/PayOS thật, chưa xác minh khóa với API, và chưa xác nhận mã mới đã được deploy trên Tomcat.
+- Đã chạy `PaymentServiceTest` bằng Maven đi kèm IntelliJ: 9 test, 0 lỗi, 0 bỏ qua. Các test PayOS dùng gateway giả lập; không phát sinh giao dịch thật.
+- Rủi ro còn thấy khi đọc mã: thao tác hủy chỉ đổi giao dịch nội bộ sang `FAILED`, không hủy link bên PayOS; nếu link còn hiệu lực và khách thanh toán sau đó, hệ thống không thể chốt lại giao dịch này bằng luồng hiện tại. Cần xử lý trước khi coi tích hợp là hoàn chỉnh.
+- Luồng thử PayOS hiện tại là luồng khách hàng `CUSTOMER` tại `/customer/thanh-toan`: chọn lịch hẹn còn nợ, chọn `ONLINE`, chuyển sang checkout PayOS, quay lại cùng route để ứng dụng kiểm tra trạng thái qua API; có nút kiểm tra lại cho giao dịch `PENDING`. Chưa chạy thử thanh toán thật. PayOS không có sandbox riêng theo tài liệu kiểm tra ngày 15/12/2026.
+
+## Sửa lỗi kết nối DB khi đăng ký — 15/12/2026
+
+- Log `Login failed for user 'DESKTOP-41Q7NMN\\ADMIN'` xuất hiện tại `DBUtil.queryLocalSql` sau khi JDBC tới DB Tailscale thất bại. Đây là lỗi fallback `localhost\\SQLEXPRESS` dùng Windows Authentication, không phải thông tin đăng nhập của DB chung. Tomcat đang chạy có `-Dpetcare.config` trỏ đúng `application-local.properties`; file cấu hình chứa DB đích `bunnny.tail1f20d2.ts.net:1433` và user/password SQL.
+- Kiểm tra chỉ đọc: `sqlcmd` đăng nhập DB chung thành công và đọc được 23 tài khoản; Java mở được cổng TCP; `DatabaseConnectionTest` trước sửa thất bại với SQLState `08S01`, rồi fallback local lỗi 4060. Một phép thử JDBC riêng với tùy chọn kết nối khác cũng thành công.
+- Đã đổi `DBUtil` từ `loginTimeout=10` thành `30` giây, `socketTimeout=15000` thành `30000` ms và thời gian circuit breaker từ 10 phút xuống 30 giây. Maven `compile` thành công; chạy lại `DatabaseConnectionTest` qua chính `DBUtil` đã kết nối JDBC tới `Bunnny\\SQLEXPRESS`/`PetCare` và đọc được 23 tài khoản. Chưa gửi form đăng ký thật hoặc email OTP. Cần khởi động lại SmartTomcat để tiến trình đang chạy nhận class mới.

@@ -14,5 +14,19 @@ public interface PayOSGateway {
 
     String getPaymentStatus(long orderCode) throws IOException;
 
-    record PaymentLinkResult(String checkoutUrl, long orderCode) { }
+    record PaymentLinkResult(
+            String checkoutUrl,
+            long orderCode,
+            String qrCode,
+            String bin,
+            String accountNumber,
+            String accountName,
+            long amount,
+            String description,
+            long expiredAt
+    ) {
+        public PaymentLinkResult(String checkoutUrl, long orderCode) {
+            this(checkoutUrl, orderCode, null, null, null, null, 0L, null, 0L);
+        }
+    }
 }
