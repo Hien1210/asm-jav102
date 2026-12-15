@@ -13,15 +13,15 @@ import java.util.*;
 
 public class AdminOperationsDAO {
     private static final int PAGE_SIZE=25;
-    private static final String APPOINTMENTS_FROM=" FROM dbo.Appointments a JOIN dbo.Users u ON u.user_id=a.customer_id JOIN dbo.Pets p ON p.pet_id=a.pet_id "
-            +"OUTER APPLY (SELECT MIN(scheduled_start) starts,MAX(scheduled_end) ends FROM dbo.AppointmentServices WHERE appointment_id=a.appointment_id) s "
-            +"LEFT JOIN dbo.BoardingDetails b ON b.appointment_id=a.appointment_id "
-            +"CROSS APPLY (SELECT COALESCE(s.starts,CAST(b.check_in_date AS DATETIME2),a.created_at) starts,COALESCE(s.ends,CAST(b.check_out_date AS DATETIME2),a.created_at) ends) d ";
-    private static final String APPOINTMENTS_SELECT="SELECT a.appointment_id,a.customer_id,a.pet_id,a.appointment_type,a.status,a.cancel_reason,a.total_amount,a.created_at," 
-            +"u.full_name customer_name,u.phone,u.email,p.name pet_name,p.species,d.starts,d.ends"+APPOINTMENTS_FROM;
+    private static final String APPOINTMENTS_FROM=" FROM dbo.LichHen a JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=a.ma_khach_hang JOIN dbo.ThuCung p ON p.ma_thu_cung=a.ma_thu_cung "
+            +"OUTER APPLY (SELECT MIN(bat_dau_du_kien) starts,MAX(ket_thuc_du_kien) ends FROM dbo.ChiTietLichHen WHERE ma_lich_hen=a.ma_lich_hen) s "
+            +"LEFT JOIN dbo.BoardingDetails b ON b.ma_lich_hen=a.ma_lich_hen "
+            +"CROSS APPLY (SELECT COALESCE(s.starts,CAST(b.ngay_nhan_phong AS DATETIME2),a.ngay_tao) starts,COALESCE(s.ends,CAST(b.ngay_tra_phong AS DATETIME2),a.ngay_tao) ends) d ";
+    private static final String APPOINTMENTS_SELECT="SELECT a.ma_lich_hen,a.ma_khach_hang,a.ma_thu_cung,a.loai_lich_hen,a.trang_thai,a.ly_do_huy,a.tong_tien,a.ngay_tao,"
+            +"u.ho_ten customer_name,u.so_dien_thoai,u.thu_dien_tu,p.ten pet_name,p.loai_thu_cung,d.starts,d.ends"+APPOINTMENTS_FROM;
     public Page appointments(Range range,String status,String type,String search,int requestedPage) throws SQLException {
-        String where=" WHERE d.starts>=? AND d.starts<? AND (?='ALL' OR a.status=?) AND (?='ALL' OR a.appointment_type=?) "
-                +"AND (?='' OR u.full_name LIKE ? ESCAPE '!' OR u.phone LIKE ? ESCAPE '!' OR p.name LIKE ? ESCAPE '!' OR CAST(a.appointment_id AS VARCHAR(20)) LIKE ? ESCAPE '!')";
+        String where=" WHERE d.starts>=? AND d.starts<? AND (?='ALL' OR a.trang_thai=?) AND (?='ALL' OR a.loai_lich_hen=?) "
+                +"AND (?='' OR u.ho_ten LIKE ? ESCAPE '!' OR u.so_dien_thoai LIKE ? ESCAPE '!' OR p.ten LIKE ? ESCAPE '!' OR CAST(a.ma_lich_hen AS VARCHAR(20)) LIKE ? ESCAPE '!')";
         String like="%"+search.replace("!","!!").replace("%","!%").replace("_","!_").replace("[","![")+"%";
         List<Object> args=new ArrayList<>(List.of(range.getStart(),range.getUntil(),status,status,type,type,search,like,like,like,like));
         try(Connection c=DBUtil.getConnection()) {
@@ -29,19 +29,19 @@ public class AdminOperationsDAO {
             int pages=(int)Math.max(1,Math.min(Integer.MAX_VALUE,(total+PAGE_SIZE-1)/PAGE_SIZE));
             int page=Math.min(requestedPage,pages);
             args.add((long)(page-1)*PAGE_SIZE); args.add(PAGE_SIZE);
-            var rows=query(c,APPOINTMENTS_SELECT+where+" ORDER BY d.starts DESC,a.appointment_id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",args.toArray());
+            var rows=query(c,APPOINTMENTS_SELECT+where+" ORDER BY d.starts DESC,a.ma_lich_hen DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",args.toArray());
             return new Page(rows,total,page,pages);
         }
     }
     public Map<String,Object> detail(int id) throws SQLException {
         try(Connection c=DBUtil.getConnection()) {
-            var rows=query(c,APPOINTMENTS_SELECT+" WHERE a.appointment_id=?",id);
+            var rows=query(c,APPOINTMENTS_SELECT+" WHERE a.ma_lich_hen=?",id);
             if(rows.isEmpty()) return null;
             var detail=rows.get(0);
-            detail.put("services",query(c,"SELECT s.service_id,v.name service_name,u.full_name staff_name,s.scheduled_start,s.scheduled_end,s.line_status,s.price_at_booking FROM dbo.AppointmentServices s JOIN dbo.Services v ON v.service_id=s.service_id JOIN dbo.Users u ON u.user_id=s.staff_id WHERE s.appointment_id=? ORDER BY s.scheduled_start",id));
-            var boarding=query(c,"SELECT b.*,r.room_code,r.room_type FROM dbo.BoardingDetails b JOIN dbo.Rooms r ON r.room_id=b.room_id WHERE b.appointment_id=?",id);
+            detail.put("services",query(c,"SELECT s.ma_dich_vu,v.ten service_name,u.ho_ten staff_name,s.bat_dau_du_kien,s.ket_thuc_du_kien,s.trang_thai_chi_tiet,s.gia_khi_dat FROM dbo.ChiTietLichHen s JOIN dbo.DichVu v ON v.ma_dich_vu=s.ma_dich_vu JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=s.ma_nhan_vien WHERE s.ma_lich_hen=? ORDER BY s.bat_dau_du_kien",id));
+            var boarding=query(c,"SELECT b.*,r.ky_hieu_phong,r.loai_phong FROM dbo.BoardingDetails b JOIN dbo.PhongLuuTru r ON r.ma_phong=b.ma_phong WHERE b.ma_lich_hen=?",id);
             detail.put("boarding",boarding.isEmpty()?Map.of():boarding.get(0));
-            detail.put("payments",query(c,"SELECT payment_id,amount,method,status,payment_type,paid_at,transaction_ref FROM dbo.Payments WHERE appointment_id=? ORDER BY payment_id DESC",id));
+            detail.put("payments",query(c,"SELECT ma_thanh_toan,so_tien,phuong_thuc,trang_thai,loai_thanh_toan,thanh_toan_luc,ma_tham_chieu_giao_dich FROM dbo.ThanhToan WHERE ma_lich_hen=? ORDER BY ma_thanh_toan DESC",id));
             return detail;
         }
     }
@@ -49,46 +49,46 @@ public class AdminOperationsDAO {
         try(Connection c=DBUtil.getConnection()) {
             c.setAutoCommit(false);
             try {
-                var actor=query(c,"SELECT role,is_active FROM dbo.Users WITH (UPDLOCK,HOLDLOCK) WHERE user_id=?",actorId);
-                if(actor.isEmpty()||!"ADMIN".equalsIgnoreCase((String)actor.get(0).get("role"))||!Boolean.TRUE.equals(actor.get(0).get("is_active")))
+                var actor=query(c,"SELECT vai_tro,dang_hoat_dong FROM dbo.TaiKhoan WITH (UPDLOCK,HOLDLOCK) WHERE ma_tai_khoan=?",actorId);
+                if(actor.isEmpty()||!"ADMIN".equalsIgnoreCase((String)actor.get(0).get("vai_tro"))||!Boolean.TRUE.equals(actor.get(0).get("dang_hoat_dong")))
                     throw new IllegalArgumentException("Bạn không còn quyền quản trị đang hoạt động.");
-                var rows=query(c,"SELECT status,customer_id FROM dbo.Appointments WITH (UPDLOCK,HOLDLOCK) WHERE appointment_id=?",id);
+                var rows=query(c,"SELECT trang_thai,ma_khach_hang FROM dbo.LichHen WITH (UPDLOCK,HOLDLOCK) WHERE ma_lich_hen=?",id);
                 if(rows.isEmpty()) throw new IllegalArgumentException("Lịch hẹn không tồn tại.");
-                String current=(String)rows.get(0).get("status");
+                String current=(String)rows.get(0).get("trang_thai");
                 if(!current.equals(expected)) throw new IllegalArgumentException("Trạng thái lịch đã thay đổi. Tải lại trang trước khi cập nhật.");
                 AdminOperationsPolicy.checkTransition(current,status,reason);
                 try(CallableStatement cs=c.prepareCall("{call dbo.SetAppointmentStatus(?,?,?)}")) {
                     cs.setInt(1,id); cs.setString(2,status); cs.setString(3,"CANCELLED".equals(status)?reason.trim():null); cs.execute();
                 }
-                c.commit(); return ((Number)rows.get(0).get("customer_id")).intValue();
+                c.commit(); return ((Number)rows.get(0).get("ma_khach_hang")).intValue();
             } catch(SQLException|RuntimeException e) { c.rollback(); throw e; }
         }
     }
     public List<ReportInvoice> invoices(Range range) throws SQLException {
         String sql = """
-                SELECT a.appointment_id, a.created_at, a.status, a.total_amount, a.adjustment_amount,
-                       u.full_name, p.name pet, a.combo_price_at_booking, co.name combo_name,
-                       s.name service_name, l.price_at_booking, l.line_status, staff.full_name staff_name,
-                       r.room_code, r.room_type, b.daily_rate_at_booking,
-                       DATEDIFF(day,b.check_in_date,b.check_out_date) nights,
+                SELECT a.ma_lich_hen, a.ngay_tao, a.trang_thai, a.tong_tien, a.tien_dieu_chinh,
+                       u.ho_ten, p.ten pet, a.gia_goi_khi_dat, co.ten combo_name,
+                       s.ten service_name, l.gia_khi_dat, l.trang_thai_chi_tiet, staff.ho_ten staff_name,
+                       r.ky_hieu_phong, r.loai_phong, b.gia_moi_ngay_khi_dat,
+                       DATEDIFF(day,b.ngay_nhan_phong,b.ngay_tra_phong) nights,
                        ISNULL(pay.paid,0) paid, ISNULL(pay.pending,0) pending, ISNULL(pay.refunded,0) refunded
-                FROM dbo.Appointments a
-                JOIN dbo.Users u ON u.user_id=a.customer_id
-                JOIN dbo.Pets p ON p.pet_id=a.pet_id
-                LEFT JOIN dbo.Combos co ON co.combo_id=a.combo_id
-                LEFT JOIN dbo.AppointmentServices l ON l.appointment_id=a.appointment_id
-                LEFT JOIN dbo.Services s ON s.service_id=l.service_id
-                LEFT JOIN dbo.Users staff ON staff.user_id=l.staff_id
-                LEFT JOIN dbo.BoardingDetails b ON b.appointment_id=a.appointment_id
-                LEFT JOIN dbo.Rooms r ON r.room_id=b.room_id
+                FROM dbo.LichHen a
+                JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=a.ma_khach_hang
+                JOIN dbo.ThuCung p ON p.ma_thu_cung=a.ma_thu_cung
+                LEFT JOIN dbo.GoiDichVu co ON co.ma_goi_dich_vu=a.ma_goi_dich_vu
+                LEFT JOIN dbo.ChiTietLichHen l ON l.ma_lich_hen=a.ma_lich_hen
+                LEFT JOIN dbo.DichVu s ON s.ma_dich_vu=l.ma_dich_vu
+                LEFT JOIN dbo.TaiKhoan staff ON staff.ma_tai_khoan=l.ma_nhan_vien
+                LEFT JOIN dbo.BoardingDetails b ON b.ma_lich_hen=a.ma_lich_hen
+                LEFT JOIN dbo.PhongLuuTru r ON r.ma_phong=b.ma_phong
                 OUTER APPLY (
-                    SELECT SUM(CASE WHEN payment_type='CHARGE' AND status='PAID' THEN amount END) paid,
-                           SUM(CASE WHEN payment_type='CHARGE' AND status='PENDING' THEN amount END) pending,
-                           SUM(CASE WHEN payment_type='REFUND' AND status='PAID' THEN amount END) refunded
-                    FROM dbo.Payments WHERE appointment_id=a.appointment_id
+                    SELECT SUM(CASE WHEN loai_thanh_toan='CHARGE' AND trang_thai='PAID' THEN so_tien END) paid,
+                           SUM(CASE WHEN loai_thanh_toan='CHARGE' AND trang_thai='PENDING' THEN so_tien END) pending,
+                           SUM(CASE WHEN loai_thanh_toan='REFUND' AND trang_thai='PAID' THEN so_tien END) refunded
+                    FROM dbo.ThanhToan WHERE ma_lich_hen=a.ma_lich_hen
                 ) pay
-                WHERE a.created_at>=? AND a.created_at<? AND a.status<>'DRAFT'
-                ORDER BY a.created_at, a.appointment_id, l.scheduled_start, l.service_id
+                WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai<>'DRAFT'
+                ORDER BY a.ngay_tao, a.ma_lich_hen, l.bat_dau_du_kien, l.ma_dich_vu
                 """;
         List<ReportInvoice> invoices = new ArrayList<>();
         try (Connection c = DBUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -97,46 +97,47 @@ public class AdminOperationsDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 ReportInvoice invoice = null;
                 while (rs.next()) {
-                    int id = rs.getInt("appointment_id");
-                    BigDecimal combo = rs.getBigDecimal("combo_price_at_booking");
+                    int id = rs.getInt("ma_lich_hen");
+                    BigDecimal combo = rs.getBigDecimal("gia_goi_khi_dat");
                     if (invoice == null || invoice.id() != id) {
-                        invoice = new ReportInvoice(id, rs.getDate("created_at").toLocalDate(),
-                                rs.getString("full_name"), rs.getString("pet"), rs.getString("status"),
-                                rs.getBigDecimal("total_amount"), rs.getBigDecimal("paid"),
+                        invoice = new ReportInvoice(id, rs.getDate("ngay_tao").toLocalDate(),
+                                rs.getString("ho_ten"), rs.getString("pet"), rs.getString("trang_thai"),
+                                rs.getBigDecimal("tong_tien"), rs.getBigDecimal("paid"),
                                 rs.getBigDecimal("pending"), rs.getBigDecimal("refunded"), new ArrayList<>());
                         invoices.add(invoice);
                         if (combo != null)
                             invoice.items().add(new Item("Combo: " + rs.getString("combo_name"), "", 1, combo, "Giá gói"));
-                        if (rs.getString("room_code") != null)
-                            invoice.items().add(new Item("Phòng " + rs.getString("room_code") + " • " + rs.getString("room_type"),
-                                    "", rs.getLong("nights"), rs.getBigDecimal("daily_rate_at_booking"), "Đêm"));
-                        BigDecimal adjustment = rs.getBigDecimal("adjustment_amount");
+                        if (rs.getString("ky_hieu_phong") != null)
+                            invoice.items().add(new Item("Phòng " + rs.getString("ky_hieu_phong") + " • " + rs.getString("loai_phong"),
+                                    "", rs.getLong("nights"), rs.getBigDecimal("gia_moi_ngay_khi_dat"), "Đêm"));
+                        BigDecimal adjustment = rs.getBigDecimal("tien_dieu_chinh");
                         if (adjustment.signum() != 0)
                             invoice.items().add(new Item("Điều chỉnh", "", 1, adjustment, ""));
                     }
                     if (rs.getString("service_name") != null) {
                         String note = combo == null ? "" : "Trong combo";
-                        if ("CANCELLED".equals(rs.getString("line_status"))) note = ("Đã hủy " + note).trim();
+                        if ("CANCELLED".equals(rs.getString("trang_thai_chi_tiet"))) note = ("Đã hủy " + note).trim();
                         invoice.items().add(new Item(rs.getString("service_name"), rs.getString("staff_name"),
-                                1, combo == null ? rs.getBigDecimal("price_at_booking") : null, note));
+                                1, combo == null ? rs.getBigDecimal("gia_khi_dat") : null, note));
                     }
                 }
             }
         }
         return invoices;
     }
+
     public AdminReport report(Range range) throws SQLException {
         try(Connection c=DBUtil.getConnection()) {
             Object[] bounds={range.getStart(),range.getUntil()};
-            var bookings=query(c,"SELECT CONVERT(date,created_at) day,status,COUNT_BIG(*) total FROM dbo.Appointments WHERE created_at>=? AND created_at<? GROUP BY CONVERT(date,created_at),status",bounds);
-            var payments=query(c,"SELECT CONVERT(date,paid_at) day,SUM(CASE WHEN payment_type='CHARGE' THEN amount ELSE 0 END) charges,SUM(CASE WHEN payment_type='REFUND' THEN amount ELSE 0 END) refunds FROM dbo.Payments WHERE status='PAID' AND paid_at>=? AND paid_at<? GROUP BY CONVERT(date,paid_at)",bounds);
-            var services=query(c,"SELECT TOP(10) s.service_id,s.name,COUNT_BIG(*) uses FROM dbo.AppointmentServices l JOIN dbo.Services s ON s.service_id=l.service_id JOIN dbo.Appointments a ON a.appointment_id=l.appointment_id WHERE a.created_at>=? AND a.created_at<? AND a.status NOT IN ('DRAFT','CANCELLED','NO_SHOW') AND l.line_status<>'CANCELLED' GROUP BY s.service_id,s.name ORDER BY uses DESC,s.service_id",bounds);
-            var counts=query(c,"SELECT (SELECT COUNT_BIG(*) FROM dbo.Users WHERE role='CUSTOMER' AND created_at>=? AND created_at<?) customers,(SELECT COUNT_BIG(*) FROM dbo.Pets WHERE created_at>=? AND created_at<?) pets",range.getStart(),range.getUntil(),range.getStart(),range.getUntil()).get(0);
+            var bookings=query(c,"SELECT CONVERT(date,ngay_tao) day,trang_thai,COUNT_BIG(*) total FROM dbo.LichHen WHERE ngay_tao>=? AND ngay_tao<? GROUP BY CONVERT(date,ngay_tao),trang_thai",bounds);
+            var payments=query(c,"SELECT CONVERT(date,thanh_toan_luc) day,SUM(CASE WHEN loai_thanh_toan='CHARGE' THEN so_tien ELSE 0 END) charges,SUM(CASE WHEN loai_thanh_toan='REFUND' THEN so_tien ELSE 0 END) refunds FROM dbo.ThanhToan WHERE trang_thai='PAID' AND thanh_toan_luc>=? AND thanh_toan_luc<? GROUP BY CONVERT(date,thanh_toan_luc)",bounds);
+            var services=query(c,"SELECT TOP(10) s.ma_dich_vu AS service_id,s.ten AS name,COUNT_BIG(*) uses FROM dbo.ChiTietLichHen l JOIN dbo.DichVu s ON s.ma_dich_vu=l.ma_dich_vu JOIN dbo.LichHen a ON a.ma_lich_hen=l.ma_lich_hen WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') AND l.trang_thai_chi_tiet<>'CANCELLED' GROUP BY s.ma_dich_vu,s.ten ORDER BY uses DESC,s.ma_dich_vu",bounds);
+            var counts=query(c,"SELECT (SELECT COUNT_BIG(*) FROM dbo.TaiKhoan WHERE vai_tro='CUSTOMER' AND ngay_tao>=? AND ngay_tao<?) customers,(SELECT COUNT_BIG(*) FROM dbo.ThuCung WHERE ngay_tao>=? AND ngay_tao<?) pets",range.getStart(),range.getUntil(),range.getStart(),range.getUntil()).get(0);
             Map<String,Long> statuses=new LinkedHashMap<>();
             Map<LocalDate,Long> dailyBookings=new HashMap<>();
             for(var row:bookings) {
                 long count=((Number)row.get("total")).longValue();
-                statuses.merge((String)row.get("status"),count,Long::sum);
+                statuses.merge((String)row.get("trang_thai"),count,Long::sum);
                 dailyBookings.merge(((java.sql.Date)row.get("day")).toLocalDate(),count,Long::sum);
             }
             Map<LocalDate,Map<String,Object>> dailyPayments=new HashMap<>();

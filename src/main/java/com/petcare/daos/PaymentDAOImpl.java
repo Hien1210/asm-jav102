@@ -21,9 +21,8 @@ import java.util.UUID;
 public class PaymentDAOImpl implements PaymentDAO {
 
     public void confirmCounterCash(int paymentId, int actorId, int appointmentId) throws SQLException {
-        String sql = "EXEC dbo.ConfirmCounterCash @payment_id = @p0, @actor_id = @p1, @appointment_id = @p2;";
         try (Connection conn = DBUtil.getConnection();
-             PreparedStatement stmt = conn.prepareStatement("DECLARE @p0 INT = ?, @p1 INT = ?, @p2 INT = ?; " + sql)) {
+             CallableStatement stmt = conn.prepareCall("{call dbo.ConfirmCounterCash(?,?,?)}")) {
             stmt.setInt(1, paymentId);
             stmt.setInt(2, actorId);
             stmt.setInt(3, appointmentId);
@@ -32,24 +31,26 @@ public class PaymentDAOImpl implements PaymentDAO {
             if (!DBUtil.isConnectionFailure(e)) {
                 throw e;
             }
-            DBUtil.executeLocalNonQuery(sql, DBUtil.localIntParam(paymentId),
+            DBUtil.executeLocalNonQuery(
+                    "EXEC dbo.ConfirmCounterCash @payment_id = @p0, @actor_id = @p1, @appointment_id = @p2;",
+                    DBUtil.localIntParam(paymentId),
                     DBUtil.localIntParam(actorId), DBUtil.localIntParam(appointmentId));
         }
     }
 
     private Payments mapRow(ResultSet rs) throws SQLException {
         Payments payment = new Payments();
-        payment.setPaymentId(rs.getInt("payment_id"));
-        payment.setAppointmentId(rs.getInt("appointment_id"));
-        payment.setAmount(rs.getBigDecimal("amount"));
-        payment.setMethod(rs.getString("method"));
-        payment.setStatus(rs.getString("status"));
-        payment.setTransactionRef(rs.getString("transaction_ref"));
-        payment.setPaidAt(rs.getTimestamp("paid_at"));
-        String key = rs.getString("payment_key");
+        payment.setPaymentId(rs.getInt("ma_thanh_toan"));
+        payment.setAppointmentId(rs.getInt("ma_lich_hen"));
+        payment.setAmount(rs.getBigDecimal("so_tien"));
+        payment.setMethod(rs.getString("phuong_thuc"));
+        payment.setStatus(rs.getString("trang_thai"));
+        payment.setTransactionRef(rs.getString("ma_tham_chieu_giao_dich"));
+        payment.setPaidAt(rs.getTimestamp("thanh_toan_luc"));
+        String key = rs.getString("khoa_thanh_toan");
         payment.setPaymentKey(key != null ? UUID.fromString(key) : null);
-        payment.setPaymentType(rs.getString("payment_type"));
-        int originalId = rs.getInt("original_payment_id");
+        payment.setPaymentType(rs.getString("loai_thanh_toan"));
+        int originalId = rs.getInt("ma_thanh_toan_goc");
         payment.setOriginalPaymentId(rs.wasNull() ? null : originalId);
         return payment;
     }
@@ -73,28 +74,28 @@ public class PaymentDAOImpl implements PaymentDAO {
     @Override
     public List<AppointmentBalance> findPayableAppointments(int customerId) throws SQLException {
         List<AppointmentBalance> result = new ArrayList<>();
-        String sql = "SELECT a.appointment_id, a.appointment_type, a.status, a.total_amount, "
-                + "ISNULL((SELECT SUM(p.amount) FROM dbo.Payments p "
-                + "        WHERE p.appointment_id = a.appointment_id AND p.payment_type = 'CHARGE' "
-                + "        AND p.status IN ('PENDING','PAID')), 0) AS paid_or_pending, "
-                + "a.created_at, pet.name AS pet_name, c.name AS combo_name "
-                + "FROM dbo.Appointments a "
-                + "JOIN dbo.Pets pet ON pet.pet_id = a.pet_id "
-                + "LEFT JOIN dbo.Combos c ON c.combo_id = a.combo_id "
-                + "WHERE a.customer_id = ? AND a.status NOT IN ('DRAFT', 'CANCELLED', 'NO_SHOW') "
-                + "ORDER BY a.created_at DESC, a.appointment_id DESC";
+        String sql = "SELECT a.ma_lich_hen, a.loai_lich_hen, a.trang_thai, a.tong_tien, "
+                + "ISNULL((SELECT SUM(p.so_tien) FROM dbo.ThanhToan p "
+                + "        WHERE p.ma_lich_hen = a.ma_lich_hen AND p.loai_thanh_toan = 'CHARGE' "
+                + "        AND p.trang_thai IN ('PENDING','PAID')), 0) AS paid_or_pending, "
+                + "a.ngay_tao, pet.ten AS pet_name, c.ten AS combo_name "
+                + "FROM dbo.LichHen a "
+                + "JOIN dbo.ThuCung pet ON pet.ma_thu_cung = a.ma_thu_cung "
+                + "LEFT JOIN dbo.GoiDichVu c ON c.ma_goi_dich_vu = a.ma_goi_dich_vu "
+                + "WHERE a.ma_khach_hang = ? AND a.trang_thai NOT IN ('DRAFT', 'CANCELLED', 'NO_SHOW') "
+                + "ORDER BY a.ngay_tao DESC, a.ma_lich_hen DESC";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, customerId);
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     AppointmentBalance item = new AppointmentBalance(
-                            rs.getInt("appointment_id"),
-                            rs.getString("appointment_type"),
-                            rs.getString("status"),
-                            rs.getBigDecimal("total_amount"),
+                            rs.getInt("ma_lich_hen"),
+                            rs.getString("loai_lich_hen"),
+                            rs.getString("trang_thai"),
+                            rs.getBigDecimal("tong_tien"),
                             rs.getBigDecimal("paid_or_pending"),
-                            rs.getTimestamp("created_at"));
+                            rs.getTimestamp("ngay_tao"));
                     item.setPetName(rs.getString("pet_name"));
                     item.setDescription(rs.getString("combo_name"));
                     result.add(item);
@@ -103,7 +104,7 @@ public class PaymentDAOImpl implements PaymentDAO {
             return result;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = sql.replace("WHERE a.customer_id = ?", "WHERE a.customer_id = @p0");
+                String localSql = sql.replace("WHERE a.ma_khach_hang = ?", "WHERE a.ma_khach_hang = @p0");
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(customerId))) {
                     LocalDateTime created = DateUtil.parseLocalDateTime(cols[5]);
                     AppointmentBalance item = new AppointmentBalance(
@@ -126,9 +127,9 @@ public class PaymentDAOImpl implements PaymentDAO {
     @Override
     public List<Payments> findByAppointment(int appointmentId) throws SQLException {
         List<Payments> payments = new ArrayList<>();
-        String sql = "SELECT payment_id, appointment_id, amount, method, status, transaction_ref, "
-                + "paid_at, payment_key, payment_type, original_payment_id "
-                + "FROM dbo.Payments WHERE appointment_id = ? ORDER BY payment_id DESC";
+        String sql = "SELECT ma_thanh_toan, ma_lich_hen, so_tien, phuong_thuc, trang_thai, ma_tham_chieu_giao_dich, "
+                + "thanh_toan_luc, khoa_thanh_toan, loai_thanh_toan, ma_thanh_toan_goc "
+                + "FROM dbo.ThanhToan WHERE ma_lich_hen = ? ORDER BY ma_thanh_toan DESC";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, appointmentId);
@@ -140,7 +141,7 @@ public class PaymentDAOImpl implements PaymentDAO {
             return payments;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = sql.replace("WHERE appointment_id = ?", "WHERE appointment_id = @p0");
+                String localSql = sql.replace("WHERE ma_lich_hen = ?", "WHERE ma_lich_hen = @p0");
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(appointmentId))) {
                     payments.add(mapLocalPaymentRow(cols));
                 }
@@ -153,12 +154,12 @@ public class PaymentDAOImpl implements PaymentDAO {
     @Override
     public List<Payments> findByCustomer(int customerId) throws SQLException {
         List<Payments> payments = new ArrayList<>();
-        String sql = "SELECT p.payment_id, p.appointment_id, p.amount, p.method, p.status, p.transaction_ref, "
-                + "p.paid_at, p.payment_key, p.payment_type, p.original_payment_id "
-                + "FROM dbo.Payments p "
-                + "JOIN dbo.Appointments a ON a.appointment_id = p.appointment_id "
-                + "WHERE a.customer_id = ? "
-                + "ORDER BY p.payment_id DESC";
+        String sql = "SELECT p.ma_thanh_toan, p.ma_lich_hen, p.so_tien, p.phuong_thuc, p.trang_thai, p.ma_tham_chieu_giao_dich, "
+                + "p.thanh_toan_luc, p.khoa_thanh_toan, p.loai_thanh_toan, p.ma_thanh_toan_goc "
+                + "FROM dbo.ThanhToan p "
+                + "JOIN dbo.LichHen a ON a.ma_lich_hen = p.ma_lich_hen "
+                + "WHERE a.ma_khach_hang = ? "
+                + "ORDER BY p.ma_thanh_toan DESC";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, customerId);
@@ -170,7 +171,7 @@ public class PaymentDAOImpl implements PaymentDAO {
             return payments;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = sql.replace("WHERE a.customer_id = ?", "WHERE a.customer_id = @p0");
+                String localSql = sql.replace("WHERE a.ma_khach_hang = ?", "WHERE a.ma_khach_hang = @p0");
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(customerId))) {
                     payments.add(mapLocalPaymentRow(cols));
                 }
@@ -182,11 +183,11 @@ public class PaymentDAOImpl implements PaymentDAO {
 
     @Override
     public Payments findByIdForCustomer(int paymentId, int customerId) throws SQLException {
-        String sql = "SELECT p.payment_id, p.appointment_id, p.amount, p.method, p.status, p.transaction_ref, "
-                + "p.paid_at, p.payment_key, p.payment_type, p.original_payment_id "
-                + "FROM dbo.Payments p "
-                + "JOIN dbo.Appointments a ON a.appointment_id = p.appointment_id "
-                + "WHERE p.payment_id = ? AND a.customer_id = ?";
+        String sql = "SELECT p.ma_thanh_toan, p.ma_lich_hen, p.so_tien, p.phuong_thuc, p.trang_thai, p.ma_tham_chieu_giao_dich, "
+                + "p.thanh_toan_luc, p.khoa_thanh_toan, p.loai_thanh_toan, p.ma_thanh_toan_goc "
+                + "FROM dbo.ThanhToan p "
+                + "JOIN dbo.LichHen a ON a.ma_lich_hen = p.ma_lich_hen "
+                + "WHERE p.ma_thanh_toan = ? AND a.ma_khach_hang = ?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, paymentId);
@@ -196,8 +197,8 @@ public class PaymentDAOImpl implements PaymentDAO {
             }
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = sql.replace("WHERE p.payment_id = ? AND a.customer_id = ?",
-                        "WHERE p.payment_id = @p0 AND a.customer_id = @p1");
+                String localSql = sql.replace("WHERE p.ma_thanh_toan = ? AND a.ma_khach_hang = ?",
+                        "WHERE p.ma_thanh_toan = @p0 AND a.ma_khach_hang = @p1");
                 List<String[]> rows = DBUtil.queryLocalSql(localSql,
                         DBUtil.localIntParam(paymentId), DBUtil.localIntParam(customerId));
                 return rows.isEmpty() ? null : mapLocalPaymentRow(rows.get(0));

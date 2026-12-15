@@ -17,15 +17,15 @@ import java.util.Map;
 public class ComboDAOImpl implements ComboDAO {
 
     private static final String BASE_JOIN_SQL =
-            "SELECT c.combo_id, c.name AS combo_name, c.description AS combo_desc, c.price AS combo_price, c.is_active AS combo_active, "
-            + "s.service_id, s.name AS svc_name, s.description AS svc_desc, s.category, s.duration_minutes, s.price AS svc_price, s.is_active AS svc_active "
-            + "FROM dbo.Combos c "
-            + "LEFT JOIN dbo.ComboServices cs ON cs.combo_id = c.combo_id "
-            + "LEFT JOIN dbo.Services s ON s.service_id = cs.service_id ";
+            "SELECT c.ma_goi_dich_vu, c.ten AS combo_name, c.mo_ta AS combo_desc, c.gia AS combo_price, c.dang_hoat_dong AS combo_active, "
+            + "s.ma_dich_vu, s.ten AS svc_name, s.mo_ta AS svc_desc, s.nhom_dich_vu, s.thoi_luong_phut, s.gia AS svc_price, s.dang_hoat_dong AS svc_active "
+            + "FROM dbo.GoiDichVu c "
+            + "LEFT JOIN dbo.ChiTietGoiDichVu cs ON cs.ma_goi_dich_vu = c.ma_goi_dich_vu "
+            + "LEFT JOIN dbo.DichVu s ON s.ma_dich_vu = cs.ma_dich_vu ";
 
     @Override
     public List<Combos> findActiveWithServices() throws SQLException {
-        String sql = BASE_JOIN_SQL + "WHERE c.is_active = 1 ORDER BY c.price, c.combo_id, s.service_id";
+        String sql = BASE_JOIN_SQL + "WHERE c.dang_hoat_dong = 1 ORDER BY c.gia, c.ma_goi_dich_vu, s.ma_dich_vu";
         Map<Integer, Combos> map = new LinkedHashMap<>();
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
@@ -47,7 +47,7 @@ public class ComboDAOImpl implements ComboDAO {
 
     @Override
     public Combos findByIdWithServices(int comboId) throws SQLException {
-        String sql = BASE_JOIN_SQL + "WHERE c.combo_id = ? ORDER BY s.service_id";
+        String sql = BASE_JOIN_SQL + "WHERE c.ma_goi_dich_vu = ? ORDER BY s.ma_dich_vu";
         Map<Integer, Combos> map = new LinkedHashMap<>();
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -60,7 +60,7 @@ public class ComboDAOImpl implements ComboDAO {
             return map.get(comboId);
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = BASE_JOIN_SQL + "WHERE c.combo_id = @p0 ORDER BY s.service_id";
+                String localSql = BASE_JOIN_SQL + "WHERE c.ma_goi_dich_vu = @p0 ORDER BY s.ma_dich_vu";
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(comboId))) {
                     accumulateLocalRow(map, cols);
                 }
@@ -71,7 +71,7 @@ public class ComboDAOImpl implements ComboDAO {
     }
 
     private void accumulateJdbcRow(Map<Integer, Combos> map, ResultSet rs) throws SQLException {
-        int comboId = rs.getInt("combo_id");
+        int comboId = rs.getInt("ma_goi_dich_vu");
         Combos combo = map.computeIfAbsent(comboId, id -> {
             Combos c = new Combos();
             c.setComboId(id);
@@ -83,14 +83,14 @@ public class ComboDAOImpl implements ComboDAO {
             combo.setPrice(rs.getBigDecimal("combo_price"));
             combo.setActive(rs.getBoolean("combo_active"));
         }
-        int serviceId = rs.getInt("service_id");
+        int serviceId = rs.getInt("ma_dich_vu");
         if (!rs.wasNull()) {
             Services svc = new Services();
             svc.setServiceId(serviceId);
             svc.setName(rs.getString("svc_name"));
             svc.setDescription(rs.getString("svc_desc"));
-            svc.setCategory(rs.getString("category"));
-            svc.setDurationMinutes(rs.getInt("duration_minutes"));
+            svc.setCategory(rs.getString("nhom_dich_vu"));
+            svc.setDurationMinutes(rs.getInt("thoi_luong_phut"));
             svc.setPrice(rs.getBigDecimal("svc_price"));
             svc.setActive(rs.getBoolean("svc_active"));
             combo.getServices().add(svc);

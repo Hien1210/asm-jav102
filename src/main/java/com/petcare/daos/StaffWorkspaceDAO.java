@@ -8,14 +8,14 @@ import java.util.*;
 /** Read-only supporting data. Payment mutations remain in PaymentDAOImpl/ConfirmCounterCash. */
 public class StaffWorkspaceDAO {
     public List<Map<String,Object>> skills(int staffId) throws SQLException {
-        return query("SELECT s.service_id,s.name,s.category FROM dbo.StaffSkills k JOIN dbo.Services s ON s.service_id=k.service_id WHERE k.staff_id=? ORDER BY s.name",staffId);
+        return query("SELECT s.ma_dich_vu AS service_id,s.ten AS name,s.nhom_dich_vu AS category FROM dbo.KyNangNhanVien k JOIN dbo.DichVu s ON s.ma_dich_vu=k.ma_dich_vu WHERE k.ma_nhan_vien=? ORDER BY s.ten",staffId);
     }
     public List<Map<String,Object>> pendingCash(Integer appointmentId) throws SQLException {
-        String sql="SELECT p.payment_id,p.appointment_id,p.amount,u.full_name customer_name,t.name pet_name,a.total_amount FROM dbo.Payments p JOIN dbo.Appointments a ON a.appointment_id=p.appointment_id JOIN dbo.Users u ON u.user_id=a.customer_id JOIN dbo.Pets t ON t.pet_id=a.pet_id WHERE p.method='CASH' AND p.payment_type='CHARGE' AND p.status='PENDING' AND a.status NOT IN ('DRAFT','CANCELLED','NO_SHOW')";
-        return appointmentId==null?query(sql+" ORDER BY p.payment_id DESC"):query(sql+" AND p.appointment_id=? ORDER BY p.payment_id DESC",appointmentId);
+        String sql="SELECT p.ma_thanh_toan AS payment_id,p.ma_lich_hen AS appointment_id,p.so_tien AS amount,u.ho_ten customer_name,t.ten pet_name,a.tong_tien AS total_amount FROM dbo.ThanhToan p JOIN dbo.LichHen a ON a.ma_lich_hen=p.ma_lich_hen JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=a.ma_khach_hang JOIN dbo.ThuCung t ON t.ma_thu_cung=a.ma_thu_cung WHERE p.phuong_thuc='CASH' AND p.loai_thanh_toan='CHARGE' AND p.trang_thai='PENDING' AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW')";
+        return appointmentId==null?query(sql+" ORDER BY p.ma_thanh_toan DESC"):query(sql+" AND p.ma_lich_hen=? ORDER BY p.ma_thanh_toan DESC",appointmentId);
     }
     public List<Map<String,Object>> cashHistory(LocalDate day) throws SQLException {
-        return query("SELECT p.payment_id,p.appointment_id,p.amount,p.paid_at,u.full_name customer_name,t.name pet_name FROM dbo.Payments p JOIN dbo.Appointments a ON a.appointment_id=p.appointment_id JOIN dbo.Users u ON u.user_id=a.customer_id JOIN dbo.Pets t ON t.pet_id=a.pet_id WHERE p.method='CASH' AND p.payment_type='CHARGE' AND p.status='PAID' AND p.paid_at>=? AND p.paid_at<? ORDER BY p.paid_at DESC,p.payment_id DESC",day,day.plusDays(1));
+        return query("SELECT p.ma_thanh_toan AS payment_id,p.ma_lich_hen AS appointment_id,p.so_tien AS amount,p.thanh_toan_luc AS paid_at,u.ho_ten customer_name,t.ten pet_name FROM dbo.ThanhToan p JOIN dbo.LichHen a ON a.ma_lich_hen=p.ma_lich_hen JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=a.ma_khach_hang JOIN dbo.ThuCung t ON t.ma_thu_cung=a.ma_thu_cung WHERE p.phuong_thuc='CASH' AND p.loai_thanh_toan='CHARGE' AND p.trang_thai='PAID' AND p.thanh_toan_luc>=? AND p.thanh_toan_luc<? ORDER BY p.thanh_toan_luc DESC,p.ma_thanh_toan DESC",day,day.plusDays(1));
     }
     private List<Map<String,Object>> query(String sql,Object... args) throws SQLException {
         try(Connection c=DBUtil.getConnection();PreparedStatement s=c.prepareStatement(sql)) {

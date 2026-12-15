@@ -18,8 +18,8 @@ class AccountAdminProtectionTest {
     }
     private ResultSet rows() {
         List<Map<String,Object>> records=new ArrayList<>();
-        records.add(Map.of("user_id",1,"role",actorRole,"is_active",actorActive));
-        if(targetRole!=null) records.add(Map.of("user_id",2,"role",targetRole,"is_active",true));
+        records.add(Map.of("ma_tai_khoan",1,"vai_tro",actorRole,"dang_hoat_dong",actorActive));
+        if(targetRole!=null) records.add(Map.of("ma_tai_khoan",2,"vai_tro",targetRole,"dang_hoat_dong",true));
         int[] index={-1};
         return proxy(ResultSet.class,(p,m,a)->switch(m.getName()) {
             case "next" -> ++index[0]<records.size();
@@ -84,7 +84,7 @@ class AccountAdminProtectionTest {
         missingProcedure=true;
         assertTrue(dao().setManagedActive(1,2,false));
         assertEquals(false,bound.get(1)); assertEquals(2,bound.get(2));
-        assertFalse(lastSql.contains("SET role"));
+        assertFalse(lastSql.contains("SET vai_tro"));
         assertEquals(1,commits);
     }
     @Test void profileFallbackBindsIdentifierLast() throws Exception {

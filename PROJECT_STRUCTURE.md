@@ -1,5 +1,17 @@
 # PetCare Java structure
 
+## Sửa xung đột CSS selector ở `/home` và `/customer/dat-lich` — 16/12/2026
+- Nguyên nhân: hai selector tổng quát `.p4b-step span` (`assets/css/home.css`) và `.bk-mode-btn span` / `.bk-mode-btn.active span` (`assets/css/customer.css`) có độ ưu tiên `(0,1,1)` cao hơn `.p4b-num` và `.bk-mode-ico` `(0,1,0)`, ghi đè `display: inline-flex` thành `display: block` và ghi đè màu chữ/icon.
+- Đã thu hẹp selector mô tả phụ thành `.p4b-step > div span` trong `src/main/webapp/assets/css/home.css` và `.bk-mode-btn > span:not(.bk-mode-ico)` / `.bk-mode-btn.active > span:not(.bk-mode-ico)` trong `src/main/webapp/assets/css/customer.css`.
+- Tăng tham số cache-bust trên `src/main/webapp/index.jsp` (`home.css?v=17`) và `src/main/webapp/customer/datLich.jsp` (`customer.css?v=5`), đóng gói `mvn -q war:exploded` thành công.
+
+## Đồng bộ schema tiếng Việt trên nhánh Thanhhien — 16/12/2026
+
+- `database/petcare.sql` là script cài mới theo 14 bảng lõi tên tiếng Việt. `database/petcare_upgrade_vi.sql` và hai script `petcare_rename_tables_vi.sql`, `petcare_rename_columns_vi.sql` phục vụ nâng cấp schema cũ; `petcare_sample_data.sql` và hai script `petcare_operations_*.sql` là dữ liệu/kịch bản mẫu tương ứng.
+- Các truy vấn Java tới 14 bảng lõi dùng tên bảng/cột SQL tiếng Việt; tên class, model và thuộc tính Java vẫn theo hợp đồng hiện tại. `database/petcare_customer_enhancements.sql` được cập nhật để tham chiếu các bảng lõi mới; các bảng bổ trợ như `NotificationStates` và `UserNotificationPrefs` vẫn giữ tên tiếng Anh.
+- Các script SQL cũ dưới `database/` được giữ lại để tham khảo lịch sử. Không chạy chúng trên schema đã đổi tên nếu chưa đối chiếu nội dung. Việc nhập mã lần này không chạy migration trên database dùng chung.
+- Kiểm tra mã: Maven JDK 17 chạy 147 test, 144 đạt, 3 test tích hợp bỏ qua, 0 lỗi. Chưa tự chạy migration hoặc đối chiếu toàn bộ truy vấn trên database thật trong lượt đồng bộ này. Người dùng xác nhận đã thanh toán Online bằng PayOS thành công trên website sau khi đồng bộ.
+
 ## config
 
 
