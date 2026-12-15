@@ -10,7 +10,7 @@
 - DangXuatServlet.java
 - DanhGiaServlet.java (`/customer/danh-gia`) — xem lịch hoàn thành chờ đánh giá, gửi đánh giá 1-5 sao qua `dbo.SubmitReview`, xem lịch sử đánh giá.
 - DatLichServlet.java (`/customer/dat-lich`) — thêm thú cưng nhanh, đặt dịch vụ lẻ, đặt nhiều dịch vụ, đặt gói Combo (`dbo.BookServiceAppointment`) và đặt phòng lưu trú (`dbo.BookBoardingAppointment`), hiển thị giờ mở cửa & ca trực nhân viên.
-- HomeServlet.java (`/home`, `/trang-chu`, `/dat-lich`) — trang chủ, nạp danh mục từ `dbo.Services`, `dbo.Combos`, `dbo.ComboServices` và `dbo.Rooms` qua các DAO của luồng đặt lịch. Nạp đánh giá thật từ DB (fallback dữ liệu mẫu) và chuyển `/dat-lich` về `/customer/dat-lich`.
+- HomeServlet.java (`/home`, `/trang-chu`, `/dat-lich`) — trang chủ, nạp danh mục từ `dbo.DichVu`, `dbo.GoiDichVu`, `dbo.ChiTietGoiDichVu` và `dbo.PhongLuuTru` qua các DAO của luồng đặt lịch. Nạp đánh giá thật từ DB (fallback dữ liệu mẫu) và chuyển `/dat-lich` về `/customer/dat-lich`.
 - LichHenKhachHangServlet.java (`/customer/lich-hen`) — danh sách lịch hẹn của khách hàng, lọc theo trạng thái/loại, chi tiết dịch vụ/lưu trú/thanh toán và hủy lịch (`dbo.SetAppointmentStatus`).
 - LichHenNhanVienServlet.java
 - LichLamViecServlet.java
@@ -29,24 +29,24 @@
 - RegisterServlet.java
 - ThanhToanServlet.java (`/customer/thanh-toan`) — xem hóa đơn còn nợ, khởi tạo thanh toán `CASH`/`ONLINE` idempotent (`dbo.RecordPayment`), xác nhận giao dịch `ONLINE` (`PAID`) hoặc hủy yêu cầu `PENDING` (`FAILED`) qua `dbo.SetPaymentStatus`, lịch sử giao dịch & hoàn tiền.
 - ThuTienMatServlet.java (`/staff/thu-tien`) — tra khoản tiền mặt chờ thu theo mã lịch và xác nhận qua `dbo.ConfirmCounterCash` trong `database/petcare.sql`.
-- ThongBaoServlet.java (`/customer/thong-bao`) — lịch sử thông báo của khách hàng theo loại (`dbo.Notifications`).
+- ThongBaoServlet.java (`/customer/thong-bao`) — lịch sử thông báo của khách hàng theo loại (`dbo.ThongBao`).
 - TrangChuServlet.java
 
 ## daos
 
 - AccountDAO.java / AccountDAOImpl.java
 - AppointmentDAO.java / AppointmentDAOImpl.java — đặt dịch vụ đơn/đa dịch vụ/combo, đặt phòng lưu trú, tra cứu lịch hẹn kèm chi tiết, hủy lịch.
-- BusinessHoursDAO.java / BusinessHoursDAOImpl.java — tải khung giờ mở cửa `dbo.BusinessHours`.
+- BusinessHoursDAO.java / BusinessHoursDAOImpl.java — tải khung giờ mở cửa `dbo.GioMoCua`.
 - ComboDAO.java / ComboDAOImpl.java — tải các gói combo đang hoạt động kèm danh sách dịch vụ thành phần.
-- NotificationDAO.java / NotificationDAOImpl.java — lưu và tra cứu `dbo.Notifications`.
+- NotificationDAO.java / NotificationDAOImpl.java — lưu và tra cứu `dbo.ThongBao`.
 - PasswordResetDAO.java / PasswordResetDAOImpl.java — tạo/kiểm tra token đặt lại mật khẩu (`dbo.PasswordResetTokens`, hash SHA-256, hết hạn, dùng 1 lần).
 - EmailVerificationDAO.java / EmailVerificationDAOImpl.java — tạo/kiểm tra token xác thực email khi đăng ký (`dbo.EmailVerificationTokens`). `hasPendingVerification` không bao giờ throw (fail-open nếu DB/migration chưa sẵn sàng).
 - PaymentDAO.java / PaymentDAOImpl.java — hóa đơn cần thanh toán, lịch sử thanh toán khách hàng, `dbo.RecordPayment`, `dbo.SetPaymentStatus`.
-- PetDAO.java / PetDAOImpl.java — CRUD đầy đủ `dbo.Pets` (`CreatePet`, `UpdatePet`, `DeletePet` kèm fallback).
+- PetDAO.java / PetDAOImpl.java — CRUD đầy đủ `dbo.ThuCung` (`CreatePet`, `UpdatePet`, `DeletePet` kèm fallback).
 - ReviewDAO.java / ReviewDAOImpl.java — `dbo.SubmitReview`, danh sách lịch hoàn thành chưa đánh giá, đánh giá của khách và đánh giá công khai mới nhất.
 - RoomDAO.java / RoomDAOImpl.java — danh sách phòng mở đặt và phòng trống theo khoảng ngày.
 - ServiceDAO.java / ServiceDAOImpl.java
-- StaffDAO.java / StaffDAOImpl.java — nhân viên có kỹ năng theo dịch vụ và ca trực sắp tới `dbo.Shifts`.
+- StaffDAO.java / StaffDAOImpl.java — nhân viên có kỹ năng theo dịch vụ và ca trực sắp tới `dbo.CaLamViec`.
 - UserMediaDAO.java / UserMediaDAOImpl.java — đọc/cập nhật `avatar_url` & `banner_url` trong bảng `dbo.UserMedia` (hỗ trợ cả stored procedure, fallback SQL và SQL Server cục bộ; đọc fail-open nếu DB chưa chạy migration).
 
 ## filter
@@ -122,8 +122,12 @@
 
 ## database
 
-- `database/petcare.sql` — chạy trước trên database trống để cài PetCare với 14 bảng, các view tương thích, trigger, thủ tục và phân quyền.
-- `database/petcare_sample_data.sql` — chạy sau để nạp tài khoản, danh mục, ca trực, lịch lưu trú, thanh toán và đánh giá mẫu. Có thể chạy lại mà không sinh dữ liệu mẫu trùng.
+- `database/petcare.sql` — chạy trước trên database trống để cài PetCare với 14 bảng và 106 cột tiếng Việt, 14 khóa chính và 20 khóa ngoại có tên, các view tương thích, trigger, thủ tục và phân quyền.
+- `database/petcare_sample_data.sql` — chạy sau khi cài schema trên database demo. File gộp tài khoản, danh mục, dữ liệu báo cáo theo tháng/quý/năm, lịch đang xử lý và các cặp thu–hoàn khác tháng. Có thể chạy lại cùng kỳ mà không tạo dữ liệu trùng.
+- `database/petcare_operations_sample_data.sql` và `database/petcare_operations_scenarios.sql` — các phần riêng nếu chỉ cần chạy dữ liệu báo cáo hoặc ca vận hành bổ sung.
+
+- `database/petcare_upgrade_vi.sql` — với database PetCare hiện có, sao lưu, dừng ứng dụng và chạy file này một lần trên instance chứa database PetCare. Script tự chọn database PetCare. Script đổi 14 tên bảng và 105 tên cột trong cùng giao dịch. Sau đó triển khai WAR mới.
+- `database/petcare_rename_tables_vi.sql` và `database/petcare_rename_columns_vi.sql` — từng bước riêng của migration. Database mới dùng trực tiếp `petcare.sql`.
 
 Dùng `sqlcmd -b -f 65001` để dừng khi gặp lỗi và đọc đúng tiếng Việt. Các sơ đồ ERD nằm cùng thư mục.
 
@@ -143,21 +147,22 @@ Dùng `sqlcmd -b -f 65001` để dừng khi gặp lỗi và đọc đúng tiến
 
 | Database table | Java model |
 | --- | --- |
-| Users | Users.java |
-| Pets | Pets.java |
-| Services | Services.java |
-| Combos | Combos.java |
-| ComboServices | ComboServices.java |
-| StaffSkills | StaffSkills.java |
-| Shifts | Shifts.java |
-| BusinessHours | BusinessHours.java |
-| Rooms | Rooms.java |
-| Appointments | Appointments.java |
-| AppointmentServices | AppointmentServices.java |
-| BoardingDetails | BoardingDetails.java |
-| Payments | Payments.java |
-| Reviews | Reviews.java |
-| Notifications | Notifications.java |
+| TaiKhoan | Users.java |
+| ThuCung | Pets.java |
+| DichVu | Services.java |
+| GoiDichVu | Combos.java |
+| ChiTietGoiDichVu | ComboServices.java |
+| KyNangNhanVien | StaffSkills.java |
+| CaLamViec | Shifts.java |
+| GioMoCua | BusinessHours.java |
+| PhongLuuTru | Rooms.java |
+| LichHen | Appointments.java |
+| ChiTietLichHen | AppointmentServices.java |
+| BoardingDetails (view) | BoardingDetails.java |
+| ThanhToan | Payments.java |
+| Reviews (view) | Reviews.java |
+| ThongBao | Notifications.java |
+| MaXacThuc | EmailVerificationDAO / PasswordResetDAO |
 
 ## Controllers consolidation
 HomeServlet.java, LoginServlet.java and RegisterServlet.java now use com.petcare.controllers.
@@ -250,7 +255,7 @@ The singular controller package was removed. Existing servlet URL mappings are u
 
 ## Tích hợp Cloudinary & Trình chỉnh sửa Avatar / Banner hồ sơ — 21/11/2026
 - `CloudinaryUtil` (thuần JDK `HttpClient` + ký SHA-1, không cần thêm thư viện ngoài), `UserMediaDAO`/`UserMediaDAOImpl`, `ProfileMediaServlet` (`/profile/media`, `@MultipartConfig` 8 MB), mở rộng `Users`/`SessionUtil`/`ProfileServlet`/`LoginServlet` giữ nguyên bảo toàn media qua `AuthFilter`.
-- `database/petcare.sql` (bảng `dbo.UserMedia` + 3 SP độc lập không đụng `dbo.Users`, đã áp dụng trên `localhost\SQLEXPRESS`). Cấu hình Cloudinary đặt ở `application-local.properties` và SmartTomcat `.idea/workspace.xml` (đều git-ignored), mẫu ở `application.properties`.
+- `database/petcare.sql` (bảng `dbo.UserMedia` + 3 SP độc lập không đụng `dbo.TaiKhoan`, đã áp dụng trên `localhost\SQLEXPRESS`). Cấu hình Cloudinary đặt ở `application-local.properties` và SmartTomcat `.idea/workspace.xml` (đều git-ignored), mẫu ở `application.properties`.
 - `assets/js/profile-media-editor.js` (`?v=2`), `assets/css/profile.css` (`?v=4`), `profile.jsp`, `customerNav.jspf`, `index.jsp`: nút đổi avatar & ảnh bìa kèm trình cắt ảnh chi tiết (kéo thả, cuộn chuột thu phóng, zoom 100–300%, xoay ±90° & xoay mịn ±45°, lật ngang/dọc, dịch chuyển từng px bằng nút/phím mũi tên, chỉnh độ sáng/tương phản, xem trước trực tiếp, khôi phục mặc định) và đồng bộ avatar lên thanh điều hướng.
 - Kiểm thử: 5 test mới trong `CloudinaryUtilTest` (tổng 104 test: 101 đạt, 3 tích hợp bỏ qua; build WAR đạt), E2E upload ảnh thật lên Cloudinary `dut8qxmt` (CDN HTTP 200) + lưu/đọc `dbo.UserMedia` + dọn sạch ảnh test, và kiểm thử trực quan hộp thoại cắt Avatar/Banner trên trình duyệt.
 

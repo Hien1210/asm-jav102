@@ -1,4 +1,4 @@
-﻿-- PetCare 14 bảng. Cài trên database trống bằng sqlcmd -b -f 65001.
+-- PetCare 14 bảng. Cài trên database trống bằng sqlcmd -b -f 65001.
 
 USE master;
 GO
@@ -31,217 +31,217 @@ GO
 -- =========================================================
 
 -- ============== 1. USERS & ROLES ==============
-CREATE TABLE dbo.Users (
-    user_id         INT IDENTITY(1,1) PRIMARY KEY,
-    full_name       NVARCHAR(100)   NOT NULL,
-    email           NVARCHAR(100)   NOT NULL UNIQUE,
-    phone           NVARCHAR(20),
-    password_hash   NVARCHAR(255)   NOT NULL,
-    role            VARCHAR(20)     NOT NULL
-                    CHECK (role IN ('CUSTOMER','STAFF','ADMIN')),
-    is_active       BIT             NOT NULL DEFAULT 1,
-    created_at      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
+CREATE TABLE dbo.TaiKhoan (
+    ma_tai_khoan         INT IDENTITY(1,1) CONSTRAINT PK_TaiKhoan PRIMARY KEY,
+    ho_ten       NVARCHAR(100)   NOT NULL,
+    thu_dien_tu           NVARCHAR(100)   NOT NULL CONSTRAINT UQ_TaiKhoan_thu_dien_tu UNIQUE,
+    so_dien_thoai           NVARCHAR(20),
+    mat_khau_bam   NVARCHAR(255)   NOT NULL,
+    vai_tro            VARCHAR(20)     NOT NULL
+                    CHECK (vai_tro IN ('CUSTOMER','STAFF','ADMIN')),
+    dang_hoat_dong       BIT             NOT NULL DEFAULT 1,
+    ngay_tao      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
 );
 
 -- ============== 2. PETS ==============
-CREATE TABLE dbo.Pets (
-    pet_id          INT IDENTITY(1,1) PRIMARY KEY,
-    owner_id        INT             NOT NULL REFERENCES dbo.Users(user_id),
-    name            NVARCHAR(100)   NOT NULL,
-    species         NVARCHAR(50)    NOT NULL,   -- chó, mèo, ...
-    breed           NVARCHAR(100),
-    weight_kg       DECIMAL(5,2) CHECK (weight_kg > 0),
-    birth_date      DATE,
-    medical_notes   NVARCHAR(MAX),              -- lịch sử khám tóm tắt
-    created_at      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
+CREATE TABLE dbo.ThuCung (
+    ma_thu_cung          INT IDENTITY(1,1) CONSTRAINT PK_ThuCung PRIMARY KEY,
+    ma_chu_so_huu        INT             NOT NULL CONSTRAINT FK_ThuCung_ma_chu_so_huu REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+    ten            NVARCHAR(100)   NOT NULL,
+    loai_thu_cung         NVARCHAR(50)    NOT NULL,   -- chó, mèo, ...
+    giong           NVARCHAR(100),
+    can_nang_kg       DECIMAL(5,2) CHECK (can_nang_kg > 0),
+    ngay_sinh      DATE,
+    ghi_chu_suc_khoe   NVARCHAR(MAX),              -- lịch sử khám tóm tắt
+    ngay_tao      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
 );
 
 -- ============== 3. SERVICES ==============
-CREATE TABLE dbo.Services (
-    service_id      INT IDENTITY(1,1) PRIMARY KEY,
-    name            NVARCHAR(100)   NOT NULL,
-    description     NVARCHAR(500),
-    category        VARCHAR(20)     NOT NULL
-                    CHECK (category IN ('GROOMING','MEDICAL','VACCINATION','BOARDING','OTHER')),
-    duration_minutes INT            NOT NULL DEFAULT 30 CHECK (duration_minutes > 0),  -- không dùng cho BOARDING
-    price           DECIMAL(10,2)   NOT NULL CHECK (price >= 0),
-    is_active       BIT             NOT NULL DEFAULT 1
+CREATE TABLE dbo.DichVu (
+    ma_dich_vu      INT IDENTITY(1,1) CONSTRAINT PK_DichVu PRIMARY KEY,
+    ten            NVARCHAR(100)   NOT NULL,
+    mo_ta     NVARCHAR(500),
+    nhom_dich_vu        VARCHAR(20)     NOT NULL
+                    CHECK (nhom_dich_vu IN ('GROOMING','MEDICAL','VACCINATION','BOARDING','OTHER')),
+    thoi_luong_phut INT            NOT NULL DEFAULT 30 CHECK (thoi_luong_phut > 0),  -- không dùng cho BOARDING
+    gia           DECIMAL(10,2)   NOT NULL CHECK (gia >= 0),
+    dang_hoat_dong       BIT             NOT NULL DEFAULT 1
 );
 
 -- ============== 4. COMBOS (gói nhiều dịch vụ) ==============
-CREATE TABLE dbo.Combos (
-    combo_id        INT IDENTITY(1,1) PRIMARY KEY,
-    name            NVARCHAR(100)   NOT NULL,
-    description     NVARCHAR(500),
-    price           DECIMAL(10,2)   NOT NULL CHECK (price >= 0),   -- giá gói (thường rẻ hơn tổng lẻ)
-    is_active       BIT             NOT NULL DEFAULT 1
+CREATE TABLE dbo.GoiDichVu (
+    ma_goi_dich_vu        INT IDENTITY(1,1) CONSTRAINT PK_GoiDichVu PRIMARY KEY,
+    ten            NVARCHAR(100)   NOT NULL,
+    mo_ta     NVARCHAR(500),
+    gia           DECIMAL(10,2)   NOT NULL CHECK (gia >= 0),   -- giá gói (thường rẻ hơn tổng lẻ)
+    dang_hoat_dong       BIT             NOT NULL DEFAULT 1
 );
 
-CREATE TABLE dbo.ComboServices (
-    combo_id        INT             NOT NULL REFERENCES dbo.Combos(combo_id),
-    service_id      INT             NOT NULL REFERENCES dbo.Services(service_id),
-    PRIMARY KEY (combo_id, service_id)
+CREATE TABLE dbo.ChiTietGoiDichVu (
+    ma_goi_dich_vu        INT             NOT NULL CONSTRAINT FK_ChiTietGoiDichVu_ma_goi_dich_vu REFERENCES dbo.GoiDichVu(ma_goi_dich_vu),
+    ma_dich_vu      INT             NOT NULL CONSTRAINT FK_ChiTietGoiDichVu_ma_dich_vu REFERENCES dbo.DichVu(ma_dich_vu),
+    CONSTRAINT PK_ChiTietGoiDichVu PRIMARY KEY (ma_goi_dich_vu, ma_dich_vu)
 );
 
 -- ============== 5. STAFF SKILLS (many-to-many) ==============
-CREATE TABLE dbo.StaffSkills (
-    staff_id        INT             NOT NULL REFERENCES dbo.Users(user_id),
-    service_id      INT             NOT NULL REFERENCES dbo.Services(service_id),
-    PRIMARY KEY (staff_id, service_id)
+CREATE TABLE dbo.KyNangNhanVien (
+    ma_nhan_vien        INT             NOT NULL CONSTRAINT FK_KyNangNhanVien_ma_nhan_vien REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+    ma_dich_vu      INT             NOT NULL CONSTRAINT FK_KyNangNhanVien_ma_dich_vu REFERENCES dbo.DichVu(ma_dich_vu),
+    CONSTRAINT PK_KyNangNhanVien PRIMARY KEY (ma_nhan_vien, ma_dich_vu)
 );
 
 -- ============== 6. SHIFTS (ca làm việc) ==============
-CREATE TABLE dbo.Shifts (
-    shift_id        INT IDENTITY(1,1) PRIMARY KEY,
-    staff_id        INT             NOT NULL REFERENCES dbo.Users(user_id),
-    work_date       DATE            NOT NULL,
-    start_time      TIME            NOT NULL,
-    end_time        TIME            NOT NULL,
-    CONSTRAINT CK_Shift_Time CHECK (start_time < end_time)
+CREATE TABLE dbo.CaLamViec (
+    ma_ca        INT IDENTITY(1,1) CONSTRAINT PK_CaLamViec PRIMARY KEY,
+    ma_nhan_vien        INT             NOT NULL CONSTRAINT FK_CaLamViec_ma_nhan_vien REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+    ngay_lam_viec       DATE            NOT NULL,
+    gio_bat_dau      TIME            NOT NULL,
+    gio_ket_thuc        TIME            NOT NULL,
+    CONSTRAINT CK_Shift_Time CHECK (gio_bat_dau < gio_ket_thuc)
 );
 
 -- ============== 7. BUSINESS HOURS ==============
-CREATE TABLE dbo.BusinessHours (
-    day_of_week     TINYINT         PRIMARY KEY CHECK (day_of_week BETWEEN 0 AND 6),  -- 0=CN ... 6=Thứ 7
-    open_time       TIME,
-    close_time      TIME,
-    is_closed       BIT             NOT NULL DEFAULT 0,
+CREATE TABLE dbo.GioMoCua (
+    thu_trong_tuan     TINYINT         CONSTRAINT PK_GioMoCua PRIMARY KEY CHECK (thu_trong_tuan BETWEEN 0 AND 6),  -- 0=CN ... 6=Thứ 7
+    gio_mo_cua       TIME,
+    gio_dong_cua      TIME,
+    da_dong_cua       BIT             NOT NULL DEFAULT 0,
     CONSTRAINT CK_BusinessHours_Time CHECK (
-        (is_closed = 1 AND open_time IS NULL AND close_time IS NULL) OR
-        (is_closed = 0 AND open_time IS NOT NULL AND close_time IS NOT NULL AND open_time < close_time))
+        (da_dong_cua = 1 AND gio_mo_cua IS NULL AND gio_dong_cua IS NULL) OR
+        (da_dong_cua = 0 AND gio_mo_cua IS NOT NULL AND gio_dong_cua IS NOT NULL AND gio_mo_cua < gio_dong_cua))
 );
 
 -- ============== 8. ROOMS (cho boarding) ==============
-CREATE TABLE dbo.Rooms (
-    room_id         INT IDENTITY(1,1) PRIMARY KEY,
-    room_code       NVARCHAR(20)    NOT NULL UNIQUE,
-    room_type       NVARCHAR(50),               -- size/loài phù hợp
-    daily_rate      DECIMAL(10,2)   NOT NULL CHECK (daily_rate >= 0),
-    status          VARCHAR(20)     NOT NULL DEFAULT 'AVAILABLE'
-                    CHECK (status IN ('AVAILABLE','OCCUPIED','MAINTENANCE'))
+CREATE TABLE dbo.PhongLuuTru (
+    ma_phong         INT IDENTITY(1,1) CONSTRAINT PK_PhongLuuTru PRIMARY KEY,
+    ky_hieu_phong       NVARCHAR(20)    NOT NULL CONSTRAINT UQ_PhongLuuTru_ky_hieu_phong UNIQUE,
+    loai_phong       NVARCHAR(50),               -- size/loài phù hợp
+    gia_moi_ngay      DECIMAL(10,2)   NOT NULL CHECK (gia_moi_ngay >= 0),
+    trang_thai          VARCHAR(20)     NOT NULL DEFAULT 'AVAILABLE'
+                    CHECK (trang_thai IN ('AVAILABLE','OCCUPIED','MAINTENANCE'))
 );
 
 -- ============== 9. APPOINTMENTS (bảng gốc) ==============
-CREATE TABLE dbo.Appointments (
-    appointment_id  INT IDENTITY(1,1) PRIMARY KEY,
-    customer_id     INT             NOT NULL REFERENCES dbo.Users(user_id),
-    pet_id          INT             NOT NULL REFERENCES dbo.Pets(pet_id),
-    appointment_type VARCHAR(10)    NOT NULL
-                    CHECK (appointment_type IN ('SERVICE','BOARDING')),
-    combo_id        INT             NULL REFERENCES dbo.Combos(combo_id),  -- NULL nếu đặt lẻ, không qua combo
-    status          VARCHAR(20)     NOT NULL DEFAULT 'DRAFT'
-                    CHECK (status IN ('DRAFT','PENDING','CONFIRMED','CHECKED_IN',
+CREATE TABLE dbo.LichHen (
+    ma_lich_hen  INT IDENTITY(1,1) CONSTRAINT PK_LichHen PRIMARY KEY,
+    ma_khach_hang     INT             NOT NULL CONSTRAINT FK_LichHen_ma_khach_hang REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+    ma_thu_cung          INT             NOT NULL CONSTRAINT FK_LichHen_ma_thu_cung REFERENCES dbo.ThuCung(ma_thu_cung),
+    loai_lich_hen VARCHAR(10)    NOT NULL
+                    CHECK (loai_lich_hen IN ('SERVICE','BOARDING')),
+    ma_goi_dich_vu        INT             NULL CONSTRAINT FK_LichHen_ma_goi_dich_vu REFERENCES dbo.GoiDichVu(ma_goi_dich_vu),  -- NULL nếu đặt lẻ, không qua combo
+    trang_thai          VARCHAR(20)     NOT NULL DEFAULT 'DRAFT'
+                    CHECK (trang_thai IN ('DRAFT','PENDING','CONFIRMED','CHECKED_IN',
                                        'IN_PROGRESS','COMPLETED','CANCELLED','NO_SHOW')),
-    cancel_reason   NVARCHAR(255),
-    created_at      DATETIME2       NOT NULL DEFAULT SYSDATETIME(),
-    updated_at      DATETIME2       NOT NULL DEFAULT SYSDATETIME(),
-    subtotal_amount DECIMAL(12,2) NOT NULL DEFAULT 0 CHECK (subtotal_amount >= 0),
-    combo_price_at_booking DECIMAL(10,2) NULL CHECK (combo_price_at_booking >= 0),
-    adjustment_amount DECIMAL(12,2) NOT NULL DEFAULT 0 CHECK (adjustment_amount >= 0),
-    total_amount AS CONVERT(DECIMAL(12,2), subtotal_amount + adjustment_amount) PERSISTED,
+    ly_do_huy   NVARCHAR(255),
+    ngay_tao      DATETIME2       NOT NULL DEFAULT SYSDATETIME(),
+    cap_nhat_luc      DATETIME2       NOT NULL DEFAULT SYSDATETIME(),
+    tien_tam_tinh DECIMAL(12,2) NOT NULL DEFAULT 0 CHECK (tien_tam_tinh >= 0),
+    gia_goi_khi_dat DECIMAL(10,2) NULL CHECK (gia_goi_khi_dat >= 0),
+    tien_dieu_chinh DECIMAL(12,2) NOT NULL DEFAULT 0 CHECK (tien_dieu_chinh >= 0),
+    tong_tien AS CONVERT(DECIMAL(12,2), tien_tam_tinh + tien_dieu_chinh) PERSISTED,
     CONSTRAINT CK_Appointments_Combo CHECK (
-       (combo_id IS NULL AND combo_price_at_booking IS NULL) OR
-       (combo_id IS NOT NULL AND combo_price_at_booking IS NOT NULL AND appointment_type = 'SERVICE')),
+       (ma_goi_dich_vu IS NULL AND gia_goi_khi_dat IS NULL) OR
+       (ma_goi_dich_vu IS NOT NULL AND gia_goi_khi_dat IS NOT NULL AND loai_lich_hen = 'SERVICE')),
     CONSTRAINT CK_Appointments_CancelReason CHECK (
-       status <> 'CANCELLED' OR (cancel_reason IS NOT NULL AND LEN(LTRIM(RTRIM(cancel_reason))) > 0)),
-    CONSTRAINT UQ_Appointments_Customer UNIQUE (appointment_id, customer_id)
+       trang_thai <> 'CANCELLED' OR (ly_do_huy IS NOT NULL AND LEN(LTRIM(RTRIM(ly_do_huy))) > 0)),
+    CONSTRAINT UQ_LichHen_KhachHang UNIQUE (ma_lich_hen, ma_khach_hang)
 );
 
 -- ============== 10. APPOINTMENT SERVICES (1 lịch hẹn - nhiều dịch vụ) ==============
 -- Mỗi dòng = 1 dịch vụ trong lịch hẹn, có thể khác nhân viên/khung giờ nhau.
-CREATE TABLE dbo.AppointmentServices (
-    appointment_id  INT             NOT NULL REFERENCES dbo.Appointments(appointment_id),
-    service_id      INT             NOT NULL REFERENCES dbo.Services(service_id),
-    staff_id        INT             NOT NULL REFERENCES dbo.Users(user_id),
-    scheduled_start DATETIME2       NOT NULL,
-    scheduled_end   DATETIME2       NOT NULL,
-    price_at_booking DECIMAL(10,2)  NOT NULL CHECK (price_at_booking >= 0),   -- giá tại thời điểm đặt (phòng khi giá dịch vụ đổi sau này)
-    line_status     VARCHAR(20)     NOT NULL DEFAULT 'PENDING'
-                    CHECK (line_status IN ('PENDING','IN_PROGRESS','COMPLETED','CANCELLED')),
-    PRIMARY KEY (appointment_id, service_id),
-    CONSTRAINT CK_AppointmentServices_Time CHECK (scheduled_start < scheduled_end),
-    CONSTRAINT FK_AppointmentServices_Skill FOREIGN KEY (staff_id, service_id)
-        REFERENCES dbo.StaffSkills(staff_id, service_id)
+CREATE TABLE dbo.ChiTietLichHen (
+    ma_lich_hen  INT             NOT NULL CONSTRAINT FK_ChiTietLichHen_ma_lich_hen REFERENCES dbo.LichHen(ma_lich_hen),
+    ma_dich_vu      INT             NOT NULL CONSTRAINT FK_ChiTietLichHen_ma_dich_vu REFERENCES dbo.DichVu(ma_dich_vu),
+    ma_nhan_vien        INT             NOT NULL CONSTRAINT FK_ChiTietLichHen_ma_nhan_vien REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+    bat_dau_du_kien DATETIME2       NOT NULL,
+    ket_thuc_du_kien   DATETIME2       NOT NULL,
+    gia_khi_dat DECIMAL(10,2)  NOT NULL CHECK (gia_khi_dat >= 0),   -- giá tại thời điểm đặt (phòng khi giá dịch vụ đổi sau này)
+    trang_thai_chi_tiet     VARCHAR(20)     NOT NULL DEFAULT 'PENDING'
+                    CHECK (trang_thai_chi_tiet IN ('PENDING','IN_PROGRESS','COMPLETED','CANCELLED')),
+    CONSTRAINT PK_ChiTietLichHen PRIMARY KEY (ma_lich_hen, ma_dich_vu),
+    CONSTRAINT CK_AppointmentServices_Time CHECK (bat_dau_du_kien < ket_thuc_du_kien),
+    CONSTRAINT FK_ChiTietLichHen_KyNangNhanVien FOREIGN KEY (ma_nhan_vien, ma_dich_vu)
+        REFERENCES dbo.KyNangNhanVien(ma_nhan_vien, ma_dich_vu)
 );
 
--- ============== 11. BOARDING DETAILS (1-1, khi type=BOARDING) ==============
+-- ============== 11. BOARDING DETAILS (1-1, khi loai=BOARDING) ==============
 CREATE TABLE dbo.BoardingDetails (
-    appointment_id  INT             PRIMARY KEY REFERENCES dbo.Appointments(appointment_id),
-    room_id         INT             NOT NULL REFERENCES dbo.Rooms(room_id),
-    check_in_date   DATE            NOT NULL,
-    check_out_date  DATE            NOT NULL,
-    daily_rate_at_booking DECIMAL(10,2) NOT NULL CHECK (daily_rate_at_booking >= 0),
-    actual_check_in DATETIME2,
-    actual_check_out DATETIME2,
-    CONSTRAINT CK_Boarding_Actual CHECK (actual_check_out IS NULL OR
-        (actual_check_in IS NOT NULL AND actual_check_in < actual_check_out)),
-    CONSTRAINT CK_Boarding_Date CHECK (check_in_date < check_out_date)
+    ma_lich_hen  INT             CONSTRAINT PK_BoardingDetails PRIMARY KEY CONSTRAINT FK_BoardingDetails_ma_lich_hen REFERENCES dbo.LichHen(ma_lich_hen),
+    ma_phong         INT             NOT NULL CONSTRAINT FK_BoardingDetails_ma_phong REFERENCES dbo.PhongLuuTru(ma_phong),
+    ngay_nhan_phong   DATE            NOT NULL,
+    ngay_tra_phong  DATE            NOT NULL,
+    gia_moi_ngay_khi_dat DECIMAL(10,2) NOT NULL CHECK (gia_moi_ngay_khi_dat >= 0),
+    nhan_phong_thuc_te DATETIME2,
+    tra_phong_thuc_te DATETIME2,
+    CONSTRAINT CK_Boarding_Actual CHECK (tra_phong_thuc_te IS NULL OR
+        (nhan_phong_thuc_te IS NOT NULL AND nhan_phong_thuc_te < tra_phong_thuc_te)),
+    CONSTRAINT CK_Boarding_Date CHECK (ngay_nhan_phong < ngay_tra_phong)
 );
 
 -- ============== 12. PAYMENTS ==============
 -- Multiple immutable charge/refund attempts per appointment; settlement limits enforced below.
-CREATE TABLE dbo.Payments (
-    payment_id      INT IDENTITY(1,1) PRIMARY KEY,
-    appointment_id  INT             NOT NULL REFERENCES dbo.Appointments(appointment_id),
-    amount          DECIMAL(12,2)   NOT NULL CHECK (amount > 0),
-    method          VARCHAR(10)     NOT NULL CHECK (method IN ('CASH','ONLINE')),
-    status          VARCHAR(10)     NOT NULL DEFAULT 'PENDING'
-                    CHECK (status IN ('PENDING','PAID','FAILED')),
-    transaction_ref NVARCHAR(100),              -- mã giao dịch cổng thanh toán
-    paid_at         DATETIME2,
-    payment_key UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() UNIQUE,
-    payment_type VARCHAR(6) NOT NULL DEFAULT 'CHARGE' CHECK (payment_type IN ('CHARGE','REFUND')),
-    original_payment_id INT NULL REFERENCES dbo.Payments(payment_id),
+CREATE TABLE dbo.ThanhToan (
+    ma_thanh_toan      INT IDENTITY(1,1) CONSTRAINT PK_ThanhToan PRIMARY KEY,
+    ma_lich_hen  INT             NOT NULL CONSTRAINT FK_ThanhToan_ma_lich_hen REFERENCES dbo.LichHen(ma_lich_hen),
+    so_tien          DECIMAL(12,2)   NOT NULL CHECK (so_tien > 0),
+    phuong_thuc          VARCHAR(10)     NOT NULL CHECK (phuong_thuc IN ('CASH','ONLINE')),
+    trang_thai          VARCHAR(10)     NOT NULL DEFAULT 'PENDING'
+                    CHECK (trang_thai IN ('PENDING','PAID','FAILED')),
+    ma_tham_chieu_giao_dich NVARCHAR(100),              -- mã giao dịch cổng thanh toán
+    thanh_toan_luc         DATETIME2,
+    khoa_thanh_toan UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() CONSTRAINT UQ_ThanhToan_khoa_thanh_toan UNIQUE,
+    loai_thanh_toan VARCHAR(6) NOT NULL DEFAULT 'CHARGE' CHECK (loai_thanh_toan IN ('CHARGE','REFUND')),
+    ma_thanh_toan_goc INT NULL CONSTRAINT FK_ThanhToan_ma_thanh_toan_goc REFERENCES dbo.ThanhToan(ma_thanh_toan),
     CONSTRAINT CK_Payments_Refund CHECK (
-        (payment_type = 'CHARGE' AND original_payment_id IS NULL) OR
-        (payment_type = 'REFUND' AND original_payment_id IS NOT NULL)),
+        (loai_thanh_toan = 'CHARGE' AND ma_thanh_toan_goc IS NULL) OR
+        (loai_thanh_toan = 'REFUND' AND ma_thanh_toan_goc IS NOT NULL)),
     CONSTRAINT CK_Payments_PaidAt CHECK (
-        (status = 'PAID' AND paid_at IS NOT NULL) OR (status <> 'PAID' AND paid_at IS NULL)),
+        (trang_thai = 'PAID' AND thanh_toan_luc IS NOT NULL) OR (trang_thai <> 'PAID' AND thanh_toan_luc IS NULL)),
     CONSTRAINT CK_Payments_OnlineRef CHECK (
-        method <> 'ONLINE' OR (transaction_ref IS NOT NULL AND LEN(LTRIM(RTRIM(transaction_ref))) > 0))
+        phuong_thuc <> 'ONLINE' OR (ma_tham_chieu_giao_dich IS NOT NULL AND LEN(LTRIM(RTRIM(ma_tham_chieu_giao_dich))) > 0))
 );
 
 -- ============== 13. REVIEWS ==============
 CREATE TABLE dbo.Reviews (
-    review_id       INT IDENTITY(1,1) PRIMARY KEY,
-    appointment_id  INT             NOT NULL REFERENCES dbo.Appointments(appointment_id) UNIQUE,
-    customer_id     INT             NOT NULL REFERENCES dbo.Users(user_id),
-    CONSTRAINT FK_Reviews_AppointmentCustomer FOREIGN KEY (appointment_id, customer_id)
-        REFERENCES dbo.Appointments(appointment_id, customer_id),
-    rating          TINYINT         NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    comment         NVARCHAR(1000),
-    created_at      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
+    ma_danh_gia       INT IDENTITY(1,1) CONSTRAINT PK_Reviews PRIMARY KEY,
+    ma_lich_hen  INT             NOT NULL CONSTRAINT FK_Reviews_ma_lich_hen REFERENCES dbo.LichHen(ma_lich_hen) CONSTRAINT UQ_Reviews_ma_lich_hen UNIQUE,
+    ma_khach_hang     INT             NOT NULL CONSTRAINT FK_Reviews_ma_khach_hang REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+    CONSTRAINT FK_Reviews_LichHen_KhachHang FOREIGN KEY (ma_lich_hen, ma_khach_hang)
+        REFERENCES dbo.LichHen(ma_lich_hen, ma_khach_hang),
+    diem_danh_gia          TINYINT         NOT NULL CHECK (diem_danh_gia BETWEEN 1 AND 5),
+    nhan_xet         NVARCHAR(1000),
+    ngay_tao      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
 );
 
 -- ============== 14. NOTIFICATIONS ==============
-CREATE TABLE dbo.Notifications (
-    notification_id INT IDENTITY(1,1) PRIMARY KEY,
-    user_id         INT             NOT NULL REFERENCES dbo.Users(user_id),
-    appointment_id  INT             NULL REFERENCES dbo.Appointments(appointment_id),
-    type            VARCHAR(20)     NOT NULL
-                    CHECK (type IN ('REMINDER','CONFIRMATION','CANCELLATION','OTHER')),
-    channel         VARCHAR(10)     NOT NULL CHECK (channel IN ('EMAIL','SMS','PUSH')),
-    content         NVARCHAR(500),
-    status          VARCHAR(10)     NOT NULL DEFAULT 'PENDING'
-                    CHECK (status IN ('PENDING','SENT','FAILED')),
-    created_at      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
+CREATE TABLE dbo.ThongBao (
+    ma_thong_bao INT IDENTITY(1,1) CONSTRAINT PK_ThongBao PRIMARY KEY,
+    ma_tai_khoan         INT             NOT NULL CONSTRAINT FK_ThongBao_ma_tai_khoan REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+    ma_lich_hen  INT             NULL CONSTRAINT FK_ThongBao_ma_lich_hen REFERENCES dbo.LichHen(ma_lich_hen),
+    loai            VARCHAR(20)     NOT NULL
+                    CHECK (loai IN ('REMINDER','CONFIRMATION','CANCELLATION','OTHER')),
+    kenh         VARCHAR(10)     NOT NULL CHECK (kenh IN ('EMAIL','SMS','PUSH')),
+    noi_dung         NVARCHAR(500),
+    trang_thai          VARCHAR(10)     NOT NULL DEFAULT 'PENDING'
+                    CHECK (trang_thai IN ('PENDING','SENT','FAILED')),
+    ngay_tao      DATETIME2       NOT NULL DEFAULT SYSDATETIME()
 );
 
 -- ============== INDEXES GỢI Ý ==============
-CREATE INDEX IX_Pets_Owner ON dbo.Pets(owner_id);
-CREATE INDEX IX_Appointments_Customer ON dbo.Appointments(customer_id);
-CREATE INDEX IX_Appointments_Status ON dbo.Appointments(status);
-CREATE INDEX IX_ApptServices_Staff_Time ON dbo.AppointmentServices(staff_id, scheduled_start);
-CREATE INDEX IX_ApptServices_Appointment ON dbo.AppointmentServices(appointment_id);
-CREATE INDEX IX_Shifts_Staff_Date ON dbo.Shifts(staff_id, work_date);
-CREATE INDEX IX_Boarding_Room_Date ON dbo.BoardingDetails(room_id, check_in_date, check_out_date);
+CREATE INDEX IX_Pets_Owner ON dbo.ThuCung(ma_chu_so_huu);
+CREATE INDEX IX_Appointments_Customer ON dbo.LichHen(ma_khach_hang);
+CREATE INDEX IX_Appointments_Status ON dbo.LichHen(trang_thai);
+CREATE INDEX IX_ApptServices_Staff_Time ON dbo.ChiTietLichHen(ma_nhan_vien, bat_dau_du_kien);
+CREATE INDEX IX_ApptServices_Appointment ON dbo.ChiTietLichHen(ma_lich_hen);
+CREATE INDEX IX_Shifts_Staff_Date ON dbo.CaLamViec(ma_nhan_vien, ngay_lam_viec);
+CREATE INDEX IX_Boarding_Room_Date ON dbo.BoardingDetails(ma_phong, ngay_nhan_phong, ngay_tra_phong);
 
-ALTER TABLE dbo.Pets ADD CONSTRAINT UQ_Pets_Owner UNIQUE(pet_id, owner_id);
-ALTER TABLE dbo.Appointments ADD CONSTRAINT FK_Appointments_PetOwner
-    FOREIGN KEY(pet_id, customer_id) REFERENCES dbo.Pets(pet_id, owner_id);
-CREATE UNIQUE INDEX UX_Payments_TransactionRef ON dbo.Payments(transaction_ref) WHERE transaction_ref IS NOT NULL;
-CREATE INDEX IX_Payments_Appointment ON dbo.Payments(appointment_id, payment_type, status);
-CREATE INDEX IX_Appointments_Pet ON dbo.Appointments(pet_id, status);
+ALTER TABLE dbo.ThuCung ADD CONSTRAINT UQ_ThuCung_ChuSoHuu UNIQUE(ma_thu_cung, ma_chu_so_huu);
+ALTER TABLE dbo.LichHen ADD CONSTRAINT FK_LichHen_ThuCung_ChuSoHuu
+    FOREIGN KEY(ma_thu_cung, ma_khach_hang) REFERENCES dbo.ThuCung(ma_thu_cung, ma_chu_so_huu);
+CREATE UNIQUE INDEX UX_Payments_TransactionRef ON dbo.ThanhToan(ma_tham_chieu_giao_dich) WHERE ma_tham_chieu_giao_dich IS NOT NULL;
+CREATE INDEX IX_Payments_Appointment ON dbo.ThanhToan(ma_lich_hen, loai_thanh_toan, trang_thai);
+CREATE INDEX IX_Appointments_Pet ON dbo.LichHen(ma_thu_cung, trang_thai);
 GO
 CREATE TYPE dbo.ServiceBookingItems AS TABLE (
     service_id INT NOT NULL PRIMARY KEY,
@@ -270,195 +270,195 @@ BEGIN
     SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
     EXEC dbo.AcquirePetCareLock;
 
-    IF EXISTS (SELECT 1 FROM dbo.Pets p JOIN dbo.Users u ON u.user_id=p.owner_id WHERE u.role <> 'CUSTOMER')
-        THROW 51002, 'Pet owner must have CUSTOMER role.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.StaffSkills s JOIN dbo.Users u ON u.user_id=s.staff_id WHERE u.role <> 'STAFF')
-       OR EXISTS (SELECT 1 FROM dbo.Shifts s JOIN dbo.Users u ON u.user_id=s.staff_id WHERE u.role <> 'STAFF')
-        THROW 51003, 'Skills and shifts require STAFF role.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.Shifts a JOIN dbo.Shifts b ON a.staff_id=b.staff_id
-        AND a.work_date=b.work_date AND a.shift_id<b.shift_id
-        AND a.start_time<b.end_time AND b.start_time<a.end_time)
+    IF EXISTS (SELECT 1 FROM dbo.ThuCung p JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=p.ma_chu_so_huu WHERE u.vai_tro <> 'CUSTOMER')
+        THROW 51002, 'Pet owner must have CUSTOMER vai_tro.', 1;
+    IF EXISTS (SELECT 1 FROM dbo.KyNangNhanVien s JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=s.ma_nhan_vien WHERE u.vai_tro <> 'STAFF')
+       OR EXISTS (SELECT 1 FROM dbo.CaLamViec s JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=s.ma_nhan_vien WHERE u.vai_tro <> 'STAFF')
+        THROW 51003, 'Skills and shifts require STAFF vai_tro.', 1;
+    IF EXISTS (SELECT 1 FROM dbo.CaLamViec a JOIN dbo.CaLamViec b ON a.ma_nhan_vien=b.ma_nhan_vien
+        AND a.ngay_lam_viec=b.ngay_lam_viec AND a.ma_ca<b.ma_ca
+        AND a.gio_bat_dau<b.gio_ket_thuc AND b.gio_bat_dau<a.gio_ket_thuc)
         THROW 51004, 'Staff shifts overlap.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.AppointmentServices s JOIN dbo.Appointments a ON a.appointment_id=s.appointment_id
-        WHERE a.appointment_type <> 'SERVICE')
-       OR EXISTS (SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.Appointments a ON a.appointment_id=b.appointment_id
-        WHERE a.appointment_type <> 'BOARDING')
-        THROW 51005, 'Detail table does not match appointment type.', 1;
+    IF EXISTS (SELECT 1 FROM dbo.ChiTietLichHen s JOIN dbo.LichHen a ON a.ma_lich_hen=s.ma_lich_hen
+        WHERE a.loai_lich_hen <> 'SERVICE')
+       OR EXISTS (SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.LichHen a ON a.ma_lich_hen=b.ma_lich_hen
+        WHERE a.loai_lich_hen <> 'BOARDING')
+        THROW 51005, 'Detail table does not match appointment loai.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.Appointments a WHERE a.status <> 'DRAFT' AND
-        ((a.appointment_type='SERVICE' AND NOT EXISTS
-            (SELECT 1 FROM dbo.AppointmentServices s WHERE s.appointment_id=a.appointment_id)) OR
-         (a.appointment_type='BOARDING' AND NOT EXISTS
-            (SELECT 1 FROM dbo.BoardingDetails b WHERE b.appointment_id=a.appointment_id))))
+    IF EXISTS (SELECT 1 FROM dbo.LichHen a WHERE a.trang_thai <> 'DRAFT' AND
+        ((a.loai_lich_hen='SERVICE' AND NOT EXISTS
+            (SELECT 1 FROM dbo.ChiTietLichHen s WHERE s.ma_lich_hen=a.ma_lich_hen)) OR
+         (a.loai_lich_hen='BOARDING' AND NOT EXISTS
+            (SELECT 1 FROM dbo.BoardingDetails b WHERE b.ma_lich_hen=a.ma_lich_hen))))
         THROW 51006, 'Published appointment requires its details.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.Appointments a WHERE a.status <> 'DRAFT' AND a.subtotal_amount <>
-        CASE WHEN a.appointment_type='BOARDING' THEN
-            (SELECT CONVERT(DECIMAL(12,2), DATEDIFF(DAY,b.check_in_date,b.check_out_date)*b.daily_rate_at_booking)
-             FROM dbo.BoardingDetails b WHERE b.appointment_id=a.appointment_id)
-        WHEN a.combo_id IS NOT NULL THEN a.combo_price_at_booking
-        ELSE (SELECT SUM(s.price_at_booking) FROM dbo.AppointmentServices s WHERE s.appointment_id=a.appointment_id) END)
+    IF EXISTS (SELECT 1 FROM dbo.LichHen a WHERE a.trang_thai <> 'DRAFT' AND a.tien_tam_tinh <>
+        CASE WHEN a.loai_lich_hen='BOARDING' THEN
+            (SELECT CONVERT(DECIMAL(12,2), DATEDIFF(DAY,b.ngay_nhan_phong,b.ngay_tra_phong)*b.gia_moi_ngay_khi_dat)
+             FROM dbo.BoardingDetails b WHERE b.ma_lich_hen=a.ma_lich_hen)
+        WHEN a.ma_goi_dich_vu IS NOT NULL THEN a.gia_goi_khi_dat
+        ELSE (SELECT SUM(s.gia_khi_dat) FROM dbo.ChiTietLichHen s WHERE s.ma_lich_hen=a.ma_lich_hen) END)
         THROW 51007, 'Subtotal must match the immutable booking quote.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.Appointments a JOIN dbo.Users u ON u.user_id=a.customer_id
-        WHERE a.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND u.is_active=0)
+    IF EXISTS (SELECT 1 FROM dbo.LichHen a JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=a.ma_khach_hang
+        WHERE a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND u.dang_hoat_dong=0)
         THROW 51008, 'Active appointments require an active customer.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.AppointmentServices s JOIN dbo.Appointments a ON a.appointment_id=s.appointment_id
-        JOIN dbo.Users u ON u.user_id=s.staff_id
-        WHERE a.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND s.line_status <> 'CANCELLED' AND
-        (u.is_active=0 OR CONVERT(DATE,s.scheduled_start)<>CONVERT(DATE,s.scheduled_end) OR
-         NOT EXISTS (SELECT 1 FROM dbo.Shifts h WHERE h.staff_id=s.staff_id
-             AND h.work_date=CONVERT(DATE,s.scheduled_start)
-             AND h.start_time<=CONVERT(TIME,s.scheduled_start) AND h.end_time>=CONVERT(TIME,s.scheduled_end)) OR
-         NOT EXISTS (SELECT 1 FROM dbo.BusinessHours h
-             WHERE h.day_of_week=((DATEDIFF(DAY,CONVERT(DATE,'19000107',112),CONVERT(DATE,s.scheduled_start))%7)+7)%7
-             AND h.is_closed=0 AND h.open_time<=CONVERT(TIME,s.scheduled_start)
-             AND h.close_time>=CONVERT(TIME,s.scheduled_end))))
+    IF EXISTS (SELECT 1 FROM dbo.ChiTietLichHen s JOIN dbo.LichHen a ON a.ma_lich_hen=s.ma_lich_hen
+        JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=s.ma_nhan_vien
+        WHERE a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND s.trang_thai_chi_tiet <> 'CANCELLED' AND
+        (u.dang_hoat_dong=0 OR CONVERT(DATE,s.bat_dau_du_kien)<>CONVERT(DATE,s.ket_thuc_du_kien) OR
+         NOT EXISTS (SELECT 1 FROM dbo.CaLamViec h WHERE h.ma_nhan_vien=s.ma_nhan_vien
+             AND h.ngay_lam_viec=CONVERT(DATE,s.bat_dau_du_kien)
+             AND h.gio_bat_dau<=CONVERT(TIME,s.bat_dau_du_kien) AND h.gio_ket_thuc>=CONVERT(TIME,s.ket_thuc_du_kien)) OR
+         NOT EXISTS (SELECT 1 FROM dbo.GioMoCua h
+             WHERE h.thu_trong_tuan=((DATEDIFF(DAY,CONVERT(DATE,'19000107',112),CONVERT(DATE,s.bat_dau_du_kien))%7)+7)%7
+             AND h.da_dong_cua=0 AND h.gio_mo_cua<=CONVERT(TIME,s.bat_dau_du_kien)
+             AND h.gio_dong_cua>=CONVERT(TIME,s.ket_thuc_du_kien))))
         THROW 51009, 'Service must fit an active staff shift and business hours on one day.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.AppointmentServices x JOIN dbo.Appointments ax ON ax.appointment_id=x.appointment_id
-        JOIN dbo.AppointmentServices y ON
-          (x.appointment_id<y.appointment_id OR (x.appointment_id=y.appointment_id AND x.service_id<y.service_id))
-          AND x.scheduled_start<y.scheduled_end AND y.scheduled_start<x.scheduled_end
-        JOIN dbo.Appointments ay ON ay.appointment_id=y.appointment_id
-        WHERE ax.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
-          AND ay.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
-          AND x.line_status<>'CANCELLED' AND y.line_status<>'CANCELLED'
-          AND (x.staff_id=y.staff_id OR ax.pet_id=ay.pet_id))
+    IF EXISTS (SELECT 1 FROM dbo.ChiTietLichHen x JOIN dbo.LichHen ax ON ax.ma_lich_hen=x.ma_lich_hen
+        JOIN dbo.ChiTietLichHen y ON
+          (x.ma_lich_hen<y.ma_lich_hen OR (x.ma_lich_hen=y.ma_lich_hen AND x.ma_dich_vu<y.ma_dich_vu))
+          AND x.bat_dau_du_kien<y.ket_thuc_du_kien AND y.bat_dau_du_kien<x.ket_thuc_du_kien
+        JOIN dbo.LichHen ay ON ay.ma_lich_hen=y.ma_lich_hen
+        WHERE ax.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+          AND ay.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+          AND x.trang_thai_chi_tiet<>'CANCELLED' AND y.trang_thai_chi_tiet<>'CANCELLED'
+          AND (x.ma_nhan_vien=y.ma_nhan_vien OR ax.ma_thu_cung=ay.ma_thu_cung))
         THROW 51010, 'Staff or pet already has an overlapping service.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.Appointments a ON a.appointment_id=b.appointment_id
-        JOIN dbo.Rooms r ON r.room_id=b.room_id
-        WHERE a.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND r.status='MAINTENANCE')
+    IF EXISTS (SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.LichHen a ON a.ma_lich_hen=b.ma_lich_hen
+        JOIN dbo.PhongLuuTru r ON r.ma_phong=b.ma_phong
+        WHERE a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND r.trang_thai='MAINTENANCE')
         THROW 51011, 'Room under maintenance has an active booking.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.BoardingDetails x JOIN dbo.Appointments ax ON ax.appointment_id=x.appointment_id
-        JOIN dbo.BoardingDetails y ON x.appointment_id<y.appointment_id
-          AND x.check_in_date<y.check_out_date AND y.check_in_date<x.check_out_date
-        JOIN dbo.Appointments ay ON ay.appointment_id=y.appointment_id
-        WHERE ax.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
-          AND ay.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
-          AND (x.room_id=y.room_id OR ax.pet_id=ay.pet_id))
+    IF EXISTS (SELECT 1 FROM dbo.BoardingDetails x JOIN dbo.LichHen ax ON ax.ma_lich_hen=x.ma_lich_hen
+        JOIN dbo.BoardingDetails y ON x.ma_lich_hen<y.ma_lich_hen
+          AND x.ngay_nhan_phong<y.ngay_tra_phong AND y.ngay_nhan_phong<x.ngay_tra_phong
+        JOIN dbo.LichHen ay ON ay.ma_lich_hen=y.ma_lich_hen
+        WHERE ax.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+          AND ay.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+          AND (x.ma_phong=y.ma_phong OR ax.ma_thu_cung=ay.ma_thu_cung))
         THROW 51012, 'Room or pet already has an overlapping stay.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.Appointments ab ON ab.appointment_id=b.appointment_id
-        JOIN dbo.Appointments a ON a.pet_id=ab.pet_id
-        JOIN dbo.AppointmentServices s ON s.appointment_id=a.appointment_id
-        WHERE ab.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
-          AND a.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND s.line_status<>'CANCELLED'
-          AND s.scheduled_start<CONVERT(DATETIME2,b.check_out_date)
-          AND s.scheduled_end>CONVERT(DATETIME2,b.check_in_date))
+    IF EXISTS (SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.LichHen ab ON ab.ma_lich_hen=b.ma_lich_hen
+        JOIN dbo.LichHen a ON a.ma_thu_cung=ab.ma_thu_cung
+        JOIN dbo.ChiTietLichHen s ON s.ma_lich_hen=a.ma_lich_hen
+        WHERE ab.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+          AND a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') AND s.trang_thai_chi_tiet<>'CANCELLED'
+          AND s.bat_dau_du_kien<CONVERT(DATETIME2,b.ngay_tra_phong)
+          AND s.ket_thuc_du_kien>CONVERT(DATETIME2,b.ngay_nhan_phong))
         THROW 51013, 'Pet has overlapping service and boarding appointments.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.Appointments a WHERE a.status='COMPLETED' AND
-         ((a.appointment_type='SERVICE' AND EXISTS (SELECT 1 FROM dbo.AppointmentServices s
-             WHERE s.appointment_id=a.appointment_id AND s.line_status NOT IN ('COMPLETED','CANCELLED'))) OR
-          (a.appointment_type='BOARDING' AND EXISTS (SELECT 1 FROM dbo.BoardingDetails b
-             WHERE b.appointment_id=a.appointment_id AND (b.actual_check_in IS NULL OR b.actual_check_out IS NULL)))))
+    IF EXISTS (SELECT 1 FROM dbo.LichHen a WHERE a.trang_thai='COMPLETED' AND
+         ((a.loai_lich_hen='SERVICE' AND EXISTS (SELECT 1 FROM dbo.ChiTietLichHen s
+             WHERE s.ma_lich_hen=a.ma_lich_hen AND s.trang_thai_chi_tiet NOT IN ('COMPLETED','CANCELLED'))) OR
+          (a.loai_lich_hen='BOARDING' AND EXISTS (SELECT 1 FROM dbo.BoardingDetails b
+             WHERE b.ma_lich_hen=a.ma_lich_hen AND (b.nhan_phong_thuc_te IS NULL OR b.tra_phong_thuc_te IS NULL)))))
         THROW 51014, 'Complete service lines or record boarding check-out first.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.Reviews r JOIN dbo.Appointments a ON a.appointment_id=r.appointment_id
-        WHERE a.status<>'COMPLETED')
+    IF EXISTS (SELECT 1 FROM dbo.Reviews r JOIN dbo.LichHen a ON a.ma_lich_hen=r.ma_lich_hen
+        WHERE a.trang_thai<>'COMPLETED')
         THROW 51015, 'Only completed appointments can be reviewed.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.Payments p JOIN dbo.Appointments a ON a.appointment_id=p.appointment_id
-        WHERE p.payment_type='CHARGE' AND a.status='DRAFT')
+    IF EXISTS (SELECT 1 FROM dbo.ThanhToan p JOIN dbo.LichHen a ON a.ma_lich_hen=p.ma_lich_hen
+        WHERE p.loai_thanh_toan='CHARGE' AND a.trang_thai='DRAFT')
         THROW 51016, 'Cannot charge a draft appointment.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.Payments p LEFT JOIN dbo.Payments original ON original.payment_id=p.original_payment_id
-        WHERE p.payment_type='REFUND' AND
-        (original.payment_id IS NULL OR original.payment_type<>'CHARGE' OR original.status<>'PAID'
-         OR original.appointment_id<>p.appointment_id OR original.method<>p.method OR p.amount>original.amount))
-        THROW 51017, 'Refund must reference a paid charge of the same appointment and method.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.Payments p JOIN dbo.Appointments a ON a.appointment_id=p.appointment_id
-        WHERE p.payment_type='CHARGE' AND p.status IN ('PENDING','PAID')
-        GROUP BY p.appointment_id,a.total_amount HAVING SUM(p.amount)>a.total_amount)
+    IF EXISTS (SELECT 1 FROM dbo.ThanhToan p LEFT JOIN dbo.ThanhToan original ON original.ma_thanh_toan=p.ma_thanh_toan_goc
+        WHERE p.loai_thanh_toan='REFUND' AND
+        (original.ma_thanh_toan IS NULL OR original.loai_thanh_toan<>'CHARGE' OR original.trang_thai<>'PAID'
+         OR original.ma_lich_hen<>p.ma_lich_hen OR original.phuong_thuc<>p.phuong_thuc OR p.so_tien>original.so_tien))
+        THROW 51017, 'Refund must reference a paid charge of the same appointment and phuong_thuc.', 1;
+    IF EXISTS (SELECT 1 FROM dbo.ThanhToan p JOIN dbo.LichHen a ON a.ma_lich_hen=p.ma_lich_hen
+        WHERE p.loai_thanh_toan='CHARGE' AND p.trang_thai IN ('PENDING','PAID')
+        GROUP BY p.ma_lich_hen,a.tong_tien HAVING SUM(p.so_tien)>a.tong_tien)
         THROW 51018, 'Reserved or captured charges exceed the appointment total.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.Payments r JOIN dbo.Payments p ON p.payment_id=r.original_payment_id
-        WHERE r.payment_type='REFUND' AND r.status IN ('PENDING','PAID')
-        GROUP BY r.original_payment_id,p.amount HAVING SUM(r.amount)>p.amount)
+    IF EXISTS (SELECT 1 FROM dbo.ThanhToan r JOIN dbo.ThanhToan p ON p.ma_thanh_toan=r.ma_thanh_toan_goc
+        WHERE r.loai_thanh_toan='REFUND' AND r.trang_thai IN ('PENDING','PAID')
+        GROUP BY r.ma_thanh_toan_goc,p.so_tien HAVING SUM(r.so_tien)>p.so_tien)
         THROW 51019, 'Reserved or settled refunds exceed the original captured charge.', 1;
 END;
 GO
-CREATE TRIGGER dbo.TR_Appointments_Integrity ON dbo.Appointments AFTER INSERT, UPDATE, DELETE
+CREATE TRIGGER dbo.TR_Appointments_Integrity ON dbo.LichHen AFTER INSERT, UPDATE, DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
     IF TRIGGER_NESTLEVEL(OBJECT_ID('dbo.TR_Appointments_Integrity'),'AFTER','DML')>1 RETURN;
-    IF EXISTS (SELECT 1 FROM deleted d LEFT JOIN inserted i ON i.appointment_id=d.appointment_id
-        WHERE i.appointment_id IS NULL AND d.status<>'DRAFT')
+    IF EXISTS (SELECT 1 FROM deleted d LEFT JOIN inserted i ON i.ma_lich_hen=d.ma_lich_hen
+        WHERE i.ma_lich_hen IS NULL AND d.trang_thai<>'DRAFT')
         THROW 51020, 'Published appointments cannot be deleted.', 1;
-    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.appointment_id=i.appointment_id
-        WHERE d.status<>'DRAFT' AND (i.customer_id<>d.customer_id OR i.pet_id<>d.pet_id
-        OR i.appointment_type<>d.appointment_type OR ISNULL(i.combo_id,-1)<>ISNULL(d.combo_id,-1)
-        OR ISNULL(i.combo_price_at_booking,-1)<>ISNULL(d.combo_price_at_booking,-1)
-        OR i.subtotal_amount<>d.subtotal_amount OR i.adjustment_amount<>d.adjustment_amount))
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.ma_lich_hen=i.ma_lich_hen
+        WHERE d.trang_thai<>'DRAFT' AND (i.ma_khach_hang<>d.ma_khach_hang OR i.ma_thu_cung<>d.ma_thu_cung
+        OR i.loai_lich_hen<>d.loai_lich_hen OR ISNULL(i.ma_goi_dich_vu,-1)<>ISNULL(d.ma_goi_dich_vu,-1)
+        OR ISNULL(i.gia_goi_khi_dat,-1)<>ISNULL(d.gia_goi_khi_dat,-1)
+        OR i.tien_tam_tinh<>d.tien_tam_tinh OR i.tien_dieu_chinh<>d.tien_dieu_chinh))
         THROW 51021, 'Published booking identity and quote are immutable; cancel and rebook.', 1;
-    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.appointment_id=i.appointment_id
-        WHERE i.status<>d.status AND NOT (
-            (d.status='DRAFT' AND i.status='PENDING') OR
-            (d.status='PENDING' AND i.status IN ('CONFIRMED','CANCELLED','NO_SHOW')) OR
-            (d.status='CONFIRMED' AND i.status IN ('CHECKED_IN','CANCELLED','NO_SHOW')) OR
-            (d.status='CHECKED_IN' AND i.status IN ('IN_PROGRESS','COMPLETED','CANCELLED')) OR
-            (d.status='IN_PROGRESS' AND i.status IN ('COMPLETED','CANCELLED'))))
-        THROW 51022, 'Invalid appointment status transition.', 1;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.ma_lich_hen=i.ma_lich_hen
+        WHERE i.trang_thai<>d.trang_thai AND NOT (
+            (d.trang_thai='DRAFT' AND i.trang_thai='PENDING') OR
+            (d.trang_thai='PENDING' AND i.trang_thai IN ('CONFIRMED','CANCELLED','NO_SHOW')) OR
+            (d.trang_thai='CONFIRMED' AND i.trang_thai IN ('CHECKED_IN','CANCELLED','NO_SHOW')) OR
+            (d.trang_thai='CHECKED_IN' AND i.trang_thai IN ('IN_PROGRESS','COMPLETED','CANCELLED')) OR
+            (d.trang_thai='IN_PROGRESS' AND i.trang_thai IN ('COMPLETED','CANCELLED'))))
+        THROW 51022, 'Invalid appointment trang_thai transition.', 1;
     -- Check membership once when the quote is frozen. Later catalog changes do not rewrite history.
-    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.appointment_id=i.appointment_id
-        WHERE d.status='DRAFT' AND i.status='PENDING' AND i.combo_id IS NOT NULL AND
-        (EXISTS (SELECT cs.service_id FROM dbo.ComboServices cs WHERE cs.combo_id=i.combo_id
-                 EXCEPT SELECT s.service_id FROM dbo.AppointmentServices s WHERE s.appointment_id=i.appointment_id)
-         OR EXISTS (SELECT s.service_id FROM dbo.AppointmentServices s WHERE s.appointment_id=i.appointment_id
-                    EXCEPT SELECT cs.service_id FROM dbo.ComboServices cs WHERE cs.combo_id=i.combo_id)))
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.ma_lich_hen=i.ma_lich_hen
+        WHERE d.trang_thai='DRAFT' AND i.trang_thai='PENDING' AND i.ma_goi_dich_vu IS NOT NULL AND
+        (EXISTS (SELECT cs.ma_dich_vu FROM dbo.ChiTietGoiDichVu cs WHERE cs.ma_goi_dich_vu=i.ma_goi_dich_vu
+                 EXCEPT SELECT s.ma_dich_vu FROM dbo.ChiTietLichHen s WHERE s.ma_lich_hen=i.ma_lich_hen)
+         OR EXISTS (SELECT s.ma_dich_vu FROM dbo.ChiTietLichHen s WHERE s.ma_lich_hen=i.ma_lich_hen
+                    EXCEPT SELECT cs.ma_dich_vu FROM dbo.ChiTietGoiDichVu cs WHERE cs.ma_goi_dich_vu=i.ma_goi_dich_vu)))
         THROW 51023, 'Booked service set must exactly match the combo.', 1;
     EXEC dbo.AssertPetCareIntegrity;
-    UPDATE a SET updated_at=SYSDATETIME() FROM dbo.Appointments a JOIN inserted i ON i.appointment_id=a.appointment_id;
+    UPDATE a SET cap_nhat_luc=SYSDATETIME() FROM dbo.LichHen a JOIN inserted i ON i.ma_lich_hen=a.ma_lich_hen;
 END;
 GO
-CREATE TRIGGER dbo.TR_AppointmentServices_Integrity ON dbo.AppointmentServices AFTER INSERT, UPDATE, DELETE
+CREATE TRIGGER dbo.TR_AppointmentServices_Integrity ON dbo.ChiTietLichHen AFTER INSERT, UPDATE, DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
     IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN deleted d
-        ON d.appointment_id=i.appointment_id AND d.service_id=i.service_id
-        JOIN dbo.Appointments a ON a.appointment_id=i.appointment_id
-        WHERE a.status<>'DRAFT' AND (d.appointment_id IS NULL OR i.staff_id<>d.staff_id
-        OR i.scheduled_start<>d.scheduled_start OR i.scheduled_end<>d.scheduled_end OR i.price_at_booking<>d.price_at_booking))
+        ON d.ma_lich_hen=i.ma_lich_hen AND d.ma_dich_vu=i.ma_dich_vu
+        JOIN dbo.LichHen a ON a.ma_lich_hen=i.ma_lich_hen
+        WHERE a.trang_thai<>'DRAFT' AND (d.ma_lich_hen IS NULL OR i.ma_nhan_vien<>d.ma_nhan_vien
+        OR i.bat_dau_du_kien<>d.bat_dau_du_kien OR i.ket_thuc_du_kien<>d.ket_thuc_du_kien OR i.gia_khi_dat<>d.gia_khi_dat))
        OR EXISTS (SELECT 1 FROM deleted d LEFT JOIN inserted i
-        ON d.appointment_id=i.appointment_id AND d.service_id=i.service_id
-        JOIN dbo.Appointments a ON a.appointment_id=d.appointment_id
-        WHERE a.status<>'DRAFT' AND i.appointment_id IS NULL)
-        THROW 51024, 'Published service identity, time and price cannot change.', 1;
+        ON d.ma_lich_hen=i.ma_lich_hen AND d.ma_dich_vu=i.ma_dich_vu
+        JOIN dbo.LichHen a ON a.ma_lich_hen=d.ma_lich_hen
+        WHERE a.trang_thai<>'DRAFT' AND i.ma_lich_hen IS NULL)
+        THROW 51024, 'Published service identity, time and gia cannot change.', 1;
     EXEC dbo.AssertPetCareIntegrity;
-    UPDATE a SET updated_at=SYSDATETIME() FROM dbo.Appointments a WHERE a.appointment_id IN
-        (SELECT appointment_id FROM inserted UNION SELECT appointment_id FROM deleted);
+    UPDATE a SET cap_nhat_luc=SYSDATETIME() FROM dbo.LichHen a WHERE a.ma_lich_hen IN
+        (SELECT ma_lich_hen FROM inserted UNION SELECT ma_lich_hen FROM deleted);
 END;
 GO
 CREATE TRIGGER dbo.TR_BoardingDetails_Integrity ON dbo.BoardingDetails AFTER INSERT, UPDATE, DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN deleted d ON d.appointment_id=i.appointment_id
-        JOIN dbo.Appointments a ON a.appointment_id=i.appointment_id WHERE a.status<>'DRAFT' AND
-        (d.appointment_id IS NULL OR i.room_id<>d.room_id OR i.check_in_date<>d.check_in_date
-         OR i.check_out_date<>d.check_out_date OR i.daily_rate_at_booking<>d.daily_rate_at_booking))
-       OR EXISTS (SELECT 1 FROM deleted d LEFT JOIN inserted i ON i.appointment_id=d.appointment_id
-        JOIN dbo.Appointments a ON a.appointment_id=d.appointment_id
-        WHERE a.status<>'DRAFT' AND i.appointment_id IS NULL)
+    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN deleted d ON d.ma_lich_hen=i.ma_lich_hen
+        JOIN dbo.LichHen a ON a.ma_lich_hen=i.ma_lich_hen WHERE a.trang_thai<>'DRAFT' AND
+        (d.ma_lich_hen IS NULL OR i.ma_phong<>d.ma_phong OR i.ngay_nhan_phong<>d.ngay_nhan_phong
+         OR i.ngay_tra_phong<>d.ngay_tra_phong OR i.gia_moi_ngay_khi_dat<>d.gia_moi_ngay_khi_dat))
+       OR EXISTS (SELECT 1 FROM deleted d LEFT JOIN inserted i ON i.ma_lich_hen=d.ma_lich_hen
+        JOIN dbo.LichHen a ON a.ma_lich_hen=d.ma_lich_hen
+        WHERE a.trang_thai<>'DRAFT' AND i.ma_lich_hen IS NULL)
         THROW 51025, 'Published room, dates and rate cannot change.', 1;
     EXEC dbo.AssertPetCareIntegrity;
-    UPDATE a SET updated_at=SYSDATETIME() FROM dbo.Appointments a WHERE a.appointment_id IN
-        (SELECT appointment_id FROM inserted UNION SELECT appointment_id FROM deleted);
+    UPDATE a SET cap_nhat_luc=SYSDATETIME() FROM dbo.LichHen a WHERE a.ma_lich_hen IN
+        (SELECT ma_lich_hen FROM inserted UNION SELECT ma_lich_hen FROM deleted);
 END;
 GO
-CREATE TRIGGER dbo.TR_Payments_Integrity ON dbo.Payments AFTER INSERT, UPDATE, DELETE
+CREATE TRIGGER dbo.TR_Payments_Integrity ON dbo.ThanhToan AFTER INSERT, UPDATE, DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM deleted d LEFT JOIN inserted i ON i.payment_id=d.payment_id
-        WHERE i.payment_id IS NULL OR i.appointment_id<>d.appointment_id OR i.amount<>d.amount
-        OR i.method<>d.method OR i.payment_key<>d.payment_key OR i.payment_type<>d.payment_type
-        OR ISNULL(i.original_payment_id,-1)<>ISNULL(d.original_payment_id,-1)
-        OR ISNULL(i.transaction_ref,N'')<>ISNULL(d.transaction_ref,N'')
-        OR (d.status<>'PENDING' AND i.status<>d.status)
-        OR (d.paid_at IS NOT NULL AND (i.paid_at IS NULL OR i.paid_at<>d.paid_at)))
+    IF EXISTS (SELECT 1 FROM deleted d LEFT JOIN inserted i ON i.ma_thanh_toan=d.ma_thanh_toan
+        WHERE i.ma_thanh_toan IS NULL OR i.ma_lich_hen<>d.ma_lich_hen OR i.so_tien<>d.so_tien
+        OR i.phuong_thuc<>d.phuong_thuc OR i.khoa_thanh_toan<>d.khoa_thanh_toan OR i.loai_thanh_toan<>d.loai_thanh_toan
+        OR ISNULL(i.ma_thanh_toan_goc,-1)<>ISNULL(d.ma_thanh_toan_goc,-1)
+        OR ISNULL(i.ma_tham_chieu_giao_dich,N'')<>ISNULL(d.ma_tham_chieu_giao_dich,N'')
+        OR (d.trang_thai<>'PENDING' AND i.trang_thai<>d.trang_thai)
+        OR (d.thanh_toan_luc IS NOT NULL AND (i.thanh_toan_luc IS NULL OR i.thanh_toan_luc<>d.thanh_toan_luc)))
         THROW 51026, 'Payment identity is immutable; settled/failed attempts cannot be rewritten.', 1;
     EXEC dbo.AssertPetCareIntegrity;
 END;
@@ -466,7 +466,7 @@ GO
 -- Master-data changes must not invalidate existing active appointments.
 DECLARE @table SYSNAME, @ddl NVARCHAR(MAX);
 DECLARE validation_tables CURSOR LOCAL FAST_FORWARD FOR
-    SELECT name FROM (VALUES ('Users'),('Pets'),('StaffSkills'),('Shifts'),('BusinessHours'),('Rooms'),('Reviews')) t(name);
+    SELECT ten FROM (VALUES ('TaiKhoan'),('ThuCung'),('KyNangNhanVien'),('CaLamViec'),('GioMoCua'),('PhongLuuTru'),('Reviews')) t(ten);
 OPEN validation_tables;
 FETCH NEXT FROM validation_tables INTO @table;
 WHILE @@FETCH_STATUS=0
@@ -502,35 +502,35 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF NOT EXISTS (SELECT 1 FROM @items) OR (SELECT COUNT(*) FROM @items)>100
             THROW 51030, 'Supply between 1 and 100 distinct services.', 1;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Pets p JOIN dbo.Users u ON u.user_id=p.owner_id
-            WHERE p.pet_id=@pet_id AND p.owner_id=@customer_id AND u.role='CUSTOMER' AND u.is_active=1)
+        IF NOT EXISTS (SELECT 1 FROM dbo.ThuCung p JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=p.ma_chu_so_huu
+            WHERE p.ma_thu_cung=@pet_id AND p.ma_chu_so_huu=@customer_id AND u.vai_tro='CUSTOMER' AND u.dang_hoat_dong=1)
             THROW 51031, 'Pet must belong to an active customer.', 1;
-        IF EXISTS (SELECT 1 FROM @items i LEFT JOIN dbo.Services s ON s.service_id=i.service_id
-            LEFT JOIN dbo.StaffSkills k ON k.service_id=i.service_id AND k.staff_id=i.staff_id
-            LEFT JOIN dbo.Users u ON u.user_id=i.staff_id
-            WHERE s.service_id IS NULL OR s.is_active=0 OR s.category='BOARDING' OR k.staff_id IS NULL
-                OR u.role<>'STAFF' OR u.is_active=0
-                OR i.scheduled_end<>DATEADD(MINUTE,s.duration_minutes,i.scheduled_start))
+        IF EXISTS (SELECT 1 FROM @items i LEFT JOIN dbo.DichVu s ON s.ma_dich_vu=i.service_id
+            LEFT JOIN dbo.KyNangNhanVien k ON k.ma_dich_vu=i.service_id AND k.ma_nhan_vien=i.staff_id
+            LEFT JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=i.staff_id
+            WHERE s.ma_dich_vu IS NULL OR s.dang_hoat_dong=0 OR s.nhom_dich_vu='BOARDING' OR k.ma_nhan_vien IS NULL
+                OR u.vai_tro<>'STAFF' OR u.dang_hoat_dong=0
+                OR i.scheduled_end<>DATEADD(MINUTE,s.thoi_luong_phut,i.scheduled_start))
             THROW 51032, 'Invalid service, staff skill or configured service duration.', 1;
         DECLARE @combo_price DECIMAL(10,2)=NULL, @subtotal DECIMAL(12,2);
         IF @combo_id IS NOT NULL
         BEGIN
-            SELECT @combo_price=price FROM dbo.Combos WHERE combo_id=@combo_id AND is_active=1;
+            SELECT @combo_price=gia FROM dbo.GoiDichVu WHERE ma_goi_dich_vu=@combo_id AND dang_hoat_dong=1;
             IF @combo_price IS NULL THROW 51033, 'Combo is missing or inactive.', 1;
-            IF EXISTS (SELECT service_id FROM dbo.ComboServices WHERE combo_id=@combo_id EXCEPT SELECT service_id FROM @items)
-                OR EXISTS (SELECT service_id FROM @items EXCEPT SELECT service_id FROM dbo.ComboServices WHERE combo_id=@combo_id)
+            IF EXISTS (SELECT ma_dich_vu FROM dbo.ChiTietGoiDichVu WHERE ma_goi_dich_vu=@combo_id EXCEPT SELECT service_id FROM @items)
+                OR EXISTS (SELECT service_id FROM @items EXCEPT SELECT ma_dich_vu FROM dbo.ChiTietGoiDichVu WHERE ma_goi_dich_vu=@combo_id)
                 THROW 51023, 'Booked service set must exactly match the combo.', 1;
             SET @subtotal=@combo_price;
         END
         ELSE
-            SELECT @subtotal=SUM(CONVERT(DECIMAL(12,2),s.price)) FROM @items i JOIN dbo.Services s ON s.service_id=i.service_id;
-        INSERT dbo.Appointments(customer_id,pet_id,appointment_type,combo_id,status,subtotal_amount,combo_price_at_booking)
+            SELECT @subtotal=SUM(CONVERT(DECIMAL(12,2),s.gia)) FROM @items i JOIN dbo.DichVu s ON s.ma_dich_vu=i.service_id;
+        INSERT dbo.LichHen(ma_khach_hang,ma_thu_cung,loai_lich_hen,ma_goi_dich_vu,trang_thai,tien_tam_tinh,gia_goi_khi_dat)
             VALUES(@customer_id,@pet_id,'SERVICE',@combo_id,'DRAFT',@subtotal,@combo_price);
         SET @appointment_id=CONVERT(INT,SCOPE_IDENTITY());
-        INSERT dbo.AppointmentServices(appointment_id,service_id,staff_id,scheduled_start,scheduled_end,price_at_booking)
-            SELECT @appointment_id,i.service_id,i.staff_id,i.scheduled_start,i.scheduled_end,s.price
-            FROM @items i JOIN dbo.Services s ON s.service_id=i.service_id;
-        UPDATE dbo.Appointments SET status='PENDING' WHERE appointment_id=@appointment_id;
+        INSERT dbo.ChiTietLichHen(ma_lich_hen,ma_dich_vu,ma_nhan_vien,bat_dau_du_kien,ket_thuc_du_kien,gia_khi_dat)
+            SELECT @appointment_id,i.service_id,i.staff_id,i.scheduled_start,i.scheduled_end,s.gia
+            FROM @items i JOIN dbo.DichVu s ON s.ma_dich_vu=i.service_id;
+        UPDATE dbo.LichHen SET trang_thai='PENDING' WHERE ma_lich_hen=@appointment_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -563,18 +563,18 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF @check_in_date IS NULL OR @check_out_date IS NULL OR @check_in_date>=@check_out_date
             THROW 51034, 'Check-out must be after check-in.', 1;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Pets p JOIN dbo.Users u ON u.user_id=p.owner_id
-            WHERE p.pet_id=@pet_id AND p.owner_id=@customer_id AND u.role='CUSTOMER' AND u.is_active=1)
+        IF NOT EXISTS (SELECT 1 FROM dbo.ThuCung p JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=p.ma_chu_so_huu
+            WHERE p.ma_thu_cung=@pet_id AND p.ma_chu_so_huu=@customer_id AND u.vai_tro='CUSTOMER' AND u.dang_hoat_dong=1)
             THROW 51031, 'Pet must belong to an active customer.', 1;
         DECLARE @rate DECIMAL(10,2);
-        SELECT @rate=daily_rate FROM dbo.Rooms WHERE room_id=@room_id AND status<>'MAINTENANCE';
+        SELECT @rate=gia_moi_ngay FROM dbo.PhongLuuTru WHERE ma_phong=@room_id AND trang_thai<>'MAINTENANCE';
         IF @rate IS NULL THROW 51035, 'Room does not exist or is under maintenance.', 1;
-        INSERT dbo.Appointments(customer_id,pet_id,appointment_type,status,subtotal_amount)
+        INSERT dbo.LichHen(ma_khach_hang,ma_thu_cung,loai_lich_hen,trang_thai,tien_tam_tinh)
             VALUES(@customer_id,@pet_id,'BOARDING','DRAFT',CONVERT(DECIMAL(12,2),DATEDIFF(DAY,@check_in_date,@check_out_date)*@rate));
         SET @appointment_id=CONVERT(INT,SCOPE_IDENTITY());
-        INSERT dbo.BoardingDetails(appointment_id,room_id,check_in_date,check_out_date,daily_rate_at_booking)
+        INSERT dbo.BoardingDetails(ma_lich_hen,ma_phong,ngay_nhan_phong,ngay_tra_phong,gia_moi_ngay_khi_dat)
             VALUES(@appointment_id,@room_id,@check_in_date,@check_out_date,@rate);
-        UPDATE dbo.Appointments SET status='PENDING' WHERE appointment_id=@appointment_id;
+        UPDATE dbo.LichHen SET trang_thai='PENDING' WHERE ma_lich_hen=@appointment_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -602,10 +602,10 @@ BEGIN
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
         DECLARE @old VARCHAR(20), @type VARCHAR(10), @event_time DATETIME2=SYSDATETIME();
-        SELECT @old=status,@type=appointment_type FROM dbo.Appointments WHERE appointment_id=@appointment_id;
+        SELECT @old=trang_thai,@type=loai_lich_hen FROM dbo.LichHen WHERE ma_lich_hen=@appointment_id;
         IF @old IS NULL THROW 51036, 'Appointment does not exist.', 1;
         IF @status IS NULL OR @status NOT IN ('CONFIRMED','CHECKED_IN','IN_PROGRESS','COMPLETED','CANCELLED','NO_SHOW')
-            THROW 51022, 'Invalid appointment status transition.', 1;
+            THROW 51022, 'Invalid appointment trang_thai transition.', 1;
         IF @status='CANCELLED' AND NULLIF(LTRIM(RTRIM(@cancel_reason)),N'') IS NULL
             THROW 51037, 'Cancellation reason is required.', 1;
         IF @status=@old BEGIN COMMIT; RETURN; END;
@@ -614,28 +614,28 @@ BEGIN
             (@old='CONFIRMED' AND @status IN ('CHECKED_IN','CANCELLED','NO_SHOW')) OR
             (@old='CHECKED_IN' AND @status IN ('IN_PROGRESS','COMPLETED','CANCELLED')) OR
             (@old='IN_PROGRESS' AND @status IN ('COMPLETED','CANCELLED')))
-            THROW 51022, 'Invalid appointment status transition.', 1;
+            THROW 51022, 'Invalid appointment trang_thai transition.', 1;
         IF @type='SERVICE'
         BEGIN
             IF @status='IN_PROGRESS'
-                UPDATE dbo.AppointmentServices SET line_status='IN_PROGRESS'
-                    WHERE appointment_id=@appointment_id AND line_status='PENDING';
+                UPDATE dbo.ChiTietLichHen SET trang_thai_chi_tiet='IN_PROGRESS'
+                    WHERE ma_lich_hen=@appointment_id AND trang_thai_chi_tiet='PENDING';
             IF @status='COMPLETED'
-                UPDATE dbo.AppointmentServices SET line_status='COMPLETED'
-                    WHERE appointment_id=@appointment_id AND line_status IN ('PENDING','IN_PROGRESS');
+                UPDATE dbo.ChiTietLichHen SET trang_thai_chi_tiet='COMPLETED'
+                    WHERE ma_lich_hen=@appointment_id AND trang_thai_chi_tiet IN ('PENDING','IN_PROGRESS');
             IF @status IN ('CANCELLED','NO_SHOW')
-                UPDATE dbo.AppointmentServices SET line_status='CANCELLED'
-                    WHERE appointment_id=@appointment_id AND line_status IN ('PENDING','IN_PROGRESS');
+                UPDATE dbo.ChiTietLichHen SET trang_thai_chi_tiet='CANCELLED'
+                    WHERE ma_lich_hen=@appointment_id AND trang_thai_chi_tiet IN ('PENDING','IN_PROGRESS');
         END
         ELSE
         BEGIN
             IF @status='CHECKED_IN'
-                UPDATE dbo.BoardingDetails SET actual_check_in=@event_time WHERE appointment_id=@appointment_id;
+                UPDATE dbo.BoardingDetails SET nhan_phong_thuc_te=@event_time WHERE ma_lich_hen=@appointment_id;
             IF @status='COMPLETED'
-                UPDATE dbo.BoardingDetails SET actual_check_out=@event_time WHERE appointment_id=@appointment_id;
+                UPDATE dbo.BoardingDetails SET tra_phong_thuc_te=@event_time WHERE ma_lich_hen=@appointment_id;
         END;
-        UPDATE dbo.Appointments SET status=@status,cancel_reason=CASE WHEN @status='CANCELLED' THEN @cancel_reason ELSE NULL END
-            WHERE appointment_id=@appointment_id;
+        UPDATE dbo.LichHen SET trang_thai=@status,ly_do_huy=CASE WHEN @status='CANCELLED' THEN @cancel_reason ELSE NULL END
+            WHERE ma_lich_hen=@appointment_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -644,7 +644,7 @@ BEGIN
     END CATCH;
 END;
 GO
--- Payment procedures are granted only to a trusted payment backend role.
+-- Payment procedures are granted only to a trusted payment backend vai_tro.
 -- They record verified cash/provider outcomes; they do not contact a payment provider.
 CREATE PROCEDURE dbo.RecordPayment
     @appointment_id INT,
@@ -670,21 +670,21 @@ BEGIN
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
         IF @payment_key IS NULL THROW 51038, 'A stable payment idempotency key is required.', 1;
-        SELECT @payment_id=payment_id FROM dbo.Payments WHERE payment_key=@payment_key;
+        SELECT @payment_id=ma_thanh_toan FROM dbo.ThanhToan WHERE khoa_thanh_toan=@payment_key;
         IF @payment_id IS NOT NULL
         BEGIN
-            IF NOT EXISTS (SELECT 1 FROM dbo.Payments WHERE payment_id=@payment_id AND appointment_id=@appointment_id
-                AND amount=@amount AND method=@method AND payment_type=@payment_type
-                AND ISNULL(original_payment_id,-1)=ISNULL(@original_payment_id,-1)
-                AND ISNULL(transaction_ref,N'')=ISNULL(@transaction_ref,N''))
+            IF NOT EXISTS (SELECT 1 FROM dbo.ThanhToan WHERE ma_thanh_toan=@payment_id AND ma_lich_hen=@appointment_id
+                AND so_tien=@amount AND phuong_thuc=@method AND loai_thanh_toan=@payment_type
+                AND ISNULL(ma_thanh_toan_goc,-1)=ISNULL(@original_payment_id,-1)
+                AND ISNULL(ma_tham_chieu_giao_dich,N'')=ISNULL(@transaction_ref,N''))
                 THROW 51039, 'Idempotency key was already used for a different payment.', 1;
             COMMIT; RETURN;
         END;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Appointments WHERE appointment_id=@appointment_id AND status<>'DRAFT')
+        IF NOT EXISTS (SELECT 1 FROM dbo.LichHen WHERE ma_lich_hen=@appointment_id AND trang_thai<>'DRAFT')
             THROW 51040, 'A published appointment is required.', 1;
         IF @method='ONLINE' AND NULLIF(LTRIM(RTRIM(@transaction_ref)),N'') IS NULL
             THROW 51041, 'Online payments require a provider transaction reference.', 1;
-        INSERT dbo.Payments(appointment_id,amount,method,payment_key,payment_type,original_payment_id,transaction_ref)
+        INSERT dbo.ThanhToan(ma_lich_hen,so_tien,phuong_thuc,khoa_thanh_toan,loai_thanh_toan,ma_thanh_toan_goc,ma_tham_chieu_giao_dich)
             VALUES(@appointment_id,@amount,@method,@payment_key,@payment_type,@original_payment_id,@transaction_ref);
         SET @payment_id=CONVERT(INT,SCOPE_IDENTITY());
         COMMIT;
@@ -711,13 +711,13 @@ BEGIN
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
         DECLARE @old VARCHAR(10);
-        SELECT @old=status FROM dbo.Payments WHERE payment_id=@payment_id;
+        SELECT @old=trang_thai FROM dbo.ThanhToan WHERE ma_thanh_toan=@payment_id;
         IF @old IS NULL THROW 51042, 'Payment does not exist.', 1;
         IF @status IS NULL OR @status NOT IN ('PAID','FAILED') THROW 51043, 'Invalid payment outcome.', 1;
         IF @old=@status BEGIN COMMIT; RETURN; END;
         IF @old<>'PENDING' THROW 51043, 'Final payment outcomes cannot be changed.', 1;
-        UPDATE dbo.Payments SET status=@status,paid_at=CASE WHEN @status='PAID' THEN SYSDATETIME() ELSE NULL END
-            WHERE payment_id=@payment_id;
+        UPDATE dbo.ThanhToan SET trang_thai=@status,thanh_toan_luc=CASE WHEN @status='PAID' THEN SYSDATETIME() ELSE NULL END
+            WHERE ma_thanh_toan=@payment_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -741,10 +741,10 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Appointments WHERE appointment_id=@appointment_id
-            AND customer_id=@customer_id AND status='COMPLETED')
+        IF NOT EXISTS (SELECT 1 FROM dbo.LichHen WHERE ma_lich_hen=@appointment_id
+            AND ma_khach_hang=@customer_id AND trang_thai='COMPLETED')
             THROW 51044, 'Only the appointment customer may review a completed appointment.', 1;
-        INSERT dbo.Reviews(appointment_id,customer_id,rating,comment) VALUES(@appointment_id,@customer_id,@rating,@comment);
+        INSERT dbo.Reviews(ma_lich_hen,ma_khach_hang,diem_danh_gia,nhan_xet) VALUES(@appointment_id,@customer_id,@rating,@comment);
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -756,9 +756,9 @@ GO
 -- Empty database roles only; no logins/users are created or assigned automatically.
 CREATE ROLE petcare_booking_app AUTHORIZATION dbo;
 CREATE ROLE petcare_payment_app AUTHORIZATION dbo;
-GRANT SELECT, INSERT, UPDATE ON dbo.Users TO petcare_booking_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Pets TO petcare_booking_app;
-GRANT SELECT ON dbo.Payments TO petcare_payment_app;
+GRANT SELECT, INSERT, UPDATE ON dbo.TaiKhoan TO petcare_booking_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.ThuCung TO petcare_booking_app;
+GRANT SELECT ON dbo.ThanhToan TO petcare_payment_app;
 GRANT EXECUTE ON dbo.BookServiceAppointment TO petcare_booking_app;
 GRANT EXECUTE ON dbo.BookBoardingAppointment TO petcare_booking_app;
 GRANT EXECUTE ON dbo.SetAppointmentStatus TO petcare_booking_app;
@@ -778,7 +778,7 @@ GO
 USE [PetCare];
 GO
 
--- Dedicated role for the account-management (admin) backend connection.
+-- Dedicated vai_tro for the account-management (admin) backend connection.
 -- Mutations go through procedures only, matching the existing
 -- petcare_booking_app / petcare_payment_app pattern.
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'petcare_admin_app' AND type = 'R')
@@ -792,9 +792,9 @@ CREATE OR ALTER PROCEDURE dbo.FindAccountByIdentifier
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT user_id, full_name, email, phone, password_hash, role, is_active, created_at
-    FROM dbo.Users
-    WHERE email = @identifier OR phone = @identifier;
+    SELECT ma_tai_khoan, ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong, ngay_tao
+    FROM dbo.TaiKhoan
+    WHERE thu_dien_tu = @identifier OR so_dien_thoai = @identifier;
 END;
 GO
 
@@ -802,9 +802,9 @@ CREATE OR ALTER PROCEDURE dbo.ListAccounts
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT user_id, full_name, email, phone, role, is_active, created_at
-    FROM dbo.Users
-    ORDER BY user_id;
+    SELECT ma_tai_khoan, ho_ten, thu_dien_tu, so_dien_thoai, vai_tro, dang_hoat_dong, ngay_tao
+    FROM dbo.TaiKhoan
+    ORDER BY ma_tai_khoan;
 END;
 GO
 
@@ -813,9 +813,9 @@ CREATE OR ALTER PROCEDURE dbo.GetAccountById
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT user_id, full_name, email, phone, role, is_active, created_at
-    FROM dbo.Users
-    WHERE user_id = @user_id;
+    SELECT ma_tai_khoan, ho_ten, thu_dien_tu, so_dien_thoai, vai_tro, dang_hoat_dong, ngay_tao
+    FROM dbo.TaiKhoan
+    WHERE ma_tai_khoan = @user_id;
 END;
 GO
 
@@ -833,9 +833,9 @@ BEGIN
     SET @user_id = NULL;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF EXISTS (SELECT 1 FROM dbo.Users WHERE email = @email)
+        IF EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE thu_dien_tu = @email)
             THROW 51050, 'Email already registered.', 1;
-        INSERT INTO dbo.Users(full_name, email, phone, password_hash, role, is_active)
+        INSERT INTO dbo.TaiKhoan(ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong)
         VALUES (@full_name, @email, @phone, @password_hash, @role, 1);
         SET @user_id = CONVERT(INT, SCOPE_IDENTITY());
         COMMIT;
@@ -860,13 +860,13 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @user_id)
             THROW 51051, 'Account does not exist.', 1;
-        IF EXISTS (SELECT 1 FROM dbo.Users WHERE email = @email AND user_id <> @user_id)
+        IF EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE thu_dien_tu = @email AND ma_tai_khoan <> @user_id)
             THROW 51050, 'Email already registered.', 1;
-        UPDATE dbo.Users
-        SET full_name = @full_name, email = @email, phone = @phone, role = @role
-        WHERE user_id = @user_id;
+        UPDATE dbo.TaiKhoan
+        SET ho_ten = @full_name, thu_dien_tu = @email, so_dien_thoai = @phone, vai_tro = @role
+        WHERE ma_tai_khoan = @user_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -885,9 +885,9 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @user_id)
             THROW 51051, 'Account does not exist.', 1;
-        UPDATE dbo.Users SET is_active = @is_active WHERE user_id = @user_id;
+        UPDATE dbo.TaiKhoan SET dang_hoat_dong = @is_active WHERE ma_tai_khoan = @user_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -906,9 +906,9 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @user_id)
             THROW 51051, 'Account does not exist.', 1;
-        UPDATE dbo.Users SET password_hash = @password_hash WHERE user_id = @user_id;
+        UPDATE dbo.TaiKhoan SET mat_khau_bam = @password_hash WHERE ma_tai_khoan = @user_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -928,7 +928,7 @@ GRANT EXECUTE ON dbo.ResetAccountPassword TO petcare_admin_app;
 GO
 
 -- The app currently connects as a single login (petcare_backend) for every
--- feature, so it also needs this role to run account management and login.
+-- feature, so it also needs this vai_tro to run account management and login.
 IF DATABASE_PRINCIPAL_ID(N'petcare_backend') IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM sys.database_role_members rm
     JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id
@@ -949,15 +949,15 @@ GO
 IF DATABASE_PRINCIPAL_ID('petcare_booking_app') IS NOT NULL
 BEGIN
     REVOKE INSERT, UPDATE, DELETE ON SCHEMA::dbo FROM petcare_booking_app;
-    GRANT SELECT, INSERT, UPDATE ON dbo.Users TO petcare_booking_app;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Pets TO petcare_booking_app;
-    GRANT SELECT ON dbo.Services TO petcare_booking_app;
-    GRANT SELECT ON dbo.Combos TO petcare_booking_app;
-    GRANT SELECT ON dbo.ComboServices TO petcare_booking_app;
-    GRANT SELECT ON dbo.BusinessHours TO petcare_booking_app;
-    GRANT SELECT ON dbo.Rooms TO petcare_booking_app;
-    GRANT SELECT ON dbo.Appointments TO petcare_booking_app;
-    GRANT SELECT ON dbo.AppointmentServices TO petcare_booking_app;
+    GRANT SELECT, INSERT, UPDATE ON dbo.TaiKhoan TO petcare_booking_app;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.ThuCung TO petcare_booking_app;
+    GRANT SELECT ON dbo.DichVu TO petcare_booking_app;
+    GRANT SELECT ON dbo.GoiDichVu TO petcare_booking_app;
+    GRANT SELECT ON dbo.ChiTietGoiDichVu TO petcare_booking_app;
+    GRANT SELECT ON dbo.GioMoCua TO petcare_booking_app;
+    GRANT SELECT ON dbo.PhongLuuTru TO petcare_booking_app;
+    GRANT SELECT ON dbo.LichHen TO petcare_booking_app;
+    GRANT SELECT ON dbo.ChiTietLichHen TO petcare_booking_app;
     GRANT SELECT ON dbo.BoardingDetails TO petcare_booking_app;
     GRANT SELECT ON dbo.Reviews TO petcare_booking_app;
 END;
@@ -966,7 +966,7 @@ GO
 IF DATABASE_PRINCIPAL_ID('petcare_payment_app') IS NOT NULL
 BEGIN
     REVOKE INSERT, UPDATE, DELETE ON SCHEMA::dbo FROM petcare_payment_app;
-    GRANT SELECT ON dbo.Payments TO petcare_payment_app;
+    GRANT SELECT ON dbo.ThanhToan TO petcare_payment_app;
 END;
 GO
 
@@ -974,8 +974,8 @@ GO
 IF DATABASE_PRINCIPAL_ID('petcare_backend') IS NOT NULL
 BEGIN
     REVOKE INSERT, UPDATE, DELETE ON SCHEMA::dbo FROM petcare_backend;
-    GRANT SELECT, INSERT, UPDATE ON dbo.Users TO petcare_backend;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Pets TO petcare_backend;
+    GRANT SELECT, INSERT, UPDATE ON dbo.TaiKhoan TO petcare_backend;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.ThuCung TO petcare_backend;
 END;
 GO
 
@@ -988,11 +988,11 @@ BEGIN
     DECLARE @clean NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@identifier, N'')));
     DECLARE @cleanPhone NVARCHAR(100) = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@clean, N' ', N''), N'-', N''), N'.', N''), N'(', N''), N')', N''), N'+84', N'0');
 
-    SELECT TOP 1 user_id, full_name, email, phone, password_hash, role, is_active, created_at
-    FROM dbo.Users
-    WHERE (@clean <> N'' AND LOWER(email) = LOWER(@clean))
-       OR (@cleanPhone <> N'' AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(phone, N''), N' ', N''), N'-', N''), N'.', N''), N'(', N''), N')', N''), N'+84', N'0') = @cleanPhone)
-       OR (@clean <> N'' AND phone = @clean);
+    SELECT TOP 1 ma_tai_khoan, ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong, ngay_tao
+    FROM dbo.TaiKhoan
+    WHERE (@clean <> N'' AND LOWER(thu_dien_tu) = LOWER(@clean))
+       OR (@cleanPhone <> N'' AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(so_dien_thoai, N''), N' ', N''), N'-', N''), N'.', N''), N'(', N''), N')', N''), N'+84', N'0') = @cleanPhone)
+       OR (@clean <> N'' AND so_dien_thoai = @clean);
 END;
 GO
 
@@ -1001,9 +1001,9 @@ CREATE OR ALTER PROCEDURE dbo.GetAccountById
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT user_id, full_name, email, phone, password_hash, role, is_active, created_at
-    FROM dbo.Users
-    WHERE user_id = @user_id;
+    SELECT ma_tai_khoan, ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong, ngay_tao
+    FROM dbo.TaiKhoan
+    WHERE ma_tai_khoan = @user_id;
 END;
 GO
 
@@ -1011,9 +1011,9 @@ CREATE OR ALTER PROCEDURE dbo.ListAccounts
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT user_id, full_name, email, phone, password_hash, role, is_active, created_at
-    FROM dbo.Users
-    ORDER BY created_at DESC;
+    SELECT ma_tai_khoan, ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong, ngay_tao
+    FROM dbo.TaiKhoan
+    ORDER BY ngay_tao DESC;
 END;
 GO
 
@@ -1027,7 +1027,7 @@ CREATE OR ALTER PROCEDURE dbo.CreateAccount
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO dbo.Users (full_name, email, phone, password_hash, role, is_active)
+    INSERT INTO dbo.TaiKhoan (ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong)
     VALUES (@full_name, @email, @phone, @password_hash, ISNULL(@role, 'CUSTOMER'), 1);
 
     SET @user_id = CONVERT(INT, SCOPE_IDENTITY());
@@ -1043,12 +1043,12 @@ CREATE OR ALTER PROCEDURE dbo.UpdateAccount
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE dbo.Users
-    SET full_name = @full_name,
-        email = @email,
-        phone = @phone,
-        role = @role
-    WHERE user_id = @user_id;
+    UPDATE dbo.TaiKhoan
+    SET ho_ten = @full_name,
+        thu_dien_tu = @email,
+        so_dien_thoai = @phone,
+        vai_tro = @role
+    WHERE ma_tai_khoan = @user_id;
 END;
 GO
 
@@ -1058,9 +1058,9 @@ CREATE OR ALTER PROCEDURE dbo.SetAccountActive
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE dbo.Users
-    SET is_active = @is_active
-    WHERE user_id = @user_id;
+    UPDATE dbo.TaiKhoan
+    SET dang_hoat_dong = @is_active
+    WHERE ma_tai_khoan = @user_id;
 END;
 GO
 
@@ -1070,13 +1070,13 @@ CREATE OR ALTER PROCEDURE dbo.ResetAccountPassword
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE dbo.Users
-    SET password_hash = @password_hash
-    WHERE user_id = @user_id;
+    UPDATE dbo.TaiKhoan
+    SET mat_khau_bam = @password_hash
+    WHERE ma_tai_khoan = @user_id;
 END;
 GO
 
--- 4. Cấp quyền EXECUTE cho các role và user backend
+-- 4. Cấp quyền EXECUTE cho các vai_tro và user backend
 IF DATABASE_PRINCIPAL_ID('petcare_booking_app') IS NOT NULL
 BEGIN
     GRANT EXECUTE ON dbo.FindAccountByIdentifier TO petcare_booking_app;
@@ -1122,7 +1122,7 @@ GO
 USE [PetCare];
 GO
 
--- Reuses the petcare_admin_app role created by petcare_accounts.sql
+-- Reuses the petcare_admin_app vai_tro created by petcare_accounts.sql
 -- (petcare_backend is already a member of it).
 CREATE OR ALTER PROCEDURE dbo.CreatePet
     @owner_id INT,
@@ -1139,9 +1139,9 @@ BEGIN
     SET @pet_id = NULL;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @owner_id AND role = 'CUSTOMER' AND is_active = 1)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @owner_id AND vai_tro = 'CUSTOMER' AND dang_hoat_dong = 1)
             THROW 51060, 'Owner must be an active customer account.', 1;
-        INSERT INTO dbo.Pets(owner_id, name, species, breed, weight_kg, birth_date)
+        INSERT INTO dbo.ThuCung(ma_chu_so_huu, ten, loai_thu_cung, giong, can_nang_kg, ngay_sinh)
         VALUES (@owner_id, @name, @species, @breed, @weight_kg, @birth_date);
         SET @pet_id = CONVERT(INT, SCOPE_IDENTITY());
         COMMIT;
@@ -1159,11 +1159,11 @@ CREATE OR ALTER PROCEDURE dbo.ListActiveStaffForService
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT u.user_id, u.full_name
-    FROM dbo.Users u
-    JOIN dbo.StaffSkills sk ON sk.staff_id = u.user_id
-    WHERE sk.service_id = @service_id AND u.role = 'STAFF' AND u.is_active = 1
-    ORDER BY u.full_name;
+    SELECT u.ma_tai_khoan, u.ho_ten
+    FROM dbo.TaiKhoan u
+    JOIN dbo.KyNangNhanVien sk ON sk.ma_nhan_vien = u.ma_tai_khoan
+    WHERE sk.ma_dich_vu = @service_id AND u.vai_tro = 'STAFF' AND u.dang_hoat_dong = 1
+    ORDER BY u.ho_ten;
 END;
 GO
 
@@ -1202,9 +1202,9 @@ BEGIN
     SET @pet_id = NULL;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @owner_id AND role = 'CUSTOMER' AND is_active = 1)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @owner_id AND vai_tro = 'CUSTOMER' AND dang_hoat_dong = 1)
             THROW 51060, 'Owner must be an active customer account.', 1;
-        INSERT INTO dbo.Pets(owner_id, name, species, breed, weight_kg, birth_date, medical_notes)
+        INSERT INTO dbo.ThuCung(ma_chu_so_huu, ten, loai_thu_cung, giong, can_nang_kg, ngay_sinh, ghi_chu_suc_khoe)
         VALUES (@owner_id, @name, @species, NULLIF(LTRIM(RTRIM(@breed)), N''), @weight_kg, @birth_date, NULLIF(LTRIM(RTRIM(@medical_notes)), N''));
         SET @pet_id = CONVERT(INT, SCOPE_IDENTITY());
         COMMIT;
@@ -1232,19 +1232,19 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @owner_id AND role = 'CUSTOMER' AND is_active = 1)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @owner_id AND vai_tro = 'CUSTOMER' AND dang_hoat_dong = 1)
             THROW 51060, 'Owner must be an active customer account.', 1;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Pets WHERE pet_id = @pet_id AND owner_id = @owner_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.ThuCung WHERE ma_thu_cung = @pet_id AND ma_chu_so_huu = @owner_id)
             THROW 51061, 'Pet does not exist or does not belong to this customer.', 1;
 
-        UPDATE dbo.Pets
-        SET name = @name,
-            species = @species,
-            breed = NULLIF(LTRIM(RTRIM(@breed)), N''),
-            weight_kg = @weight_kg,
-            birth_date = @birth_date,
-            medical_notes = NULLIF(LTRIM(RTRIM(@medical_notes)), N'')
-        WHERE pet_id = @pet_id AND owner_id = @owner_id;
+        UPDATE dbo.ThuCung
+        SET ten = @name,
+            loai_thu_cung = @species,
+            giong = NULLIF(LTRIM(RTRIM(@breed)), N''),
+            can_nang_kg = @weight_kg,
+            ngay_sinh = @birth_date,
+            ghi_chu_suc_khoe = NULLIF(LTRIM(RTRIM(@medical_notes)), N'')
+        WHERE ma_thu_cung = @pet_id AND ma_chu_so_huu = @owner_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -1263,12 +1263,12 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Pets WHERE pet_id = @pet_id AND owner_id = @owner_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.ThuCung WHERE ma_thu_cung = @pet_id AND ma_chu_so_huu = @owner_id)
             THROW 51061, 'Pet does not exist or does not belong to this customer.', 1;
-        IF EXISTS (SELECT 1 FROM dbo.Appointments WHERE pet_id = @pet_id)
+        IF EXISTS (SELECT 1 FROM dbo.LichHen WHERE ma_thu_cung = @pet_id)
             THROW 51062, 'Cannot delete a pet that already has appointments.', 1;
 
-        DELETE FROM dbo.Pets WHERE pet_id = @pet_id AND owner_id = @owner_id;
+        DELETE FROM dbo.ThuCung WHERE ma_thu_cung = @pet_id AND ma_chu_so_huu = @owner_id;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -1284,11 +1284,11 @@ CREATE OR ALTER PROCEDURE dbo.ListActiveStaffForService
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT u.user_id, u.full_name
-    FROM dbo.Users u
-    JOIN dbo.StaffSkills sk ON sk.staff_id = u.user_id
-    WHERE sk.service_id = @service_id AND u.role = 'STAFF' AND u.is_active = 1
-    ORDER BY u.full_name;
+    SELECT u.ma_tai_khoan, u.ho_ten
+    FROM dbo.TaiKhoan u
+    JOIN dbo.KyNangNhanVien sk ON sk.ma_nhan_vien = u.ma_tai_khoan
+    WHERE sk.ma_dich_vu = @service_id AND u.vai_tro = 'STAFF' AND u.dang_hoat_dong = 1
+    ORDER BY u.ho_ten;
 END;
 GO
 
@@ -1308,7 +1308,7 @@ BEGIN
     SET @notification_id = NULL;
     BEGIN TRY
         BEGIN TRANSACTION;
-        INSERT INTO dbo.Notifications(user_id, appointment_id, type, channel, content, status)
+        INSERT INTO dbo.ThongBao(ma_tai_khoan, ma_lich_hen, loai, kenh, noi_dung, trang_thai)
         VALUES (@user_id, @appointment_id, @type, @channel, @content, ISNULL(@status, 'SENT'));
         SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
         COMMIT;
@@ -1326,39 +1326,39 @@ CREATE OR ALTER PROCEDURE dbo.ListUserNotifications
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT notification_id, user_id, appointment_id, type, channel, content, status, created_at
-    FROM dbo.Notifications
-    WHERE user_id = @user_id
-    ORDER BY created_at DESC, notification_id DESC;
+    SELECT ma_thong_bao, ma_tai_khoan, ma_lich_hen, loai, kenh, noi_dung, trang_thai, ngay_tao
+    FROM dbo.ThongBao
+    WHERE ma_tai_khoan = @user_id
+    ORDER BY ngay_tao DESC, ma_thong_bao DESC;
 END;
 GO
 
 -- ============== 4. PERMISSIONS FOR APP ROLES & BACKEND LOGIN ==============
 DECLARE @principal SYSNAME;
 DECLARE principal_cursor CURSOR LOCAL FAST_FORWARD FOR
-    SELECT name FROM (VALUES (N'petcare_booking_app'), (N'petcare_payment_app'), (N'petcare_admin_app'), (N'petcare_backend')) p(name)
-    WHERE DATABASE_PRINCIPAL_ID(name) IS NOT NULL;
+    SELECT ten FROM (VALUES (N'petcare_booking_app'), (N'petcare_payment_app'), (N'petcare_admin_app'), (N'petcare_backend')) p(ten)
+    WHERE DATABASE_PRINCIPAL_ID(ten) IS NOT NULL;
 
 OPEN principal_cursor;
 FETCH NEXT FROM principal_cursor INTO @principal;
 WHILE @@FETCH_STATUS = 0
 BEGIN
     DECLARE @sql NVARCHAR(MAX) =
-        N'GRANT SELECT ON dbo.Users TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Pets TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Services TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Combos TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.ComboServices TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.StaffSkills TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Shifts TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.BusinessHours TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Rooms TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Appointments TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.AppointmentServices TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.TaiKhoan TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.ThuCung TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.DichVu TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.GoiDichVu TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.ChiTietGoiDichVu TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.KyNangNhanVien TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.CaLamViec TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.GioMoCua TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.PhongLuuTru TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.LichHen TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.ChiTietLichHen TO ' + QUOTENAME(@principal) + N';' +
         N'GRANT SELECT ON dbo.BoardingDetails TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Payments TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.ThanhToan TO ' + QUOTENAME(@principal) + N';' +
         N'GRANT SELECT ON dbo.Reviews TO ' + QUOTENAME(@principal) + N';' +
-        N'GRANT SELECT ON dbo.Notifications TO ' + QUOTENAME(@principal) + N';' +
+        N'GRANT SELECT ON dbo.ThongBao TO ' + QUOTENAME(@principal) + N';' +
         N'GRANT EXECUTE ON dbo.CreatePet TO ' + QUOTENAME(@principal) + N';' +
         N'GRANT EXECUTE ON dbo.UpdatePet TO ' + QUOTENAME(@principal) + N';' +
         N'GRANT EXECUTE ON dbo.DeletePet TO ' + QUOTENAME(@principal) + N';' +
@@ -1407,12 +1407,12 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF @id IS NULL
         BEGIN
-            INSERT dbo.Services (name,description,category,duration_minutes,price,is_active) VALUES (@name,@description,@category,@duration_minutes,@price,@is_active);
+            INSERT dbo.DichVu (ten,mo_ta,nhom_dich_vu,thoi_luong_phut,gia,dang_hoat_dong) VALUES (@name,@description,@category,@duration_minutes,@price,@is_active);
             SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
         END
         ELSE
         BEGIN
-            UPDATE dbo.Services SET name=@name,description=@description,category=@category,duration_minutes=@duration_minutes,price=@price,is_active=@is_active WHERE service_id=@id;
+            UPDATE dbo.DichVu SET ten=@name,mo_ta=@description,nhom_dich_vu=@category,thoi_luong_phut=@duration_minutes,gia=@price,dang_hoat_dong=@is_active WHERE ma_dich_vu=@id;
             IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
             SET @saved_id=@id;
         END;
@@ -1434,7 +1434,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
-        DELETE dbo.Services WHERE service_id=@id;
+        DELETE dbo.DichVu WHERE ma_dich_vu=@id;
         IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
         COMMIT;
     END TRY
@@ -1445,7 +1445,7 @@ BEGIN
 END;
 GO
 GRANT EXECUTE ON dbo.AdminDeleteServices TO petcare_admin_app;
-GRANT SELECT ON dbo.Services TO petcare_admin_app;
+GRANT SELECT ON dbo.DichVu TO petcare_admin_app;
 GO
 CREATE OR ALTER PROCEDURE dbo.AdminSaveCombos
     @id INT,
@@ -1468,12 +1468,12 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF @id IS NULL
         BEGIN
-            INSERT dbo.Combos (name,description,price,is_active) VALUES (@name,@description,@price,@is_active);
+            INSERT dbo.GoiDichVu (ten,mo_ta,gia,dang_hoat_dong) VALUES (@name,@description,@price,@is_active);
             SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
         END
         ELSE
         BEGIN
-            UPDATE dbo.Combos SET name=@name,description=@description,price=@price,is_active=@is_active WHERE combo_id=@id;
+            UPDATE dbo.GoiDichVu SET ten=@name,mo_ta=@description,gia=@price,dang_hoat_dong=@is_active WHERE ma_goi_dich_vu=@id;
             IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
             SET @saved_id=@id;
         END;
@@ -1495,8 +1495,8 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
-        DELETE dbo.ComboServices WHERE combo_id=@id;
-        DELETE dbo.Combos WHERE combo_id=@id;
+        DELETE dbo.ChiTietGoiDichVu WHERE ma_goi_dich_vu=@id;
+        DELETE dbo.GoiDichVu WHERE ma_goi_dich_vu=@id;
         IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
         COMMIT;
     END TRY
@@ -1507,7 +1507,7 @@ BEGIN
 END;
 GO
 GRANT EXECUTE ON dbo.AdminDeleteCombos TO petcare_admin_app;
-GRANT SELECT ON dbo.Combos TO petcare_admin_app;
+GRANT SELECT ON dbo.GoiDichVu TO petcare_admin_app;
 GO
 CREATE OR ALTER PROCEDURE dbo.AdminSaveRooms
     @id INT,
@@ -1530,12 +1530,12 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF @id IS NULL
         BEGIN
-            INSERT dbo.Rooms (room_code,room_type,daily_rate,status) VALUES (@room_code,@room_type,@daily_rate,@status);
+            INSERT dbo.PhongLuuTru (ky_hieu_phong,loai_phong,gia_moi_ngay,trang_thai) VALUES (@room_code,@room_type,@daily_rate,@status);
             SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
         END
         ELSE
         BEGIN
-            UPDATE dbo.Rooms SET room_code=@room_code,room_type=@room_type,daily_rate=@daily_rate,status=@status WHERE room_id=@id;
+            UPDATE dbo.PhongLuuTru SET ky_hieu_phong=@room_code,loai_phong=@room_type,gia_moi_ngay=@daily_rate,trang_thai=@status WHERE ma_phong=@id;
             IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
             SET @saved_id=@id;
         END;
@@ -1557,7 +1557,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
-        DELETE dbo.Rooms WHERE room_id=@id;
+        DELETE dbo.PhongLuuTru WHERE ma_phong=@id;
         IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
         COMMIT;
     END TRY
@@ -1568,7 +1568,7 @@ BEGIN
 END;
 GO
 GRANT EXECUTE ON dbo.AdminDeleteRooms TO petcare_admin_app;
-GRANT SELECT ON dbo.Rooms TO petcare_admin_app;
+GRANT SELECT ON dbo.PhongLuuTru TO petcare_admin_app;
 GO
 CREATE OR ALTER PROCEDURE dbo.AdminSaveShifts
     @id INT,
@@ -1591,12 +1591,12 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF @id IS NULL
         BEGIN
-            INSERT dbo.Shifts (staff_id,work_date,start_time,end_time) VALUES (@staff_id,@work_date,@start_time,@end_time);
+            INSERT dbo.CaLamViec (ma_nhan_vien,ngay_lam_viec,gio_bat_dau,gio_ket_thuc) VALUES (@staff_id,@work_date,@start_time,@end_time);
             SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
         END
         ELSE
         BEGIN
-            UPDATE dbo.Shifts SET staff_id=@staff_id,work_date=@work_date,start_time=@start_time,end_time=@end_time WHERE shift_id=@id;
+            UPDATE dbo.CaLamViec SET ma_nhan_vien=@staff_id,ngay_lam_viec=@work_date,gio_bat_dau=@start_time,gio_ket_thuc=@end_time WHERE ma_ca=@id;
             IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
             SET @saved_id=@id;
         END;
@@ -1618,7 +1618,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
-        DELETE dbo.Shifts WHERE shift_id=@id;
+        DELETE dbo.CaLamViec WHERE ma_ca=@id;
         IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
         COMMIT;
     END TRY
@@ -1629,7 +1629,7 @@ BEGIN
 END;
 GO
 GRANT EXECUTE ON dbo.AdminDeleteShifts TO petcare_admin_app;
-GRANT SELECT ON dbo.Shifts TO petcare_admin_app;
+GRANT SELECT ON dbo.CaLamViec TO petcare_admin_app;
 GO
 CREATE OR ALTER PROCEDURE dbo.AdminSavePets
     @id INT,
@@ -1655,12 +1655,12 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF @id IS NULL
         BEGIN
-            INSERT dbo.Pets (owner_id,name,species,breed,weight_kg,birth_date,medical_notes) VALUES (@owner_id,@name,@species,@breed,@weight_kg,@birth_date,@medical_notes);
+            INSERT dbo.ThuCung (ma_chu_so_huu,ten,loai_thu_cung,giong,can_nang_kg,ngay_sinh,ghi_chu_suc_khoe) VALUES (@owner_id,@name,@species,@breed,@weight_kg,@birth_date,@medical_notes);
             SET @saved_id=CONVERT(INT,SCOPE_IDENTITY());
         END
         ELSE
         BEGIN
-            UPDATE dbo.Pets SET owner_id=@owner_id,name=@name,species=@species,breed=@breed,weight_kg=@weight_kg,birth_date=@birth_date,medical_notes=@medical_notes WHERE pet_id=@id;
+            UPDATE dbo.ThuCung SET ma_chu_so_huu=@owner_id,ten=@name,loai_thu_cung=@species,giong=@breed,can_nang_kg=@weight_kg,ngay_sinh=@birth_date,ghi_chu_suc_khoe=@medical_notes WHERE ma_thu_cung=@id;
             IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
             SET @saved_id=@id;
         END;
@@ -1682,7 +1682,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
         EXEC dbo.AcquirePetCareLock;
-        DELETE dbo.Pets WHERE pet_id=@id;
+        DELETE dbo.ThuCung WHERE ma_thu_cung=@id;
         IF @@ROWCOUNT=0 THROW 51101, 'Admin record does not exist.', 1;
         COMMIT;
     END TRY
@@ -1693,7 +1693,7 @@ BEGIN
 END;
 GO
 GRANT EXECUTE ON dbo.AdminDeletePets TO petcare_admin_app;
-GRANT SELECT ON dbo.Pets TO petcare_admin_app;
+GRANT SELECT ON dbo.ThuCung TO petcare_admin_app;
 GO
 CREATE OR ALTER PROCEDURE dbo.AdminSetComboServices @combo_id INT, @service_ids NVARCHAR(MAX)
 AS
@@ -1705,11 +1705,11 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
         IF ISJSON(@service_ids)<>1 THROW 51102, 'Invalid service list.', 1;
         IF NOT EXISTS(SELECT 1 FROM OPENJSON(@service_ids)) THROW 51102, 'Combo requires services.', 1;
-        IF EXISTS(SELECT 1 FROM OPENJSON(@service_ids) j LEFT JOIN dbo.Services s ON s.service_id=TRY_CONVERT(INT,j.value)
-                  WHERE s.service_id IS NULL OR s.category='BOARDING' OR s.is_active=0)
+        IF EXISTS(SELECT 1 FROM OPENJSON(@service_ids) j LEFT JOIN dbo.DichVu s ON s.ma_dich_vu=TRY_CONVERT(INT,j.value)
+                  WHERE s.ma_dich_vu IS NULL OR s.nhom_dich_vu='BOARDING' OR s.dang_hoat_dong=0)
             THROW 51102, 'Combo requires active non-boarding services.', 1;
-        DELETE dbo.ComboServices WHERE combo_id=@combo_id;
-        INSERT dbo.ComboServices(combo_id,service_id)
+        DELETE dbo.ChiTietGoiDichVu WHERE ma_goi_dich_vu=@combo_id;
+        INSERT dbo.ChiTietGoiDichVu(ma_goi_dich_vu,ma_dich_vu)
             SELECT @combo_id,CONVERT(INT,value) FROM OPENJSON(@service_ids);
         COMMIT;
     END TRY
@@ -1720,8 +1720,8 @@ BEGIN
 END;
 GO
 GRANT EXECUTE ON dbo.AdminSetComboServices TO petcare_admin_app;
-GRANT SELECT ON dbo.ComboServices TO petcare_admin_app;
-GRANT SELECT ON dbo.Users TO petcare_admin_app;
+GRANT SELECT ON dbo.ChiTietGoiDichVu TO petcare_admin_app;
+GRANT SELECT ON dbo.TaiKhoan TO petcare_admin_app;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.ConfirmCounterCash
@@ -1737,17 +1737,17 @@ BEGIN
         EXEC dbo.AcquirePetCareLock;
 
         IF NOT EXISTS (
-            SELECT 1 FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
-            WHERE user_id = @actor_id AND is_active = 1 AND role IN ('STAFF', 'ADMIN')
+            SELECT 1 FROM dbo.TaiKhoan WITH (UPDLOCK, HOLDLOCK)
+            WHERE ma_tai_khoan = @actor_id AND dang_hoat_dong = 1 AND vai_tro IN ('STAFF', 'ADMIN')
         )
             THROW 51042, 'Invalid cashier.', 1;
 
         IF NOT EXISTS (
-            SELECT 1 FROM dbo.Payments p
-            JOIN dbo.Appointments a ON a.appointment_id = p.appointment_id
-            WHERE p.payment_id = @payment_id AND p.appointment_id = @appointment_id AND p.method = 'CASH'
-              AND p.payment_type = 'CHARGE' AND p.status IN ('PENDING', 'PAID')
-              AND a.status NOT IN ('DRAFT', 'CANCELLED', 'NO_SHOW')
+            SELECT 1 FROM dbo.ThanhToan p
+            JOIN dbo.LichHen a ON a.ma_lich_hen = p.ma_lich_hen
+            WHERE p.ma_thanh_toan = @payment_id AND p.ma_lich_hen = @appointment_id AND p.phuong_thuc = 'CASH'
+              AND p.loai_thanh_toan = 'CHARGE' AND p.trang_thai IN ('PENDING', 'PAID')
+              AND a.trang_thai NOT IN ('DRAFT', 'CANCELLED', 'NO_SHOW')
         )
             THROW 51042, 'Cash payment is no longer payable.', 1;
 
@@ -1782,14 +1782,14 @@ GO
 IF OBJECT_ID('dbo.PasswordResetTokens', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PasswordResetTokens (
-        token_id    INT IDENTITY(1,1) PRIMARY KEY,
-        user_id     INT NOT NULL REFERENCES dbo.Users(user_id),
-        token_hash  CHAR(64) NOT NULL UNIQUE,  -- SHA-256 hex of the raw token mailed to the user
-        expires_at  DATETIME2 NOT NULL,
-        used_at     DATETIME2 NULL,
-        created_at  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+        ma_ban_ghi_xac_thuc    INT IDENTITY(1,1) CONSTRAINT PK_PasswordResetTokens PRIMARY KEY,
+        ma_tai_khoan     INT NOT NULL CONSTRAINT FK_PasswordResetTokens_ma_tai_khoan REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+        ma_xac_thuc_bam  CHAR(64) NOT NULL CONSTRAINT UQ_PasswordResetTokens_ma_xac_thuc_bam UNIQUE,  -- SHA-256 hex of the raw token mailed to the user
+        het_han_luc  DATETIME2 NOT NULL,
+        su_dung_luc     DATETIME2 NULL,
+        ngay_tao  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
     );
-    CREATE INDEX IX_PasswordResetTokens_UserId ON dbo.PasswordResetTokens(user_id);
+    CREATE INDEX IX_PasswordResetTokens_UserId ON dbo.PasswordResetTokens(ma_tai_khoan);
 END
 GO
 
@@ -1804,10 +1804,10 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id AND is_active = 1)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @user_id AND dang_hoat_dong = 1)
             THROW 51070, 'Account does not exist or is not active.', 1;
-        DELETE FROM dbo.PasswordResetTokens WHERE user_id = @user_id AND used_at IS NULL;
-        INSERT INTO dbo.PasswordResetTokens(user_id, token_hash, expires_at)
+        DELETE FROM dbo.PasswordResetTokens WHERE ma_tai_khoan = @user_id AND su_dung_luc IS NULL;
+        INSERT INTO dbo.PasswordResetTokens(ma_tai_khoan, ma_xac_thuc_bam, het_han_luc)
         VALUES (@user_id, @token_hash, @expires_at);
         COMMIT;
     END TRY
@@ -1830,10 +1830,10 @@ BEGIN
     SET @user_id = NULL;
     BEGIN TRY
         BEGIN TRANSACTION;
-        SELECT @user_id = user_id FROM dbo.PasswordResetTokens WITH (UPDLOCK, HOLDLOCK)
-        WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > SYSDATETIME();
+        SELECT @user_id = ma_tai_khoan FROM dbo.PasswordResetTokens WITH (UPDLOCK, HOLDLOCK)
+        WHERE ma_xac_thuc_bam = @token_hash AND su_dung_luc IS NULL AND het_han_luc > SYSDATETIME();
         IF @user_id IS NOT NULL
-            UPDATE dbo.PasswordResetTokens SET used_at = SYSDATETIME() WHERE token_hash = @token_hash;
+            UPDATE dbo.PasswordResetTokens SET su_dung_luc = SYSDATETIME() WHERE ma_xac_thuc_bam = @token_hash;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -1850,7 +1850,7 @@ GO
 
 -- =========================================================
 -- PetCare - Email verification tokens (Gmail SMTP "xác thực
--- email khi đăng ký"). Incremental migration: safe to re-run
+-- thu_dien_tu khi đăng ký"). Incremental migration: safe to re-run
 -- on the existing live PetCare database. Run with a db_owner
 -- / sysadmin account, NOT petcare_backend.
 -- =========================================================
@@ -1864,14 +1864,14 @@ GO
 IF OBJECT_ID('dbo.EmailVerificationTokens', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.EmailVerificationTokens (
-        token_id    INT IDENTITY(1,1) PRIMARY KEY,
-        user_id     INT NOT NULL REFERENCES dbo.Users(user_id),
-        token_hash  CHAR(64) NOT NULL UNIQUE,  -- SHA-256 hex of the raw token mailed to the user
-        expires_at  DATETIME2 NOT NULL,
-        used_at     DATETIME2 NULL,
-        created_at  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+        ma_ban_ghi_xac_thuc    INT IDENTITY(1,1) CONSTRAINT PK_EmailVerificationTokens PRIMARY KEY,
+        ma_tai_khoan     INT NOT NULL CONSTRAINT FK_EmailVerificationTokens_ma_tai_khoan REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+        ma_xac_thuc_bam  CHAR(64) NOT NULL CONSTRAINT UQ_EmailVerificationTokens_ma_xac_thuc_bam UNIQUE,  -- SHA-256 hex of the raw token mailed to the user
+        het_han_luc  DATETIME2 NOT NULL,
+        su_dung_luc     DATETIME2 NULL,
+        ngay_tao  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
     );
-    CREATE INDEX IX_EmailVerificationTokens_UserId ON dbo.EmailVerificationTokens(user_id);
+    CREATE INDEX IX_EmailVerificationTokens_UserId ON dbo.EmailVerificationTokens(ma_tai_khoan);
 END
 GO
 
@@ -1886,10 +1886,10 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @user_id)
             THROW 51071, 'Account does not exist.', 1;
-        DELETE FROM dbo.EmailVerificationTokens WHERE user_id = @user_id AND used_at IS NULL;
-        INSERT INTO dbo.EmailVerificationTokens(user_id, token_hash, expires_at)
+        DELETE FROM dbo.EmailVerificationTokens WHERE ma_tai_khoan = @user_id AND su_dung_luc IS NULL;
+        INSERT INTO dbo.EmailVerificationTokens(ma_tai_khoan, ma_xac_thuc_bam, het_han_luc)
         VALUES (@user_id, @token_hash, @expires_at);
         COMMIT;
     END TRY
@@ -1912,10 +1912,10 @@ BEGIN
     SET @user_id = NULL;
     BEGIN TRY
         BEGIN TRANSACTION;
-        SELECT @user_id = user_id FROM dbo.EmailVerificationTokens WITH (UPDLOCK, HOLDLOCK)
-        WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > SYSDATETIME();
+        SELECT @user_id = ma_tai_khoan FROM dbo.EmailVerificationTokens WITH (UPDLOCK, HOLDLOCK)
+        WHERE ma_xac_thuc_bam = @token_hash AND su_dung_luc IS NULL AND het_han_luc > SYSDATETIME();
         IF @user_id IS NOT NULL
-            UPDATE dbo.EmailVerificationTokens SET used_at = SYSDATETIME() WHERE token_hash = @token_hash;
+            UPDATE dbo.EmailVerificationTokens SET su_dung_luc = SYSDATETIME() WHERE ma_xac_thuc_bam = @token_hash;
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -1936,7 +1936,7 @@ GO
 -- =========================================================
 -- PetCare - User Avatar & Banner Media (Cloudinary URLs)
 -- Incremental migration: safe to re-run on the existing live
--- PetCare database. Keeps dbo.Users and existing account
+-- PetCare database. Keeps dbo.TaiKhoan and existing account
 -- stored procedures completely untouched.
 -- =========================================================
 USE [PetCare];
@@ -1949,10 +1949,10 @@ GO
 IF OBJECT_ID('dbo.UserMedia', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.UserMedia (
-        user_id     INT NOT NULL PRIMARY KEY REFERENCES dbo.Users(user_id) ON DELETE CASCADE,
-        avatar_url  NVARCHAR(500) NULL,
-        banner_url  NVARCHAR(500) NULL,
-        updated_at  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+        ma_tai_khoan     INT NOT NULL CONSTRAINT PK_UserMedia PRIMARY KEY CONSTRAINT FK_UserMedia_ma_tai_khoan REFERENCES dbo.TaiKhoan(ma_tai_khoan) ON DELETE CASCADE,
+        duong_dan_anh_dai_dien  NVARCHAR(500) NULL,
+        duong_dan_anh_bia  NVARCHAR(500) NULL,
+        cap_nhat_luc  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
     );
 END
 GO
@@ -1962,9 +1962,9 @@ CREATE OR ALTER PROCEDURE dbo.GetUserMedia
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT user_id, avatar_url, banner_url, updated_at
+    SELECT ma_tai_khoan, duong_dan_anh_dai_dien, duong_dan_anh_bia, cap_nhat_luc
     FROM dbo.UserMedia
-    WHERE user_id = @user_id;
+    WHERE ma_tai_khoan = @user_id;
 END;
 GO
 
@@ -1977,19 +1977,19 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @user_id)
             THROW 51051, 'Account does not exist.', 1;
 
-        IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = @user_id)
+        IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE ma_tai_khoan = @user_id)
         BEGIN
             UPDATE dbo.UserMedia
-            SET avatar_url = @avatar_url,
-                updated_at = SYSDATETIME()
-            WHERE user_id = @user_id;
+            SET duong_dan_anh_dai_dien = @avatar_url,
+                cap_nhat_luc = SYSDATETIME()
+            WHERE ma_tai_khoan = @user_id;
         END
         ELSE
         BEGIN
-            INSERT INTO dbo.UserMedia (user_id, avatar_url, updated_at)
+            INSERT INTO dbo.UserMedia (ma_tai_khoan, duong_dan_anh_dai_dien, cap_nhat_luc)
             VALUES (@user_id, @avatar_url, SYSDATETIME());
         END
         COMMIT;
@@ -2010,19 +2010,19 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE user_id = @user_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.TaiKhoan WHERE ma_tai_khoan = @user_id)
             THROW 51051, 'Account does not exist.', 1;
 
-        IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = @user_id)
+        IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE ma_tai_khoan = @user_id)
         BEGIN
             UPDATE dbo.UserMedia
-            SET banner_url = @banner_url,
-                updated_at = SYSDATETIME()
-            WHERE user_id = @user_id;
+            SET duong_dan_anh_bia = @banner_url,
+                cap_nhat_luc = SYSDATETIME()
+            WHERE ma_tai_khoan = @user_id;
         END
         ELSE
         BEGIN
-            INSERT INTO dbo.UserMedia (user_id, banner_url, updated_at)
+            INSERT INTO dbo.UserMedia (ma_tai_khoan, duong_dan_anh_bia, cap_nhat_luc)
             VALUES (@user_id, @banner_url, SYSDATETIME());
         END
         COMMIT;
@@ -2072,7 +2072,7 @@ SET NUMERIC_ROUNDABORT OFF;
 
 IF @@TRANCOUNT <> 0
     THROW 51170, 'Run this migration outside an existing transaction.', 1;
-IF OBJECT_ID('dbo.UserTokens','U') IS NOT NULL
+IF OBJECT_ID('dbo.MaXacThuc','U') IS NOT NULL
    AND OBJECT_ID('dbo.UserMedia','V') IS NOT NULL
    AND OBJECT_ID('dbo.BoardingDetails','V') IS NOT NULL
    AND OBJECT_ID('dbo.Reviews','V') IS NOT NULL
@@ -2085,12 +2085,12 @@ BEGIN
 END;
 
 IF EXISTS (
-    SELECT required.name FROM (VALUES ('Users'),('Pets'),('Services'),('Combos'),
-        ('ComboServices'),('StaffSkills'),('Shifts'),('BusinessHours'),('Rooms'),
-        ('Appointments'),('AppointmentServices'),('BoardingDetails'),('Payments'),
-        ('Reviews'),('Notifications'),('UserMedia'),('EmailVerificationTokens'),('PasswordResetTokens'))
-        required(name)
-    WHERE OBJECT_ID('dbo.'+required.name,'U') IS NULL)
+    SELECT required.ten FROM (VALUES ('TaiKhoan'),('ThuCung'),('DichVu'),('GoiDichVu'),
+        ('ChiTietGoiDichVu'),('KyNangNhanVien'),('CaLamViec'),('GioMoCua'),('PhongLuuTru'),
+        ('LichHen'),('ChiTietLichHen'),('BoardingDetails'),('ThanhToan'),
+        ('Reviews'),('ThongBao'),('UserMedia'),('EmailVerificationTokens'),('PasswordResetTokens'))
+        required(ten)
+    WHERE OBJECT_ID('dbo.'+required.ten,'U') IS NULL)
    OR (SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo') AND name<>'sysdiagrams')<>18
     THROW 51170, 'Expected the 18 PetCare application tables before migration.', 1;
 
@@ -2106,68 +2106,69 @@ BEGIN TRY
     SELECT @locked_rows=COUNT_BIG(*) FROM dbo.EmailVerificationTokens WITH (TABLOCKX,HOLDLOCK);
     SELECT @locked_rows=COUNT_BIG(*) FROM dbo.PasswordResetTokens WITH (TABLOCKX,HOLDLOCK);
 
-    ALTER TABLE dbo.Users ADD avatar_url NVARCHAR(500) NULL, banner_url NVARCHAR(500) NULL,
-        media_updated_at DATETIME2 NULL;
-    ALTER TABLE dbo.Appointments ADD room_id INT NULL REFERENCES dbo.Rooms(room_id),
-        check_in_date DATE NULL, check_out_date DATE NULL,
-        daily_rate_at_booking DECIMAL(10,2) NULL, actual_check_in DATETIME2 NULL,
-        actual_check_out DATETIME2 NULL, review_id INT NULL, rating TINYINT NULL,
-        review_comment NVARCHAR(1000) NULL, review_created_at DATETIME2 NULL;
+    ALTER TABLE dbo.TaiKhoan ADD duong_dan_anh_dai_dien NVARCHAR(500) NULL, duong_dan_anh_bia NVARCHAR(500) NULL,
+        cap_nhat_anh_luc DATETIME2 NULL;
+    ALTER TABLE dbo.LichHen ADD ma_phong INT NULL CONSTRAINT FK_LichHen_ma_phong REFERENCES dbo.PhongLuuTru(ma_phong),
+        ngay_nhan_phong DATE NULL, ngay_tra_phong DATE NULL,
+        gia_moi_ngay_khi_dat DECIMAL(10,2) NULL, nhan_phong_thuc_te DATETIME2 NULL,
+        tra_phong_thuc_te DATETIME2 NULL, ma_danh_gia INT NULL, diem_danh_gia TINYINT NULL,
+        nhan_xet_danh_gia NVARCHAR(1000) NULL, danh_gia_luc DATETIME2 NULL;
 
-    CREATE TABLE dbo.UserTokens (
-        token_id BIGINT IDENTITY(1,1) PRIMARY KEY,
-        purpose VARCHAR(18) NOT NULL CHECK (purpose IN ('EMAIL_VERIFICATION','PASSWORD_RESET')),
-        user_id INT NOT NULL REFERENCES dbo.Users(user_id),
-        token_hash CHAR(64) NOT NULL,
-        expires_at DATETIME2 NOT NULL,
-        used_at DATETIME2 NULL,
-        created_at DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
-        CONSTRAINT UQ_UserTokens_Purpose_Hash UNIQUE (purpose,token_hash)
+    CREATE TABLE dbo.MaXacThuc (
+        ma_ban_ghi_xac_thuc BIGINT IDENTITY(1,1) CONSTRAINT PK_MaXacThuc PRIMARY KEY,
+        muc_dich VARCHAR(18) NOT NULL CHECK (muc_dich IN ('EMAIL_VERIFICATION','PASSWORD_RESET')),
+        ma_tai_khoan INT NOT NULL CONSTRAINT FK_MaXacThuc_ma_tai_khoan REFERENCES dbo.TaiKhoan(ma_tai_khoan),
+        ma_xac_thuc_bam CHAR(64) NOT NULL,
+        het_han_luc DATETIME2 NOT NULL,
+        su_dung_luc DATETIME2 NULL,
+        ngay_tao DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        so_lan_that_bai INT NOT NULL CONSTRAINT DF_MaXacThuc_so_lan_that_bai DEFAULT (0),
+        CONSTRAINT UQ_MaXacThuc_MucDich_MaBam UNIQUE (muc_dich,ma_xac_thuc_bam)
     );
-    CREATE INDEX IX_UserTokens_Purpose_User ON dbo.UserTokens(purpose,user_id);
+    CREATE INDEX IX_UserTokens_Purpose_User ON dbo.MaXacThuc(muc_dich,ma_tai_khoan);
 
-    DECLARE @next_review_id BIGINT=(SELECT COALESCE(CONVERT(BIGINT,MAX(review_id)),0)+1 FROM dbo.Reviews);
+    DECLARE @next_review_id BIGINT=(SELECT COALESCE(CONVERT(BIGINT,MAX(ma_danh_gia)),0)+1 FROM dbo.Reviews);
     DECLARE @sequence_sql NVARCHAR(250)=N'CREATE SEQUENCE dbo.PetCareReviewId AS INT START WITH '
         + CONVERT(NVARCHAR(20),@next_review_id) + N' INCREMENT BY 1;';
     EXEC sys.sp_executesql @sequence_sql;
 
     -- Backfill without treating this schema change as a booking update.
-    DISABLE TRIGGER dbo.TR_Appointments_Integrity ON dbo.Appointments;
+    DISABLE TRIGGER dbo.TR_Appointments_Integrity ON dbo.LichHen;
     EXEC sys.sp_executesql N'
-        UPDATE u SET avatar_url=m.avatar_url,banner_url=m.banner_url,media_updated_at=m.updated_at
-        FROM dbo.Users u JOIN dbo.UserMedia m ON m.user_id=u.user_id;
+        UPDATE u SET duong_dan_anh_dai_dien=m.duong_dan_anh_dai_dien,duong_dan_anh_bia=m.duong_dan_anh_bia,cap_nhat_anh_luc=m.cap_nhat_luc
+        FROM dbo.TaiKhoan u JOIN dbo.UserMedia m ON m.ma_tai_khoan=u.ma_tai_khoan;
 
-        UPDATE a SET room_id=b.room_id,check_in_date=b.check_in_date,check_out_date=b.check_out_date,
-            daily_rate_at_booking=b.daily_rate_at_booking,actual_check_in=b.actual_check_in,
-            actual_check_out=b.actual_check_out
-        FROM dbo.Appointments a JOIN dbo.BoardingDetails b ON b.appointment_id=a.appointment_id;
+        UPDATE a SET ma_phong=b.ma_phong,ngay_nhan_phong=b.ngay_nhan_phong,ngay_tra_phong=b.ngay_tra_phong,
+            gia_moi_ngay_khi_dat=b.gia_moi_ngay_khi_dat,nhan_phong_thuc_te=b.nhan_phong_thuc_te,
+            tra_phong_thuc_te=b.tra_phong_thuc_te
+        FROM dbo.LichHen a JOIN dbo.BoardingDetails b ON b.ma_lich_hen=a.ma_lich_hen;
 
-        UPDATE a SET review_id=r.review_id,rating=r.rating,review_comment=r.comment,review_created_at=r.created_at
-        FROM dbo.Appointments a JOIN dbo.Reviews r ON r.appointment_id=a.appointment_id;
+        UPDATE a SET ma_danh_gia=r.ma_danh_gia,diem_danh_gia=r.diem_danh_gia,nhan_xet_danh_gia=r.nhan_xet,danh_gia_luc=r.ngay_tao
+        FROM dbo.LichHen a JOIN dbo.Reviews r ON r.ma_lich_hen=a.ma_lich_hen;
     ';
-    ENABLE TRIGGER dbo.TR_Appointments_Integrity ON dbo.Appointments;
+    ENABLE TRIGGER dbo.TR_Appointments_Integrity ON dbo.LichHen;
 
-    INSERT dbo.UserTokens(purpose,user_id,token_hash,expires_at,used_at,created_at)
-    SELECT 'EMAIL_VERIFICATION',user_id,token_hash,expires_at,used_at,created_at FROM dbo.EmailVerificationTokens
+    INSERT dbo.MaXacThuc(muc_dich,ma_tai_khoan,ma_xac_thuc_bam,het_han_luc,su_dung_luc,ngay_tao)
+    SELECT 'EMAIL_VERIFICATION',ma_tai_khoan,ma_xac_thuc_bam,het_han_luc,su_dung_luc,ngay_tao FROM dbo.EmailVerificationTokens
     UNION ALL
-    SELECT 'PASSWORD_RESET',user_id,token_hash,expires_at,used_at,created_at FROM dbo.PasswordResetTokens;
+    SELECT 'PASSWORD_RESET',ma_tai_khoan,ma_xac_thuc_bam,het_han_luc,su_dung_luc,ngay_tao FROM dbo.PasswordResetTokens;
 
     EXEC sys.sp_executesql N'
-        ALTER TABLE dbo.Appointments ADD
+        ALTER TABLE dbo.LichHen ADD
             CONSTRAINT CK_Appointments_BoardingFields CHECK (
-                (room_id IS NULL AND check_in_date IS NULL AND check_out_date IS NULL
-                    AND daily_rate_at_booking IS NULL AND actual_check_in IS NULL AND actual_check_out IS NULL)
-                OR (appointment_type=''BOARDING'' AND room_id IS NOT NULL AND check_in_date IS NOT NULL
-                    AND check_out_date IS NOT NULL AND check_in_date<check_out_date
-                    AND daily_rate_at_booking IS NOT NULL AND daily_rate_at_booking>=0
-                    AND (actual_check_out IS NULL OR (actual_check_in IS NOT NULL AND actual_check_in<actual_check_out)))),
+                (ma_phong IS NULL AND ngay_nhan_phong IS NULL AND ngay_tra_phong IS NULL
+                    AND gia_moi_ngay_khi_dat IS NULL AND nhan_phong_thuc_te IS NULL AND tra_phong_thuc_te IS NULL)
+                OR (loai_lich_hen=''BOARDING'' AND ma_phong IS NOT NULL AND ngay_nhan_phong IS NOT NULL
+                    AND ngay_tra_phong IS NOT NULL AND ngay_nhan_phong<ngay_tra_phong
+                    AND gia_moi_ngay_khi_dat IS NOT NULL AND gia_moi_ngay_khi_dat>=0
+                    AND (tra_phong_thuc_te IS NULL OR (nhan_phong_thuc_te IS NOT NULL AND nhan_phong_thuc_te<tra_phong_thuc_te)))),
             CONSTRAINT CK_Appointments_ReviewFields CHECK (
-                (review_id IS NULL AND rating IS NULL AND review_comment IS NULL AND review_created_at IS NULL)
-                OR (review_id IS NOT NULL AND rating IS NOT NULL AND rating BETWEEN 1 AND 5
-                    AND review_created_at IS NOT NULL AND status=''COMPLETED''));
-        CREATE UNIQUE INDEX UX_Appointments_ReviewId ON dbo.Appointments(review_id) WHERE review_id IS NOT NULL;
+                (ma_danh_gia IS NULL AND diem_danh_gia IS NULL AND nhan_xet_danh_gia IS NULL AND danh_gia_luc IS NULL)
+                OR (ma_danh_gia IS NOT NULL AND diem_danh_gia IS NOT NULL AND diem_danh_gia BETWEEN 1 AND 5
+                    AND danh_gia_luc IS NOT NULL AND trang_thai=''COMPLETED''));
+        CREATE UNIQUE INDEX UX_Appointments_ReviewId ON dbo.LichHen(ma_danh_gia) WHERE ma_danh_gia IS NOT NULL;
         CREATE INDEX IX_Appointments_Boarding_Room_Date
-            ON dbo.Appointments(room_id,check_in_date,check_out_date) WHERE room_id IS NOT NULL;
+            ON dbo.LichHen(ma_phong,ngay_nhan_phong,ngay_tra_phong) WHERE ma_phong IS NOT NULL;
     ';
 
     -- Preserve existing object-level SELECT grants for the compatibility views.
@@ -2187,56 +2188,56 @@ BEGIN TRY
     DROP TABLE dbo.UserMedia, dbo.BoardingDetails, dbo.Reviews, dbo.EmailVerificationTokens, dbo.PasswordResetTokens;
 
     EXEC sys.sp_executesql N'CREATE VIEW dbo.BoardingDetails AS
-SELECT appointment_id, room_id, check_in_date, check_out_date, daily_rate_at_booking,
-       actual_check_in, actual_check_out
-FROM dbo.Appointments WHERE room_id IS NOT NULL;';
+SELECT ma_lich_hen, ma_phong, ngay_nhan_phong, ngay_tra_phong, gia_moi_ngay_khi_dat,
+       nhan_phong_thuc_te, tra_phong_thuc_te
+FROM dbo.LichHen WHERE ma_phong IS NOT NULL;';
 
     EXEC sys.sp_executesql N'CREATE VIEW dbo.Reviews AS
-SELECT review_id, appointment_id, customer_id, rating, review_comment AS comment,
-       review_created_at AS created_at
-FROM dbo.Appointments WHERE review_id IS NOT NULL;';
+SELECT ma_danh_gia, ma_lich_hen, ma_khach_hang, diem_danh_gia, nhan_xet_danh_gia AS nhan_xet,
+       danh_gia_luc AS ngay_tao
+FROM dbo.LichHen WHERE ma_danh_gia IS NOT NULL;';
 
     EXEC sys.sp_executesql N'CREATE VIEW dbo.UserMedia AS
-SELECT user_id, avatar_url, banner_url, media_updated_at AS updated_at
-FROM dbo.Users WHERE media_updated_at IS NOT NULL;';
+SELECT ma_tai_khoan, duong_dan_anh_dai_dien, duong_dan_anh_bia, cap_nhat_anh_luc AS cap_nhat_luc
+FROM dbo.TaiKhoan WHERE cap_nhat_anh_luc IS NOT NULL;';
 
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_BoardingDetails_Insert ON dbo.BoardingDetails INSTEAD OF INSERT AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.Appointments a ON a.appointment_id=i.appointment_id
-               WHERE a.appointment_id IS NULL OR a.appointment_type<>''BOARDING'' OR a.status<>''DRAFT''
-                  OR a.room_id IS NOT NULL OR i.room_id IS NULL)
-       OR EXISTS (SELECT 1 FROM inserted GROUP BY appointment_id HAVING COUNT(*)>1)
+    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.LichHen a ON a.ma_lich_hen=i.ma_lich_hen
+               WHERE a.ma_lich_hen IS NULL OR a.loai_lich_hen<>''BOARDING'' OR a.trang_thai<>''DRAFT''
+                  OR a.ma_phong IS NOT NULL OR i.ma_phong IS NULL)
+       OR EXISTS (SELECT 1 FROM inserted GROUP BY ma_lich_hen HAVING COUNT(*)>1)
         THROW 51025, ''Boarding details require a draft boarding appointment without a room.'', 1;
-    UPDATE a SET room_id=i.room_id, check_in_date=i.check_in_date, check_out_date=i.check_out_date,
-        daily_rate_at_booking=i.daily_rate_at_booking, actual_check_in=i.actual_check_in,
-        actual_check_out=i.actual_check_out
-    FROM dbo.Appointments a JOIN inserted i ON i.appointment_id=a.appointment_id;
+    UPDATE a SET ma_phong=i.ma_phong, ngay_nhan_phong=i.ngay_nhan_phong, ngay_tra_phong=i.ngay_tra_phong,
+        gia_moi_ngay_khi_dat=i.gia_moi_ngay_khi_dat, nhan_phong_thuc_te=i.nhan_phong_thuc_te,
+        tra_phong_thuc_te=i.tra_phong_thuc_te
+    FROM dbo.LichHen a JOIN inserted i ON i.ma_lich_hen=a.ma_lich_hen;
 END;';
 
-    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_Appointments_BoardingQuote ON dbo.Appointments AFTER UPDATE AS
+    EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_Appointments_BoardingQuote ON dbo.LichHen AFTER UPDATE AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.appointment_id=i.appointment_id
-               WHERE d.status<>''DRAFT'' AND EXISTS (
-                   SELECT i.room_id,i.check_in_date,i.check_out_date,i.daily_rate_at_booking
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON d.ma_lich_hen=i.ma_lich_hen
+               WHERE d.trang_thai<>''DRAFT'' AND EXISTS (
+                   SELECT i.ma_phong,i.ngay_nhan_phong,i.ngay_tra_phong,i.gia_moi_ngay_khi_dat
                    EXCEPT
-                   SELECT d.room_id,d.check_in_date,d.check_out_date,d.daily_rate_at_booking))
+                   SELECT d.ma_phong,d.ngay_nhan_phong,d.ngay_tra_phong,d.gia_moi_ngay_khi_dat))
         THROW 51025, ''Published room, dates and rate cannot change.'', 1;
 END;';
 
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_Reviews_Insert ON dbo.Reviews INSTEAD OF INSERT AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.Appointments a ON a.appointment_id=i.appointment_id
-               WHERE a.appointment_id IS NULL OR i.customer_id IS NULL OR i.customer_id<>a.customer_id
-                  OR a.status<>''COMPLETED'' OR a.review_id IS NOT NULL OR i.rating IS NULL)
-       OR EXISTS (SELECT 1 FROM inserted GROUP BY appointment_id HAVING COUNT(*)>1)
+    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.LichHen a ON a.ma_lich_hen=i.ma_lich_hen
+               WHERE a.ma_lich_hen IS NULL OR i.ma_khach_hang IS NULL OR i.ma_khach_hang<>a.ma_khach_hang
+                  OR a.trang_thai<>''COMPLETED'' OR a.ma_danh_gia IS NOT NULL OR i.diem_danh_gia IS NULL)
+       OR EXISTS (SELECT 1 FROM inserted GROUP BY ma_lich_hen HAVING COUNT(*)>1)
         THROW 51044, ''Only the appointment customer may review a completed appointment once.'', 1;
-    UPDATE a SET review_id=NEXT VALUE FOR dbo.PetCareReviewId, rating=i.rating,
-        review_comment=i.comment, review_created_at=COALESCE(i.created_at,SYSDATETIME())
-    FROM dbo.Appointments a JOIN inserted i ON i.appointment_id=a.appointment_id
-    WHERE a.review_id IS NULL;
+    UPDATE a SET ma_danh_gia=NEXT VALUE FOR dbo.PetCareReviewId, diem_danh_gia=i.diem_danh_gia,
+        nhan_xet_danh_gia=i.nhan_xet, danh_gia_luc=COALESCE(i.ngay_tao,SYSDATETIME())
+    FROM dbo.LichHen a JOIN inserted i ON i.ma_lich_hen=a.ma_lich_hen
+    WHERE a.ma_danh_gia IS NULL;
     IF @@ROWCOUNT <> (SELECT COUNT(*) FROM inserted)
         THROW 51044, ''The appointment already has a review.'', 1;
 END;';
@@ -2244,39 +2245,39 @@ END;';
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_UserMedia_Insert ON dbo.UserMedia INSTEAD OF INSERT AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.Users u ON u.user_id=i.user_id
-               WHERE u.user_id IS NULL OR u.media_updated_at IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM inserted GROUP BY user_id HAVING COUNT(*)>1)
+    IF EXISTS (SELECT 1 FROM inserted i LEFT JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=i.ma_tai_khoan
+               WHERE u.ma_tai_khoan IS NULL OR u.cap_nhat_anh_luc IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM inserted GROUP BY ma_tai_khoan HAVING COUNT(*)>1)
         THROW 51051, ''Media requires an existing user without a media record.'', 1;
-    UPDATE u SET avatar_url=i.avatar_url, banner_url=i.banner_url,
-        media_updated_at=COALESCE(i.updated_at,SYSDATETIME())
-    FROM dbo.Users u JOIN inserted i ON i.user_id=u.user_id
-    WHERE u.media_updated_at IS NULL;
+    UPDATE u SET duong_dan_anh_dai_dien=i.duong_dan_anh_dai_dien, duong_dan_anh_bia=i.duong_dan_anh_bia,
+        cap_nhat_anh_luc=COALESCE(i.cap_nhat_luc,SYSDATETIME())
+    FROM dbo.TaiKhoan u JOIN inserted i ON i.ma_tai_khoan=u.ma_tai_khoan
+    WHERE u.cap_nhat_anh_luc IS NULL;
     IF @@ROWCOUNT <> (SELECT COUNT(*) FROM inserted)
         THROW 51051, ''The user already has a media record.'', 1;
 END;';
 
     EXEC sys.sp_executesql N'CREATE VIEW dbo.EmailVerificationTokens AS
-SELECT token_id, user_id, token_hash, expires_at, used_at, created_at
-FROM dbo.UserTokens WHERE purpose=''EMAIL_VERIFICATION'';';
+SELECT ma_ban_ghi_xac_thuc, ma_tai_khoan, ma_xac_thuc_bam, het_han_luc, su_dung_luc, ngay_tao
+FROM dbo.MaXacThuc WHERE muc_dich=''EMAIL_VERIFICATION'';';
 
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_EmailVerificationTokens_Insert ON dbo.EmailVerificationTokens INSTEAD OF INSERT AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT dbo.UserTokens(purpose,user_id,token_hash,expires_at,used_at,created_at)
-    SELECT ''EMAIL_VERIFICATION'',user_id,token_hash,expires_at,used_at,COALESCE(created_at,SYSDATETIME())
+    INSERT dbo.MaXacThuc(muc_dich,ma_tai_khoan,ma_xac_thuc_bam,het_han_luc,su_dung_luc,ngay_tao)
+    SELECT ''EMAIL_VERIFICATION'',ma_tai_khoan,ma_xac_thuc_bam,het_han_luc,su_dung_luc,COALESCE(ngay_tao,SYSDATETIME())
     FROM inserted;
 END;';
 
     EXEC sys.sp_executesql N'CREATE VIEW dbo.PasswordResetTokens AS
-SELECT token_id, user_id, token_hash, expires_at, used_at, created_at
-FROM dbo.UserTokens WHERE purpose=''PASSWORD_RESET'';';
+SELECT ma_ban_ghi_xac_thuc, ma_tai_khoan, ma_xac_thuc_bam, het_han_luc, su_dung_luc, ngay_tao
+FROM dbo.MaXacThuc WHERE muc_dich=''PASSWORD_RESET'';';
 
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.TR_PasswordResetTokens_Insert ON dbo.PasswordResetTokens INSTEAD OF INSERT AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT dbo.UserTokens(purpose,user_id,token_hash,expires_at,used_at,created_at)
-    SELECT ''PASSWORD_RESET'',user_id,token_hash,expires_at,used_at,COALESCE(created_at,SYSDATETIME())
+    INSERT dbo.MaXacThuc(muc_dich,ma_tai_khoan,ma_xac_thuc_bam,het_han_luc,su_dung_luc,ngay_tao)
+    SELECT ''PASSWORD_RESET'',ma_tai_khoan,ma_xac_thuc_bam,het_han_luc,su_dung_luc,COALESCE(ngay_tao,SYSDATETIME())
     FROM inserted;
 END;';
 

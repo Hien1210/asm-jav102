@@ -2,183 +2,184 @@
 
 Các bảng sau mô tả 14 thực thể vật lý của PetCare. PK là khóa chính, FK là khóa ngoại.
 
-## 3.3.1 Thực thể Người dùng (Users)
+## 3.3.1 Thực thể Người dùng (TaiKhoan)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| user_id | INT | Mã người dùng (PK) |
-| full_name | NVARCHAR(100) | Họ và tên |
-| email | NVARCHAR(100) | Địa chỉ email duy nhất |
-| phone | NVARCHAR(20) | Số điện thoại |
-| password_hash | NVARCHAR(255) | Giá trị băm của mật khẩu |
-| role | VARCHAR(20) | Vai trò khách hàng, nhân viên hoặc quản trị viên |
-| is_active | BIT | Cờ hoạt động của bản ghi |
-| created_at | DATETIME2 | Thời điểm tạo bản ghi |
-| avatar_url | NVARCHAR(500) | URL ảnh đại diện |
-| banner_url | NVARCHAR(500) | URL ảnh bìa |
-| media_updated_at | DATETIME2 | Thời điểm cập nhật ảnh hồ sơ |
+| ma_tai_khoan | INT | Mã người dùng (PK) |
+| ho_ten | NVARCHAR(100) | Họ và tên |
+| thu_dien_tu | NVARCHAR(100) | Địa chỉ email duy nhất |
+| so_dien_thoai | NVARCHAR(20) | Số điện thoại |
+| mat_khau_bam | NVARCHAR(255) | Giá trị băm của mật khẩu |
+| vai_tro | VARCHAR(20) | Vai trò khách hàng, nhân viên hoặc quản trị viên |
+| dang_hoat_dong | BIT | Cờ hoạt động của bản ghi |
+| ngay_tao | DATETIME2 | Thời điểm tạo bản ghi |
+| duong_dan_anh_dai_dien | NVARCHAR(500) | URL ảnh đại diện |
+| duong_dan_anh_bia | NVARCHAR(500) | URL ảnh bìa |
+| cap_nhat_anh_luc | DATETIME2 | Thời điểm cập nhật ảnh hồ sơ |
 
-## 3.3.2 Thực thể Thú cưng (Pets)
-
-| Thuộc tính | Kiểu dữ liệu | Mô tả |
-| --- | --- | --- |
-| pet_id | INT | Mã thú cưng (PK) |
-| owner_id | INT | Mã chủ sở hữu thú cưng (FK → Users.user_id) |
-| name | NVARCHAR(100) | Tên hiển thị |
-| species | NVARCHAR(50) | Loài thú cưng |
-| breed | NVARCHAR(100) | Giống thú cưng |
-| weight_kg | DECIMAL(5,2) | Cân nặng theo kg, lớn hơn 0 nếu có |
-| birth_date | DATE | Ngày sinh của thú cưng |
-| medical_notes | NVARCHAR(MAX) | Ghi chú sức khỏe của thú cưng |
-| created_at | DATETIME2 | Thời điểm tạo bản ghi |
-
-## 3.3.3 Thực thể Dịch vụ (Services)
+## 3.3.2 Thực thể Thú cưng (ThuCung)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| service_id | INT | Mã dịch vụ (PK) |
-| name | NVARCHAR(100) | Tên hiển thị |
-| description | NVARCHAR(500) | Mô tả dịch vụ hoặc gói |
-| category | VARCHAR(20) | Nhóm dịch vụ |
-| duration_minutes | INT | Thời lượng phục vụ theo phút, lớn hơn 0 |
-| price | DECIMAL(10,2) | Giá niêm yết, không âm |
-| is_active | BIT | Cờ hoạt động của bản ghi |
+| ma_thu_cung | INT | Mã thú cưng (PK) |
+| ma_chu_so_huu | INT | Mã chủ sở hữu thú cưng (FK → TaiKhoan.ma_tai_khoan) |
+| ten | NVARCHAR(100) | Tên hiển thị |
+| loai_thu_cung | NVARCHAR(50) | Loài thú cưng |
+| giong | NVARCHAR(100) | Giống thú cưng |
+| can_nang_kg | DECIMAL(5,2) | Cân nặng theo kg, lớn hơn 0 nếu có |
+| ngay_sinh | DATE | Ngày sinh của thú cưng |
+| ghi_chu_suc_khoe | NVARCHAR(MAX) | Ghi chú sức khỏe của thú cưng |
+| ngay_tao | DATETIME2 | Thời điểm tạo bản ghi |
 
-## 3.3.4 Thực thể Gói dịch vụ (Combos)
-
-| Thuộc tính | Kiểu dữ liệu | Mô tả |
-| --- | --- | --- |
-| combo_id | INT | Mã gói dịch vụ (PK) |
-| name | NVARCHAR(100) | Tên hiển thị |
-| description | NVARCHAR(500) | Mô tả dịch vụ hoặc gói |
-| price | DECIMAL(10,2) | Giá niêm yết, không âm |
-| is_active | BIT | Cờ hoạt động của bản ghi |
-
-## 3.3.5 Thực thể Dịch vụ trong gói (ComboServices)
+## 3.3.3 Thực thể Dịch vụ (DichVu)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| combo_id | INT | Mã gói dịch vụ (Thành phần PK ghép, FK → Combos.combo_id) |
-| service_id | INT | Mã dịch vụ (Thành phần PK ghép, FK → Services.service_id) |
+| ma_dich_vu | INT | Mã dịch vụ (PK) |
+| ten | NVARCHAR(100) | Tên hiển thị |
+| mo_ta | NVARCHAR(500) | Mô tả dịch vụ hoặc gói |
+| nhom_dich_vu | VARCHAR(20) | Nhóm dịch vụ |
+| thoi_luong_phut | INT | Thời lượng phục vụ theo phút, lớn hơn 0 |
+| gia | DECIMAL(10,2) | Giá niêm yết, không âm |
+| dang_hoat_dong | BIT | Cờ hoạt động của bản ghi |
 
-## 3.3.6 Thực thể Kỹ năng nhân viên (StaffSkills)
-
-| Thuộc tính | Kiểu dữ liệu | Mô tả |
-| --- | --- | --- |
-| staff_id | INT | Mã nhân viên (Thành phần PK ghép, FK → Users.user_id) |
-| service_id | INT | Mã dịch vụ (Thành phần PK ghép, FK → Services.service_id) |
-
-## 3.3.7 Thực thể Ca làm việc (Shifts)
+## 3.3.4 Thực thể Gói dịch vụ (GoiDichVu)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| shift_id | INT | Mã ca làm việc (PK) |
-| staff_id | INT | Mã nhân viên (FK → Users.user_id) |
-| work_date | DATE | Ngày làm việc |
-| start_time | TIME | Giờ bắt đầu ca |
-| end_time | TIME | Giờ kết thúc ca, sau giờ bắt đầu |
+| ma_goi_dich_vu | INT | Mã gói dịch vụ (PK) |
+| ten | NVARCHAR(100) | Tên hiển thị |
+| mo_ta | NVARCHAR(500) | Mô tả dịch vụ hoặc gói |
+| gia | DECIMAL(10,2) | Giá niêm yết, không âm |
+| dang_hoat_dong | BIT | Cờ hoạt động của bản ghi |
 
-## 3.3.8 Thực thể Giờ mở cửa (BusinessHours)
-
-| Thuộc tính | Kiểu dữ liệu | Mô tả |
-| --- | --- | --- |
-| day_of_week | TINYINT | Thứ trong tuần, 0 là Chủ nhật và 6 là Thứ bảy (PK) |
-| open_time | TIME | Giờ mở cửa |
-| close_time | TIME | Giờ đóng cửa |
-| is_closed | BIT | Cờ nghỉ trong ngày |
-
-## 3.3.9 Thực thể Phòng lưu trú (Rooms)
+## 3.3.5 Thực thể Dịch vụ trong gói (ChiTietGoiDichVu)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| room_id | INT | Mã định danh phòng lưu trú (PK) |
-| room_code | NVARCHAR(20) | Mã phòng hiển thị duy nhất |
-| room_type | NVARCHAR(50) | Loại phòng |
-| daily_rate | DECIMAL(10,2) | Đơn giá một ngày lưu trú |
-| status | VARCHAR(20) | Trạng thái nghiệp vụ hiện tại |
+| ma_goi_dich_vu | INT | Mã gói dịch vụ (Thành phần PK ghép, FK → GoiDichVu.ma_goi_dich_vu) |
+| ma_dich_vu | INT | Mã dịch vụ (Thành phần PK ghép, FK → DichVu.ma_dich_vu) |
 
-## 3.3.10 Thực thể Lịch hẹn (Appointments)
+## 3.3.6 Thực thể Kỹ năng nhân viên (KyNangNhanVien)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| appointment_id | INT | Mã lịch hẹn (PK) |
-| customer_id | INT | Mã khách hàng đặt lịch (FK → Users.user_id) |
-| pet_id | INT | Mã thú cưng (FK → Pets.pet_id) |
-| appointment_type | VARCHAR(10) | Loại lịch dịch vụ hoặc lưu trú |
-| combo_id | INT | Mã gói dịch vụ (FK → Combos.combo_id) |
-| status | VARCHAR(20) | Trạng thái nghiệp vụ hiện tại |
-| cancel_reason | NVARCHAR(255) | Lý do, bắt buộc khi hủy lịch |
-| created_at | DATETIME2 | Thời điểm tạo bản ghi |
-| updated_at | DATETIME2 | Thời điểm cập nhật lịch hẹn |
-| subtotal_amount | DECIMAL(12,2) | Tạm tính của lịch hẹn |
-| combo_price_at_booking | DECIMAL(10,2) | Giá gói được lưu tại thời điểm đặt |
-| adjustment_amount | DECIMAL(12,2) | Khoản điều chỉnh của lịch hẹn |
-| total_amount | DECIMAL(12,2) | Cột tính toán lưu bền, bằng tạm tính cộng khoản điều chỉnh |
-| room_id | INT | Mã định danh phòng lưu trú (FK → Rooms.room_id) |
-| check_in_date | DATE | Ngày nhận phòng dự kiến |
-| check_out_date | DATE | Ngày trả phòng dự kiến, sau ngày nhận |
-| daily_rate_at_booking | DECIMAL(10,2) | Đơn giá ngày tại thời điểm đặt phòng |
-| actual_check_in | DATETIME2 | Thời điểm nhận phòng thực tế |
-| actual_check_out | DATETIME2 | Thời điểm trả phòng thực tế |
-| review_id | INT | Mã đánh giá, duy nhất khi có giá trị |
-| rating | TINYINT | Điểm từ 1 đến 5 của lịch đã hoàn thành |
-| review_comment | NVARCHAR(1000) | Nội dung nhận xét |
-| review_created_at | DATETIME2 | Thời điểm gửi đánh giá |
+| ma_nhan_vien | INT | Mã nhân viên (Thành phần PK ghép, FK → TaiKhoan.ma_tai_khoan) |
+| ma_dich_vu | INT | Mã dịch vụ (Thành phần PK ghép, FK → DichVu.ma_dich_vu) |
 
-## 3.3.11 Thực thể Chi tiết dịch vụ của lịch hẹn (AppointmentServices)
+## 3.3.7 Thực thể Ca làm việc (CaLamViec)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| appointment_id | INT | Mã lịch hẹn (Thành phần PK ghép, FK → Appointments.appointment_id) |
-| service_id | INT | Mã dịch vụ (Thành phần PK ghép, FK → Services.service_id) |
-| staff_id | INT | Mã nhân viên (FK → Users.user_id) |
-| scheduled_start | DATETIME2 | Thời điểm bắt đầu dịch vụ theo lịch |
-| scheduled_end | DATETIME2 | Thời điểm kết thúc dịch vụ theo lịch |
-| price_at_booking | DECIMAL(10,2) | Giá dịch vụ tại thời điểm đặt |
-| line_status | VARCHAR(20) | Trạng thái từng dòng dịch vụ |
+| ma_ca | INT | Mã ca làm việc (PK) |
+| ma_nhan_vien | INT | Mã nhân viên (FK → TaiKhoan.ma_tai_khoan) |
+| ngay_lam_viec | DATE | Ngày làm việc |
+| gio_bat_dau | TIME | Giờ bắt đầu ca |
+| gio_ket_thuc | TIME | Giờ kết thúc ca, sau giờ bắt đầu |
 
-## 3.3.12 Thực thể Thanh toán (Payments)
+## 3.3.8 Thực thể Giờ mở cửa (GioMoCua)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| payment_id | INT | Mã giao dịch (PK) |
-| appointment_id | INT | Mã lịch hẹn (FK → Appointments.appointment_id) |
-| amount | DECIMAL(12,2) | Số tiền giao dịch, lớn hơn 0 |
-| method | VARCHAR(10) | Phương thức CASH hoặc ONLINE |
-| status | VARCHAR(10) | Trạng thái nghiệp vụ hiện tại |
-| transaction_ref | NVARCHAR(100) | Mã đối soát, bắt buộc cho phương thức ONLINE |
-| paid_at | DATETIME2 | Thời điểm thanh toán thành công |
-| payment_key | UNIQUEIDENTIFIER | Khóa giao dịch duy nhất để chống ghi nhận lặp |
-| payment_type | VARCHAR(6) | Loại giao dịch thu tiền hoặc hoàn tiền |
-| original_payment_id | INT | Mã giao dịch thu gốc khi hoàn tiền (FK → Payments.payment_id) |
+| thu_trong_tuan | TINYINT | Thứ trong tuần, 0 là Chủ nhật và 6 là Thứ bảy (PK) |
+| gio_mo_cua | TIME | Giờ mở cửa |
+| gio_dong_cua | TIME | Giờ đóng cửa |
+| da_dong_cua | BIT | Cờ nghỉ trong ngày |
 
-## 3.3.13 Thực thể Thông báo (Notifications)
+## 3.3.9 Thực thể Phòng lưu trú (PhongLuuTru)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| notification_id | INT | Mã thông báo (PK) |
-| user_id | INT | Mã người dùng (FK → Users.user_id) |
-| appointment_id | INT | Mã lịch hẹn (FK → Appointments.appointment_id) |
-| type | VARCHAR(20) | Loại thông báo theo nghiệp vụ |
-| channel | VARCHAR(10) | Kênh EMAIL, SMS hoặc PUSH |
-| content | NVARCHAR(500) | Nội dung thông báo |
-| status | VARCHAR(10) | Trạng thái nghiệp vụ hiện tại |
-| created_at | DATETIME2 | Thời điểm tạo bản ghi |
+| ma_phong | INT | Mã định danh phòng lưu trú (PK) |
+| ky_hieu_phong | NVARCHAR(20) | Mã phòng hiển thị duy nhất |
+| loai_phong | NVARCHAR(50) | Loại phòng |
+| gia_moi_ngay | DECIMAL(10,2) | Đơn giá một ngày lưu trú |
+| trang_thai | VARCHAR(20) | Trạng thái nghiệp vụ hiện tại |
 
-## 3.3.14 Thực thể Mã xác thực và đặt lại mật khẩu (UserTokens)
+## 3.3.10 Thực thể Lịch hẹn (LichHen)
 
 | Thuộc tính | Kiểu dữ liệu | Mô tả |
 | --- | --- | --- |
-| token_id | BIGINT | Mã bản ghi token (PK) |
-| purpose | VARCHAR(18) | Mục đích xác thực email hoặc đặt lại mật khẩu |
-| user_id | INT | Mã người dùng (FK → Users.user_id) |
-| token_hash | CHAR(64) | Giá trị băm của token, duy nhất theo mục đích |
-| expires_at | DATETIME2 | Thời điểm hết hạn token |
-| used_at | DATETIME2 | Thời điểm đã sử dụng token |
-| created_at | DATETIME2 | Thời điểm tạo bản ghi |
+| ma_lich_hen | INT | Mã lịch hẹn (PK) |
+| ma_khach_hang | INT | Mã khách hàng đặt lịch (FK → TaiKhoan.ma_tai_khoan) |
+| ma_thu_cung | INT | Mã thú cưng (FK → ThuCung.ma_thu_cung) |
+| loai_lich_hen | VARCHAR(10) | Loại lịch dịch vụ hoặc lưu trú |
+| ma_goi_dich_vu | INT | Mã gói dịch vụ (FK → GoiDichVu.ma_goi_dich_vu) |
+| trang_thai | VARCHAR(20) | Trạng thái nghiệp vụ hiện tại |
+| ly_do_huy | NVARCHAR(255) | Lý do, bắt buộc khi hủy lịch |
+| ngay_tao | DATETIME2 | Thời điểm tạo bản ghi |
+| cap_nhat_luc | DATETIME2 | Thời điểm cập nhật lịch hẹn |
+| tien_tam_tinh | DECIMAL(12,2) | Tạm tính của lịch hẹn |
+| gia_goi_khi_dat | DECIMAL(10,2) | Giá gói được lưu tại thời điểm đặt |
+| tien_dieu_chinh | DECIMAL(12,2) | Khoản điều chỉnh của lịch hẹn |
+| tong_tien | DECIMAL(12,2) | Cột tính toán lưu bền, bằng tạm tính cộng khoản điều chỉnh |
+| ma_phong | INT | Mã định danh phòng lưu trú (FK → PhongLuuTru.ma_phong) |
+| ngay_nhan_phong | DATE | Ngày nhận phòng dự kiến |
+| ngay_tra_phong | DATE | Ngày trả phòng dự kiến, sau ngày nhận |
+| gia_moi_ngay_khi_dat | DECIMAL(10,2) | Đơn giá ngày tại thời điểm đặt phòng |
+| nhan_phong_thuc_te | DATETIME2 | Thời điểm nhận phòng thực tế |
+| tra_phong_thuc_te | DATETIME2 | Thời điểm trả phòng thực tế |
+| ma_danh_gia | INT | Mã đánh giá, duy nhất khi có giá trị |
+| diem_danh_gia | TINYINT | Điểm từ 1 đến 5 của lịch đã hoàn thành |
+| nhan_xet_danh_gia | NVARCHAR(1000) | Nội dung nhận xét |
+| danh_gia_luc | DATETIME2 | Thời điểm gửi đánh giá |
+
+## 3.3.11 Thực thể Chi tiết dịch vụ của lịch hẹn (ChiTietLichHen)
+
+| Thuộc tính | Kiểu dữ liệu | Mô tả |
+| --- | --- | --- |
+| ma_lich_hen | INT | Mã lịch hẹn (Thành phần PK ghép, FK → LichHen.ma_lich_hen) |
+| ma_dich_vu | INT | Mã dịch vụ (Thành phần PK ghép, FK → DichVu.ma_dich_vu) |
+| ma_nhan_vien | INT | Mã nhân viên (FK → TaiKhoan.ma_tai_khoan) |
+| bat_dau_du_kien | DATETIME2 | Thời điểm bắt đầu dịch vụ theo lịch |
+| ket_thuc_du_kien | DATETIME2 | Thời điểm kết thúc dịch vụ theo lịch |
+| gia_khi_dat | DECIMAL(10,2) | Giá dịch vụ tại thời điểm đặt |
+| trang_thai_chi_tiet | VARCHAR(20) | Trạng thái từng dòng dịch vụ |
+
+## 3.3.12 Thực thể Thanh toán (ThanhToan)
+
+| Thuộc tính | Kiểu dữ liệu | Mô tả |
+| --- | --- | --- |
+| ma_thanh_toan | INT | Mã giao dịch (PK) |
+| ma_lich_hen | INT | Mã lịch hẹn (FK → LichHen.ma_lich_hen) |
+| so_tien | DECIMAL(12,2) | Số tiền giao dịch, lớn hơn 0 |
+| phuong_thuc | VARCHAR(10) | Phương thức CASH hoặc ONLINE |
+| trang_thai | VARCHAR(10) | Trạng thái nghiệp vụ hiện tại |
+| ma_tham_chieu_giao_dich | NVARCHAR(100) | Mã đối soát, bắt buộc cho phương thức ONLINE |
+| thanh_toan_luc | DATETIME2 | Thời điểm thanh toán thành công |
+| khoa_thanh_toan | UNIQUEIDENTIFIER | Khóa giao dịch duy nhất để chống ghi nhận lặp |
+| loai_thanh_toan | VARCHAR(6) | Loại giao dịch thu tiền hoặc hoàn tiền |
+| ma_thanh_toan_goc | INT | Mã giao dịch thu gốc khi hoàn tiền (FK → ThanhToan.ma_thanh_toan) |
+
+## 3.3.13 Thực thể Thông báo (ThongBao)
+
+| Thuộc tính | Kiểu dữ liệu | Mô tả |
+| --- | --- | --- |
+| ma_thong_bao | INT | Mã thông báo (PK) |
+| ma_tai_khoan | INT | Mã người dùng (FK → TaiKhoan.ma_tai_khoan) |
+| ma_lich_hen | INT | Mã lịch hẹn (FK → LichHen.ma_lich_hen) |
+| loai | VARCHAR(20) | Loại thông báo theo nghiệp vụ |
+| kenh | VARCHAR(10) | Kênh EMAIL, SMS hoặc PUSH |
+| noi_dung | NVARCHAR(500) | Nội dung thông báo |
+| trang_thai | VARCHAR(10) | Trạng thái nghiệp vụ hiện tại |
+| ngay_tao | DATETIME2 | Thời điểm tạo bản ghi |
+
+## 3.3.14 Thực thể Mã xác thực và đặt lại mật khẩu (MaXacThuc)
+
+| Thuộc tính | Kiểu dữ liệu | Mô tả |
+| --- | --- | --- |
+| ma_ban_ghi_xac_thuc | BIGINT | Mã bản ghi token (PK) |
+| muc_dich | VARCHAR(18) | Mục đích xác thực email hoặc đặt lại mật khẩu |
+| ma_tai_khoan | INT | Mã người dùng (FK → TaiKhoan.ma_tai_khoan) |
+| ma_xac_thuc_bam | CHAR(64) | Giá trị băm của token, duy nhất theo mục đích |
+| het_han_luc | DATETIME2 | Thời điểm hết hạn token |
+| su_dung_luc | DATETIME2 | Thời điểm đã sử dụng token |
+| so_lan_that_bai | INT | Số lần xác thực thất bại, mặc định 0 |
+| ngay_tao | DATETIME2 | Thời điểm tạo bản ghi |
 
 **Quan hệ ghép và tương thích**
 
-Khóa ngoại ghép (pet_id, customer_id) của Appointments tham chiếu Pets(pet_id, owner_id). Khóa ngoại ghép (staff_id, service_id) của AppointmentServices tham chiếu StaffSkills. Các tên BoardingDetails, Reviews, UserMedia, EmailVerificationTokens và PasswordResetTokens là view tương thích.
+Khóa ngoại ghép (ma_thu_cung, customer_id) của LichHen tham chiếu ThuCung(ma_thu_cung, owner_id). Khóa ngoại ghép (ma_nhan_vien, service_id) của ChiTietLichHen tham chiếu KyNangNhanVien. Các tên BoardingDetails, Reviews, UserMedia, EmailVerificationTokens và PasswordResetTokens là view tương thích.
 
 Nguồn đối chiếu: `database/petcare.sql`.

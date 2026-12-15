@@ -57,11 +57,11 @@ class AdminCatalogServletTest {
         assertEquals(403,status); assertEquals(0,writes);
     }
     @Test void invalidRoomNeverReachesDatabase() throws Exception {
-        params.putAll(Map.of("csrfToken","token","action","save","room_code","A1","daily_rate","-2","status","AVAILABLE")); post(false);
+        params.putAll(Map.of("csrfToken","token","action","save","ky_hieu_phong","A1","gia_moi_ngay","-2","trang_thai","AVAILABLE")); post(false);
         assertEquals(0,writes); assertNotNull(attributes.get("errorMessage"));
     }
     @Test void successfulSaveRedirectsToPreventRefreshResubmit() throws Exception {
-        params.putAll(Map.of("csrfToken","token","action","save","room_code","A1","daily_rate","200000","status","AVAILABLE")); post(false);
+        params.putAll(Map.of("csrfToken","token","action","save","ky_hieu_phong","A1","gia_moi_ngay","200000","trang_thai","AVAILABLE")); post(false);
         assertEquals(1,writes); assertEquals("/petcare/admin/phong",redirect);
     }
     @Test void failedDeleteDoesNotPresentBlankEditOfExistingRecord() throws Exception {

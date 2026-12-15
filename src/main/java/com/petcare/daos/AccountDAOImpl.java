@@ -36,16 +36,16 @@ public class AccountDAOImpl implements AccountDAO {
             try {
                 boolean actorAllowed = false;
                 String targetRole = null;
-                String sql = "SELECT user_id, role, is_active FROM dbo.Users WITH (UPDLOCK, HOLDLOCK) "
-                        + "WHERE user_id IN (?, ?) ORDER BY user_id";
+                String sql = "SELECT ma_tai_khoan, vai_tro, dang_hoat_dong FROM dbo.TaiKhoan WITH (UPDLOCK, HOLDLOCK) "
+                        + "WHERE ma_tai_khoan IN (?, ?) ORDER BY ma_tai_khoan";
                 try (PreparedStatement ps = connection.prepareStatement(sql)) {
                     ps.setInt(1, actorId);
                     ps.setInt(2, userId);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {
-                            int id = rs.getInt("user_id");
-                            if (id == actorId) actorAllowed = Users.ROLE_ADMIN.equalsIgnoreCase(rs.getString("role")) && rs.getBoolean("is_active");
-                            if (id == userId) targetRole = rs.getString("role");
+                            int id = rs.getInt("ma_tai_khoan");
+                            if (id == actorId) actorAllowed = Users.ROLE_ADMIN.equalsIgnoreCase(rs.getString("vai_tro")) && rs.getBoolean("dang_hoat_dong");
+                            if (id == userId) targetRole = rs.getString("vai_tro");
                         }
                     }
                 }
@@ -82,42 +82,42 @@ public class AccountDAOImpl implements AccountDAO {
     public boolean updateManagedProfile(int actorId, Users user) throws SQLException {
         return manage(actorId,user.getUserId(),connection -> managedStatement(connection,
                 "{call dbo.UpdateAccount(?, ?, ?, ?, ?)}",
-                "UPDATE dbo.Users SET full_name=?, email=?, phone=?, role=? WHERE user_id=?",
+                "UPDATE dbo.TaiKhoan SET ho_ten=?, thu_dien_tu=?, so_dien_thoai=?, vai_tro=? WHERE ma_tai_khoan=?",
                 user.getUserId(),user.getFullName(),user.getEmail(),user.getPhone(),user.getRole()));
     }
 
     @Override
     public boolean setManagedActive(int actorId, int userId, boolean active) throws SQLException {
         return manage(actorId,userId,connection -> managedStatement(connection,
-                "{call dbo.SetAccountActive(?, ?)}", "UPDATE dbo.Users SET is_active=? WHERE user_id=?",userId,active));
+                "{call dbo.SetAccountActive(?, ?)}", "UPDATE dbo.TaiKhoan SET dang_hoat_dong=? WHERE ma_tai_khoan=?",userId,active));
     }
 
     @Override
     public boolean resetManagedPassword(int actorId, int userId, String hash) throws SQLException {
         return manage(actorId,userId,connection -> managedStatement(connection,
-                "{call dbo.ResetAccountPassword(?, ?)}", "UPDATE dbo.Users SET password_hash=? WHERE user_id=?",userId,hash));
+                "{call dbo.ResetAccountPassword(?, ?)}", "UPDATE dbo.TaiKhoan SET mat_khau_bam=? WHERE ma_tai_khoan=?",userId,hash));
     }
 
     private static final String BASE_SELECT =
-            "SELECT user_id, full_name, email, phone, password_hash, role, is_active, created_at FROM dbo.Users ";
+            "SELECT ma_tai_khoan, ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong, ngay_tao FROM dbo.TaiKhoan ";
 
     private Users mapRow(ResultSet rs) throws SQLException {
-        Timestamp createdTs = rs.getTimestamp("created_at");
+        Timestamp createdTs = rs.getTimestamp("ngay_tao");
         String passwordHash = null;
         for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
-            if ("password_hash".equalsIgnoreCase(rs.getMetaData().getColumnLabel(i))) {
+            if ("mat_khau_bam".equalsIgnoreCase(rs.getMetaData().getColumnLabel(i))) {
                 passwordHash = rs.getString(i);
                 break;
             }
         }
         return new Users(
-                rs.getInt("user_id"),
-                rs.getString("full_name"),
-                rs.getString("email"),
-                rs.getString("phone"),
+                rs.getInt("ma_tai_khoan"),
+                rs.getString("ho_ten"),
+                rs.getString("thu_dien_tu"),
+                rs.getString("so_dien_thoai"),
                 passwordHash,
-                rs.getString("role"),
-                rs.getBoolean("is_active"),
+                rs.getString("vai_tro"),
+                rs.getBoolean("dang_hoat_dong"),
                 createdTs != null ? createdTs.toLocalDateTime() : null
         );
     }
@@ -152,7 +152,7 @@ public class AccountDAOImpl implements AccountDAO {
                 }
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = BASE_SELECT + "WHERE user_id = ?";
+                    String sql = BASE_SELECT + "WHERE ma_tai_khoan = ?";
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setInt(1, userId);
                         try (ResultSet rs = ps.executeQuery()) {
@@ -233,9 +233,9 @@ public class AccountDAOImpl implements AccountDAO {
                 }
             }
 
-            String sql = BASE_SELECT + "WHERE LOWER(email) = LOWER(?) "
-                    + "OR REPLACE(REPLACE(REPLACE(ISNULL(phone, N''), ' ', ''), '-', ''), '.', '') = ? "
-                    + "OR phone = ?";
+            String sql = BASE_SELECT + "WHERE LOWER(thu_dien_tu) = LOWER(?) "
+                    + "OR REPLACE(REPLACE(REPLACE(ISNULL(so_dien_thoai, N''), ' ', ''), '-', ''), '.', '') = ? "
+                    + "OR so_dien_thoai = ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, identifier);
                 ps.setString(2, ValidationUtil.normalizePhone(identifier));
@@ -290,7 +290,7 @@ public class AccountDAOImpl implements AccountDAO {
                 return user;
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "INSERT INTO dbo.Users (full_name, email, phone, password_hash, role, is_active) "
+                    String sql = "INSERT INTO dbo.TaiKhoan (ho_ten, thu_dien_tu, so_dien_thoai, mat_khau_bam, vai_tro, dang_hoat_dong) "
                             + "VALUES (?, ?, ?, ?, ?, ?)";
                     try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
                         ps.setString(1, user.getFullName());
@@ -335,7 +335,7 @@ public class AccountDAOImpl implements AccountDAO {
     public boolean updateRoleAndStatus(int userId, String role, boolean isActive) throws SQLException {
         try (Connection conn = DBUtil.getConnection()) {
             try {
-                String sql = "UPDATE dbo.Users SET role = ?, is_active = ? WHERE user_id = ?";
+                String sql = "UPDATE dbo.TaiKhoan SET vai_tro = ?, dang_hoat_dong = ? WHERE ma_tai_khoan = ?";
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setString(1, role);
                     ps.setBoolean(2, isActive);
@@ -356,7 +356,7 @@ public class AccountDAOImpl implements AccountDAO {
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
                 int affected = DBUtil.executeLocalNonQuery(
-                        "UPDATE dbo.Users SET role = @p0, is_active = @p1 WHERE user_id = @p2",
+                        "UPDATE dbo.TaiKhoan SET vai_tro = @p0, dang_hoat_dong = @p1 WHERE ma_tai_khoan = @p2",
                         DBUtil.localStringParam(role),
                         DBUtil.localBoolParam(isActive),
                         DBUtil.localIntParam(userId));
@@ -380,7 +380,7 @@ public class AccountDAOImpl implements AccountDAO {
                 return true;
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "UPDATE dbo.Users SET full_name = ?, email = ?, phone = ?, role = ? WHERE user_id = ?";
+                    String sql = "UPDATE dbo.TaiKhoan SET ho_ten = ?, thu_dien_tu = ?, so_dien_thoai = ?, vai_tro = ? WHERE ma_tai_khoan = ?";
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setString(1, user.getFullName());
                         ps.setString(2, user.getEmail());
@@ -418,7 +418,7 @@ public class AccountDAOImpl implements AccountDAO {
                 return true;
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "UPDATE dbo.Users SET password_hash = ? WHERE user_id = ?";
+                    String sql = "UPDATE dbo.TaiKhoan SET mat_khau_bam = ? WHERE ma_tai_khoan = ?";
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setString(1, passwordHash);
                         ps.setInt(2, userId);
@@ -451,7 +451,7 @@ public class AccountDAOImpl implements AccountDAO {
                 return list;
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = BASE_SELECT + "ORDER BY created_at DESC";
+                    String sql = BASE_SELECT + "ORDER BY ngay_tao DESC";
                     try (PreparedStatement ps = conn.prepareStatement(sql);
                          ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {

@@ -19,15 +19,15 @@ public class NotificationDAOImpl implements NotificationDAO {
 
     private Notifications mapRow(ResultSet rs) throws SQLException {
         Notifications n = new Notifications();
-        n.setNotificationId(rs.getInt("notification_id"));
-        n.setUserId(rs.getInt("user_id"));
-        int apptId = rs.getInt("appointment_id");
+        n.setNotificationId(rs.getInt("ma_thong_bao"));
+        n.setUserId(rs.getInt("ma_tai_khoan"));
+        int apptId = rs.getInt("ma_lich_hen");
         n.setAppointmentId(rs.wasNull() ? null : apptId);
-        n.setType(rs.getString("type"));
-        n.setChannel(rs.getString("channel"));
-        n.setContent(rs.getString("content"));
-        n.setStatus(rs.getString("status"));
-        Timestamp ts = rs.getTimestamp("created_at");
+        n.setType(rs.getString("loai"));
+        n.setChannel(rs.getString("kenh"));
+        n.setContent(rs.getString("noi_dung"));
+        n.setStatus(rs.getString("trang_thai"));
+        Timestamp ts = rs.getTimestamp("ngay_tao");
         n.setCreatedAt(ts != null ? ts.toLocalDateTime() : null);
         return n;
     }
@@ -49,10 +49,10 @@ public class NotificationDAOImpl implements NotificationDAO {
     public List<Notifications> findByUser(int userId, String typeFilter) throws SQLException {
         List<Notifications> list = new ArrayList<>();
         boolean filterType = typeFilter != null && !typeFilter.isBlank() && !"ALL".equalsIgnoreCase(typeFilter);
-        String sql = "SELECT notification_id, user_id, appointment_id, type, channel, content, status, created_at "
-                + "FROM dbo.Notifications WHERE user_id = ?"
-                + (filterType ? " AND type = ?" : "")
-                + " ORDER BY created_at DESC, notification_id DESC";
+        String sql = "SELECT ma_thong_bao, ma_tai_khoan, ma_lich_hen, loai, kenh, noi_dung, trang_thai, ngay_tao "
+                + "FROM dbo.ThongBao WHERE ma_tai_khoan = ?"
+                + (filterType ? " AND loai = ?" : "")
+                + " ORDER BY ngay_tao DESC, ma_thong_bao DESC";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, userId);
@@ -67,10 +67,10 @@ public class NotificationDAOImpl implements NotificationDAO {
             return list;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = "SELECT notification_id, user_id, appointment_id, type, channel, content, status, created_at "
-                        + "FROM dbo.Notifications WHERE user_id = @p0"
-                        + (filterType ? " AND type = @p1" : "")
-                        + " ORDER BY created_at DESC, notification_id DESC";
+                String localSql = "SELECT ma_thong_bao, ma_tai_khoan, ma_lich_hen, loai, kenh, noi_dung, trang_thai, ngay_tao "
+                        + "FROM dbo.ThongBao WHERE ma_tai_khoan = @p0"
+                        + (filterType ? " AND loai = @p1" : "")
+                        + " ORDER BY ngay_tao DESC, ma_thong_bao DESC";
                 List<String[]> rows = filterType
                         ? DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(userId),
                                 DBUtil.localStringParam(typeFilter.trim().toUpperCase()))
@@ -106,7 +106,7 @@ public class NotificationDAOImpl implements NotificationDAO {
                 return cs.getInt(7);
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "INSERT INTO dbo.Notifications(user_id, appointment_id, type, channel, content, status) "
+                    String sql = "INSERT INTO dbo.ThongBao(ma_tai_khoan, ma_lich_hen, loai, kenh, noi_dung, trang_thai) "
                             + "VALUES (?, ?, ?, ?, ?, ?)";
                     try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
                         ps.setInt(1, userId);

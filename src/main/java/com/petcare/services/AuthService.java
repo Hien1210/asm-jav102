@@ -91,7 +91,7 @@ public class AuthService {
             throw new IllegalArgumentException("Số điện thoại không hợp lệ (ví dụ: 0912345678).");
         }
         if (cleanEmail.isEmpty()) {
-            // Bảng dbo.Users yêu cầu email NOT NULL UNIQUE; nếu người dùng không nhập thì sinh từ SĐT
+            // Bảng dbo.TaiKhoan yêu cầu email NOT NULL UNIQUE; nếu người dùng không nhập thì sinh từ SĐT
             cleanEmail = cleanPhone + "@petcare.vn";
         } else if (!ValidationUtil.isValidEmail(cleanEmail)) {
             throw new IllegalArgumentException("Địa chỉ Email không đúng định dạng.");

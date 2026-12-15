@@ -13,29 +13,29 @@ import java.util.List;
 public class UserMediaDAOImpl implements UserMediaDAO {
 
     private static final String SQL_SELECT =
-            "SELECT avatar_url, banner_url FROM dbo.UserMedia WHERE user_id = ?";
+            "SELECT duong_dan_anh_dai_dien, duong_dan_anh_bia FROM dbo.UserMedia WHERE ma_tai_khoan = ?";
     private static final String SQL_SELECT_LOCAL =
-            "SELECT avatar_url, banner_url FROM dbo.UserMedia WHERE user_id = @p0";
+            "SELECT duong_dan_anh_dai_dien, duong_dan_anh_bia FROM dbo.UserMedia WHERE ma_tai_khoan = @p0";
 
     private static final String SQL_UPSERT_AVATAR_LOCAL =
-            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = @p0) "
-            + "UPDATE dbo.UserMedia SET avatar_url = @p1, updated_at = SYSDATETIME() WHERE user_id = @p0 "
-            + "ELSE INSERT INTO dbo.UserMedia (user_id, avatar_url, updated_at) VALUES (@p0, @p1, SYSDATETIME())";
+            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE ma_tai_khoan = @p0) "
+            + "UPDATE dbo.UserMedia SET duong_dan_anh_dai_dien = @p1, cap_nhat_luc = SYSDATETIME() WHERE ma_tai_khoan = @p0 "
+            + "ELSE INSERT INTO dbo.UserMedia (ma_tai_khoan, duong_dan_anh_dai_dien, cap_nhat_luc) VALUES (@p0, @p1, SYSDATETIME())";
 
     private static final String SQL_UPSERT_BANNER_LOCAL =
-            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = @p0) "
-            + "UPDATE dbo.UserMedia SET banner_url = @p1, updated_at = SYSDATETIME() WHERE user_id = @p0 "
-            + "ELSE INSERT INTO dbo.UserMedia (user_id, banner_url, updated_at) VALUES (@p0, @p1, SYSDATETIME())";
+            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE ma_tai_khoan = @p0) "
+            + "UPDATE dbo.UserMedia SET duong_dan_anh_bia = @p1, cap_nhat_luc = SYSDATETIME() WHERE ma_tai_khoan = @p0 "
+            + "ELSE INSERT INTO dbo.UserMedia (ma_tai_khoan, duong_dan_anh_bia, cap_nhat_luc) VALUES (@p0, @p1, SYSDATETIME())";
 
     private static final String SQL_UPSERT_AVATAR_JDBC =
-            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = ?) "
-            + "UPDATE dbo.UserMedia SET avatar_url = ?, updated_at = SYSDATETIME() WHERE user_id = ? "
-            + "ELSE INSERT INTO dbo.UserMedia (user_id, avatar_url, updated_at) VALUES (?, ?, SYSDATETIME())";
+            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE ma_tai_khoan = ?) "
+            + "UPDATE dbo.UserMedia SET duong_dan_anh_dai_dien = ?, cap_nhat_luc = SYSDATETIME() WHERE ma_tai_khoan = ? "
+            + "ELSE INSERT INTO dbo.UserMedia (ma_tai_khoan, duong_dan_anh_dai_dien, cap_nhat_luc) VALUES (?, ?, SYSDATETIME())";
 
     private static final String SQL_UPSERT_BANNER_JDBC =
-            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE user_id = ?) "
-            + "UPDATE dbo.UserMedia SET banner_url = ?, updated_at = SYSDATETIME() WHERE user_id = ? "
-            + "ELSE INSERT INTO dbo.UserMedia (user_id, banner_url, updated_at) VALUES (?, ?, SYSDATETIME())";
+            "IF EXISTS (SELECT 1 FROM dbo.UserMedia WHERE ma_tai_khoan = ?) "
+            + "UPDATE dbo.UserMedia SET duong_dan_anh_bia = ?, cap_nhat_luc = SYSDATETIME() WHERE ma_tai_khoan = ? "
+            + "ELSE INSERT INTO dbo.UserMedia (ma_tai_khoan, duong_dan_anh_bia, cap_nhat_luc) VALUES (?, ?, SYSDATETIME())";
 
     @Override
     public String[] findByUserId(int userId) {
@@ -44,8 +44,8 @@ public class UserMediaDAOImpl implements UserMediaDAO {
                 cs.setInt(1, userId);
                 try (ResultSet rs = cs.executeQuery()) {
                     if (rs.next()) {
-                        return new String[]{normalizeBlank(rs.getString("avatar_url")),
-                                normalizeBlank(rs.getString("banner_url"))};
+                        return new String[]{normalizeBlank(rs.getString("duong_dan_anh_dai_dien")),
+                                normalizeBlank(rs.getString("duong_dan_anh_bia"))};
                     }
                     return new String[]{null, null};
                 }
@@ -57,8 +57,8 @@ public class UserMediaDAOImpl implements UserMediaDAO {
                     ps.setInt(1, userId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) {
-                            return new String[]{normalizeBlank(rs.getString("avatar_url")),
-                                    normalizeBlank(rs.getString("banner_url"))};
+                            return new String[]{normalizeBlank(rs.getString("duong_dan_anh_dai_dien")),
+                                    normalizeBlank(rs.getString("duong_dan_anh_bia"))};
                         }
                         return new String[]{null, null};
                     }

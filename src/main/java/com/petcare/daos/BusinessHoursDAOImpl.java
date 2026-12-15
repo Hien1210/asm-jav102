@@ -17,18 +17,18 @@ public class BusinessHoursDAOImpl implements BusinessHoursDAO {
     @Override
     public List<BusinessHours> findAll() throws SQLException {
         List<BusinessHours> list = new ArrayList<>();
-        String sql = "SELECT day_of_week, open_time, close_time, is_closed FROM dbo.BusinessHours ORDER BY day_of_week";
+        String sql = "SELECT thu_trong_tuan, gio_mo_cua, gio_dong_cua, da_dong_cua FROM dbo.GioMoCua ORDER BY thu_trong_tuan";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
                 BusinessHours bh = new BusinessHours();
-                bh.setDayOfWeek(rs.getInt("day_of_week"));
-                Time open = rs.getTime("open_time");
-                Time close = rs.getTime("close_time");
+                bh.setDayOfWeek(rs.getInt("thu_trong_tuan"));
+                Time open = rs.getTime("gio_mo_cua");
+                Time close = rs.getTime("gio_dong_cua");
                 bh.setOpenTime(open != null ? open.toLocalTime() : null);
                 bh.setCloseTime(close != null ? close.toLocalTime() : null);
-                bh.setClosed(rs.getBoolean("is_closed"));
+                bh.setClosed(rs.getBoolean("da_dong_cua"));
                 list.add(bh);
             }
             return list;

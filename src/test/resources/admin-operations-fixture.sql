@@ -2,17 +2,17 @@
 IF DB_NAME() NOT LIKE N'PetCareOperationsQA[_]%'
     THROW 51200, 'Operations fixture requires a disposable QA database.', 1;
 
-INSERT dbo.Users(full_name,email,phone,password_hash,role,is_active) VALUES
+INSERT dbo.TaiKhoan(ho_ten,thu_dien_tu,so_dien_thoai,mat_khau_bam,vai_tro,dang_hoat_dong) VALUES
 (N'Ops Admin',N'ops-admin@petcare.test',N'0901000001',N'$2a$12$qLe67BZDZTzjw6fvEVfAcOs.05XjpDI2u1iT25JWLQQuZrBLZE2Yi','ADMIN',1),
 (N'Ops Staff',N'ops-staff@petcare.test',N'0901000002',N'$2a$12$qLe67BZDZTzjw6fvEVfAcOs.05XjpDI2u1iT25JWLQQuZrBLZE2Yi','STAFF',1),
 (N'Ops Customer',N'ops-customer@petcare.test',N'0901000003',N'$2a$12$qLe67BZDZTzjw6fvEVfAcOs.05XjpDI2u1iT25JWLQQuZrBLZE2Yi','CUSTOMER',1);
-INSERT dbo.Pets(owner_id,name,species) VALUES(3,N'Ops Miu',N'Mèo'),(3,N'Ops Milo',N'Chó');
-INSERT dbo.Services(name,category,duration_minutes,price) VALUES(N'Ops Bath','GROOMING',30,150000),(N'Ops Trim','GROOMING',30,100000);
-INSERT dbo.StaffSkills(staff_id,service_id) VALUES(2,1),(2,2);
-INSERT dbo.BusinessHours(day_of_week,open_time,close_time,is_closed)
+INSERT dbo.ThuCung(ma_chu_so_huu,ten,loai_thu_cung) VALUES(3,N'Ops Miu',N'Mèo'),(3,N'Ops Milo',N'Chó');
+INSERT dbo.DichVu(ten,nhom_dich_vu,thoi_luong_phut,gia) VALUES(N'Ops Bath','GROOMING',30,150000),(N'Ops Trim','GROOMING',30,100000);
+INSERT dbo.KyNangNhanVien(ma_nhan_vien,ma_dich_vu) VALUES(2,1),(2,2);
+INSERT dbo.GioMoCua(thu_trong_tuan,gio_mo_cua,gio_dong_cua,da_dong_cua)
 VALUES(0,'08:00','18:00',0),(1,'08:00','18:00',0),(2,'08:00','18:00',0),(3,'08:00','18:00',0),(4,'08:00','18:00',0),(5,'08:00','18:00',0),(6,'08:00','18:00',0);
-INSERT dbo.Shifts(staff_id,work_date,start_time,end_time) VALUES(2,'20990601','08:00','18:00');
-INSERT dbo.Rooms(room_code,daily_rate,status) VALUES(N'OPS-01',100000,'AVAILABLE');
+INSERT dbo.CaLamViec(ma_nhan_vien,ngay_lam_viec,gio_bat_dau,gio_ket_thuc) VALUES(2,'20990601','08:00','18:00');
+INSERT dbo.PhongLuuTru(ky_hieu_phong,gia_moi_ngay,trang_thai) VALUES(N'OPS-01',100000,'AVAILABLE');
 
 DECLARE @items dbo.ServiceBookingItems, @aid INT, @pid INT, @original INT, @key UNIQUEIDENTIFIER;
 INSERT @items VALUES(1,2,'2099-06-01T09:00:00','2099-06-01T09:30:00'),(2,2,'2099-06-01T10:00:00','2099-06-01T10:30:00');

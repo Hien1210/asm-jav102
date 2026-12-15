@@ -959,3 +959,57 @@ Bổ sung 56 lịch vào `database/petcare_sample_data.sql`, nâng tổng khi c�
 - Thêm bảng vấn đề, chức năng và giá trị ở mục 2.1.1; sơ đồ trạng thái lịch hẹn ở mục 3.9; hướng dẫn chạy thử theo vai trò ở mục 5.3; và bảng KT-09 đến KT-12 ở mục 6.2.1. Kết quả lấy từ nhật ký và báo cáo kiểm thử hiện có. Ca đồng thời và xác nhận lặp chưa được chạy. Đã cập nhật mục lục. Phân công nhóm chờ xác nhận.
 
 - Bổ sung chức vụ và phương án phân công đề xuất cho sáu thành viên ở mục 1.1 báo cáo PetCare. Đã rà bảng và cập nhật mục lục.
+
+- Chỉnh Hình 4.1 và 4.3 trong báo cáo PetCare để dùng động từ cho các bước xử lý. Hình đăng ký gộp hai nhánh xác thực vào một nút kết thúc; nhánh trùng vẫn quay lại biểu mẫu. Đã rà hai hình trong Google Docs.
+
+- Bỏ hình thoi gộp nhánh ở Hình 4.3. Hai nhánh xác thực đi thẳng vào một nút kết thúc chung. Đã xác nhận ảnh mới trong Google Docs.
+
+### Đổi tên 14 bảng SQL Server sang tiếng Việt — 15/12/2026
+
+- Dùng tên tiếng Việt không dấu cho 14 bảng vật lý. Cập nhật schema, dữ liệu mẫu, truy vấn Java, fixture kiểm thử và từ điển thực thể. Tên cột, lớp Java và năm view tương thích vẫn dùng quy ước hiện có.
+- `database/petcare_rename_tables_vi.sql` đổi tên tại chỗ trong một giao dịch và cập nhật các thủ tục, view, trigger liên quan. Với database hiện có, sao lưu và dừng ứng dụng, chọn đúng database trong SSMS, chạy migration rồi triển khai WAR mới. Chưa áp dụng vào database đang dùng.
+- Đã kiểm tra cài mới và nâng cấp trên SQL Server Express riêng. Hai đường đều có 58 lịch hẹn mẫu. Chạy lại migration thành công, kiểm tra toàn vẹn đạt; đối chiếu dữ liệu lịch hẹn, thanh toán và tài khoản trước/sau. Maven chạy 120 test, 117 đạt và 3 test tích hợp bỏ qua.
+
+### Đổi tên thuộc tính SQL Server sang tiếng Việt — 15/12/2026
+
+- Việt hóa 105 cột trên 14 bảng, gồm khóa chính và khóa ngoại. Ví dụ `user_id` → `ma_tai_khoan`, `full_name` → `ho_ten`, `created_at` → `ngay_tao`. Cập nhật schema, dữ liệu mẫu, truy vấn JDBC, biểu mẫu quản trị và từ điển thực thể. Tham số thủ tục và kiểu dữ liệu bảng dùng khi truyền danh sách đặt lịch giữ tên hiện có để tương thích với lời gọi.
+- `database/petcare_rename_columns_vi.sql` chạy sau migration đổi tên bảng và xử lý ràng buộc kiểm tra, chỉ mục lọc, cột tính tổng tiền, thủ tục, view và trigger trong cùng transaction. Chưa chạy trên database đang dùng.
+- Đã kiểm tra cài mới và nâng cấp trên SQL Server Express QA, chạy lại migration, kiểm tra toàn vẹn và đối chiếu dữ liệu lịch hẹn, thanh toán, tài khoản. Hai đường đều có 58 lịch mẫu.
+
+### Gộp script nâng cấp tên bảng và tên cột
+
+- Chạy một lần `database/petcare_upgrade_vi.sql` trong database PetCare hiện có để đổi 14 tên bảng và 105 tên cột trong cùng giao dịch.
+- Đã kiểm tra trên SQL Server Express QA với schema tiếng Anh và schema đã Việt hóa. Chạy lại thành công, đối chiếu dữ liệu lịch hẹn, thanh toán và tài khoản, kiểm tra toàn vẹn và xác nhận 58 lịch hẹn mẫu.
+
+- Sửa lỗi 51172 khi mở file gộp từ phiên SSMS đang chọn `master`. Script tự chọn `PetCare` bằng `USE [PetCare]`. Đã thử từ `master` sang database QA và xác nhận nâng cấp, chạy lại, đối chiếu dữ liệu đều đạt.
+
+- Sửa lỗi 51176 trên PetCare cục bộ. Metadata cho thấy `UserTokens.failed_attempts` là cột mở rộng. Hai script nâng cấp xử lý cột này khi có và đổi tên thành `so_lan_that_bai`. SQL Server QA xác nhận giữ nguyên giá trị và chạy lại được. Database PetCare đang dùng chỉ được đọc metadata.
+
+- Sửa lỗi 51177 ở `dbo.sp_helpdiagrams`. Các bước nâng cấp bỏ qua thủ tục và hàm Database Diagrams của SSMS, đồng bộ với việc giữ nguyên `dbo.sysdiagrams`. Đã kiểm tra SQL Server QA với cả cột mở rộng `failed_attempts` và thủ tục sơ đồ, xác nhận thủ tục sơ đồ giữ nguyên và chạy được sau nâng cấp.
+
+### Đồng bộ khóa trong file cài mới PetCare
+
+- `database/petcare.sql` đặt tên rõ ràng cho khóa chính, khóa ngoại và ràng buộc duy nhất. Giữ các quan hệ ghép và bổ sung `MaXacThuc.so_lan_that_bai` với mặc định 0 theo schema trên SQL Server cục bộ.
+- Cài mới trên SQL Server QA và xác nhận 14 bảng, 106 cột, 14 khóa chính, 20 khóa ngoại đang được kiểm tra, hai khóa ngoại ghép và 58 lịch hẹn mẫu. PetCare đang dùng chỉ được đọc metadata.
+
+### Bổ sung dữ liệu nhiều kỳ cho Báo cáo vận hành
+
+- Thêm `database/petcare_operations_sample_data.sql`, chạy sau dữ liệu mẫu cơ bản trên database demo. Thêm lịch dịch vụ, lưu trú, giao dịch tiền mặt/online, hoàn tiền, đánh giá và hồ sơ mới. Phạm vi gồm ba năm dương lịch trước và năm hiện tại tới hôm qua theo giờ Việt Nam.
+- SQL Server QA ngày 15/12/2026 ghi nhận thêm 4.538 lịch, 4.410 giao dịch gồm 284 khoản hoàn, 959 đánh giá và 168 khách đăng ký theo tháng. Có lịch, giao dịch đã chốt và hồ sơ khách mới trong đủ 48 tháng. Chạy lại không tăng số lịch, giao dịch hay đánh giá. Kiểm tra toàn vẹn đạt.
+
+- Khi SSMS hiện nhiều lỗi IntelliSense sau đổi tên bảng, kiểm tra kết quả trong Messages. Đã đọc metadata và xác nhận `dbo.TaiKhoan.thu_dien_tu` tồn tại trên PetCare. Phiên SSMS trong ảnh vẫn chạy bản seed cũ dùng `@batch`; bản trên ổ đĩa xử lý theo lô và đã chạy thành công trong khoảng 57 giây trên QA.
+
+### Dữ liệu demo lịch đang xử lý và hoàn tiền khác kỳ
+
+- `database/petcare_operations_scenarios.sql` chạy sau seed báo cáo. Tạo một lịch chờ xác nhận, một lịch đã xác nhận và một lịch đang thực hiện trong cửa sổ 7 ngày. Thêm sáu cặp giao dịch thu vào ngày cuối tháng và hoàn vào ngày đầu tháng sau.
+- Đánh dấu dữ liệu mẫu theo tuần và tháng để chạy lại cùng kỳ không tạo trùng. Chỉ chạy trên database demo.
+
+- SQL Server QA xác nhận mỗi trạng thái có một lịch, sáu cặp giao dịch nằm ở hai tháng liền kề và chạy lần hai không tăng số lượng. Kiểm tra toàn vẹn đạt.
+
+- Cập nhật bản `petcare_operations_scenarios.sql` với alias đủ hai cột `v(case_id,final_status)` và đánh dấu bản đã sửa lỗi 8158 ở đầu file. File dữ liệu mẫu cơ bản ghi thứ tự chạy hai script báo cáo.
+
+### Gộp toàn bộ dữ liệu demo vào petcare_sample_data.sql
+
+- `database/petcare_sample_data.sql` chứa dữ liệu cơ bản, lịch sử báo cáo nhiều năm và các ca vận hành bổ sung đã sửa lỗi 8158. Chạy một lần sau khi có schema PetCare tiếng Việt trên database demo. Hai script con vẫn dùng được khi chỉ cần chạy một phần.
+
+- Kiểm tra file gộp trên SQL Server QA. Database mới có 4.605 lịch hẹn, đủ ba trạng thái đang xử lý và sáu cặp thu–hoàn khác tháng. Chạy toàn bộ file lần hai giữ nguyên số lịch hẹn, giao dịch và thông báo.

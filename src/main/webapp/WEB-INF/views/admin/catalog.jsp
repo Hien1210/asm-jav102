@@ -48,14 +48,14 @@
                             </c:when>
                             <c:when test="${field.type == 'staff' || field.type == 'customer'}">
                                 <select id="field-${field.name}" name="${field.name}" required><option value="">Chọn tài khoản</option>
-                                    <c:forEach var="person" items="${people}"><option value="${person.user_id}" ${edit[field.name] == person.user_id ? 'selected' : ''}><c:out value="${person.full_name}"/> — <c:out value="${person.email}"/></option></c:forEach>
+                                    <c:forEach var="person" items="${people}"><option value="${person.ma_tai_khoan}" ${edit[field.name] == person.ma_tai_khoan ? 'selected' : ''}><c:out value="${person.ho_ten}"/> — <c:out value="${person.thu_dien_tu}"/></option></c:forEach>
                                 </select>
                             </c:when>
                             <c:otherwise>
                                 <input id="field-${field.name}" name="${field.name}" type="${field.type == 'decimal' ? 'number' : field.type}"
                                        value="${fn:escapeXml(edit[field.name])}" ${field.required ? 'required' : ''}
                                        <c:if test="${field.type == 'text'}">maxlength="${field.max}" placeholder="Nhập ${fn:escapeXml(fn:toLowerCase(field.label))}"</c:if>
-                                       <c:if test="${field.type == 'decimal'}">min="${field.name == 'weight_kg' ? '0.01' : '0'}" step="0.01"</c:if>
+                                       <c:if test="${field.type == 'decimal'}">min="${field.name == 'can_nang_kg' ? '0.01' : '0'}" step="0.01"</c:if>
                                        <c:if test="${field.type == 'number'}">min="1" step="1"</c:if>>
                             </c:otherwise>
                         </c:choose>
@@ -64,8 +64,8 @@
                 </div>
                 <c:if test="${module.path == 'combo'}">
                     <fieldset><legend>Dịch vụ trong combo *</legend>
-                        <c:forEach var="service" items="${services}"><c:if test="${service.category != 'BOARDING'}">
-                            <label class="check"><input type="checkbox" name="serviceIds" value="${service.service_id}" ${selectedServices.contains(service.service_id) ? 'checked' : ''}><span><c:out value="${service.name}"/>${service.is_active == 0 ? ' (đã ngừng)' : ''}</span></label>
+                        <c:forEach var="service" items="${services}"><c:if test="${service.nhom_dich_vu != 'BOARDING'}">
+                            <label class="check"><input type="checkbox" name="serviceIds" value="${service.ma_dich_vu}" ${selectedServices.contains(service.ma_dich_vu) ? 'checked' : ''}><span><c:out value="${service.ten}"/>${service.dang_hoat_dong == 0 ? ' (đã ngừng)' : ''}</span></label>
                         </c:if></c:forEach>
                         <c:if test="${empty services}"><p class="form-hint">Thêm dịch vụ trước khi tạo combo.</p></c:if>
                     </fieldset>
@@ -80,16 +80,16 @@
             <%@ include file="table-tools.jspf" %>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Danh sách ${module.title}">
                 <table id="admin-table" class="catalog-table catalog-${module.path}">
-                    <thead><tr><th scope="col">ID</th><c:forEach var="field" items="${module.fields}"><th scope="col" class="${field.name == 'description' || field.name == 'medical_notes' ? 'optional-col' : ''}"><c:out value="${field.label}"/></th></c:forEach><th scope="col">Thao tác</th></tr></thead>
+                    <thead><tr><th scope="col">ID</th><c:forEach var="field" items="${module.fields}"><th scope="col" class="${field.name == 'mo_ta' || field.name == 'ghi_chu_suc_khoe' ? 'optional-col' : ''}"><c:out value="${field.label}"/></th></c:forEach><th scope="col">Thao tác</th></tr></thead>
                     <tbody>
                     <c:forEach var="row" items="${rows}">
-                        <c:set var="filterLabel" value="${module.path == 'phong' ? valueLabels[row.status] : module.path == 'thu-cung' ? row.species : module.path == 'ca-lam-viec' ? row.work_date : row.is_active == 1 ? 'Đang hoạt động' : 'Đã ngừng'}"/>
+                        <c:set var="filterLabel" value="${module.path == 'phong' ? valueLabels[row.trang_thai] : module.path == 'thu-cung' ? row.loai_thu_cung : module.path == 'ca-lam-viec' ? row.ngay_lam_viec : row.dang_hoat_dong == 1 ? 'Đang hoạt động' : 'Đã ngừng'}"/>
                         <tr data-record data-filter="${fn:escapeXml(filterLabel)}"><td>#${row[module.id]}</td>
-                            <c:forEach var="field" items="${module.fields}"><td class="${field.name == 'description' || field.name == 'medical_notes' ? 'optional-col' : field.type == 'decimal' || field.type == 'date' || field.type == 'time' ? 'numeric-cell' : ''}">
+                            <c:forEach var="field" items="${module.fields}"><td class="${field.name == 'mo_ta' || field.name == 'ghi_chu_suc_khoe' ? 'optional-col' : field.type == 'decimal' || field.type == 'date' || field.type == 'time' ? 'numeric-cell' : ''}">
                                 <c:choose>
-                                    <c:when test="${field.type == 'select'}"><span class="badge ${field.name == 'is_active' && row[field.name] == 1 || field.name == 'status' && row.status == 'AVAILABLE' ? 'badge-active' : ''}"><c:out value="${valueLabels[row[field.name].toString()]}"/></span></c:when>
-                                    <c:when test="${field.name == 'price' || field.name == 'daily_rate'}"><fmt:formatNumber value="${row[field.name]}" maxFractionDigits="0"/> <span class="muted">đ</span></c:when>
-                                    <c:when test="${field.type == 'staff' || field.type == 'customer'}"><c:set var="personFound" value="false"/><c:forEach var="person" items="${people}"><c:if test="${person.user_id == row[field.name]}"><c:out value="${person.full_name}"/><c:set var="personFound" value="true"/></c:if></c:forEach><c:if test="${not personFound}">#<c:out value="${row[field.name]}"/></c:if></c:when>
+                                    <c:when test="${field.type == 'select'}"><span class="badge ${field.name == 'dang_hoat_dong' && row[field.name] == 1 || field.name == 'trang_thai' && row.trang_thai == 'AVAILABLE' ? 'badge-active' : ''}"><c:out value="${valueLabels[row[field.name].toString()]}"/></span></c:when>
+                                    <c:when test="${field.name == 'gia' || field.name == 'gia_moi_ngay'}"><fmt:formatNumber value="${row[field.name]}" maxFractionDigits="0"/> <span class="muted">đ</span></c:when>
+                                    <c:when test="${field.type == 'staff' || field.type == 'customer'}"><c:set var="personFound" value="false"/><c:forEach var="person" items="${people}"><c:if test="${person.ma_tai_khoan == row[field.name]}"><c:out value="${person.ho_ten}"/><c:set var="personFound" value="true"/></c:if></c:forEach><c:if test="${not personFound}">#<c:out value="${row[field.name]}"/></c:if></c:when>
                                     <c:otherwise><c:out value="${row[field.name]}" default="—"/></c:otherwise>
                                 </c:choose>
                             </td></c:forEach>

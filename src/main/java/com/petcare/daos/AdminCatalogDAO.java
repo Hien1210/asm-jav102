@@ -21,13 +21,13 @@ public class AdminCatalogDAO {
     }
     public List<Map<String,Object>> users(String role) throws SQLException {
         try (Connection c=DBUtil.getConnection()) {
-            return query(c,"SELECT user_id, full_name, email FROM dbo.Users WHERE role=? ORDER BY full_name",role);
+            return query(c,"SELECT ma_tai_khoan, ho_ten, thu_dien_tu FROM dbo.TaiKhoan WHERE vai_tro=? ORDER BY ho_ten",role);
         }
     }
     public List<Integer> comboServices(int id) throws SQLException {
         try (Connection c=DBUtil.getConnection()) {
             List<Integer> ids=new ArrayList<>();
-            for (var row:query(c,"SELECT service_id FROM dbo.ComboServices WHERE combo_id=?",id)) ids.add((Integer)row.get("service_id"));
+            for (var row:query(c,"SELECT ma_dich_vu FROM dbo.ChiTietGoiDichVu WHERE ma_goi_dich_vu=?",id)) ids.add((Integer)row.get("ma_dich_vu"));
             return ids;
         }
     }
@@ -35,12 +35,12 @@ public class AdminCatalogDAO {
         try (Connection c=DBUtil.getConnection()) {
             c.setAutoCommit(false);
             try {
-                if (m==AdminModule.SHIFTS) requireRole(c,(Integer)values.get("staff_id"),"STAFF");
-                if (m==AdminModule.PETS) requireRole(c,(Integer)values.get("owner_id"),"CUSTOMER");
+                if (m==AdminModule.SHIFTS) requireRole(c,(Integer)values.get("ma_nhan_vien"),"STAFF");
+                if (m==AdminModule.PETS) requireRole(c,(Integer)values.get("ma_chu_so_huu"),"CUSTOMER");
                 if (m==AdminModule.COMBOS) {
                     if (services.isEmpty()) throw new IllegalArgumentException("Combo cần ít nhất một dịch vụ.");
                     for (int service:services) {
-                        if (query(c,"SELECT service_id FROM dbo.Services WHERE service_id=? AND category<>'BOARDING' AND is_active=1",service).isEmpty())
+                        if (query(c,"SELECT ma_dich_vu FROM dbo.DichVu WHERE ma_dich_vu=? AND nhom_dich_vu<>'BOARDING' AND dang_hoat_dong=1",service).isEmpty())
                             throw new IllegalArgumentException("Combo chỉ nhận dịch vụ đang hoạt động, không thuộc lưu trú.");
                     }
                 }
@@ -76,7 +76,7 @@ public class AdminCatalogDAO {
         }
     }
     private void requireRole(Connection c,int id,String role) throws SQLException {
-        if (query(c,"SELECT user_id FROM dbo.Users WHERE user_id=? AND role=? AND is_active=1",id,role).isEmpty())
+        if (query(c,"SELECT ma_tai_khoan FROM dbo.TaiKhoan WHERE ma_tai_khoan=? AND vai_tro=? AND dang_hoat_dong=1",id,role).isEmpty())
             throw new IllegalArgumentException("Vui lòng chọn tài khoản đang hoạt động, đúng vai trò.");
     }
     private static void bind(PreparedStatement ps,Object...args) throws SQLException {
