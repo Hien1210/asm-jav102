@@ -45,36 +45,119 @@
             <div class="card-heading"><h2>So sánh với kỳ trước</h2>
                 <span class="section-description"><c:if test="${not empty previous}">${previousFrom} đến ${previousTo}</c:if></span>
             </div>
-            <div class="table-scroll" tabindex="0" role="region" aria-label="So sánh hai kỳ">
-                <table>
-                    <thead><tr><th>Chỉ số</th><th>Kỳ này</th><th>Kỳ trước</th><th>Chênh lệch</th></tr></thead>
-                    <tbody>
-                    <c:set var="metricNames" value="${fn:split('Thực thu (đ)|Tiền thu (đ)|Hoàn tiền (đ)|Lịch tạo|Lịch hoàn thành|Khách mới|Thú cưng mới', '|')}"/>
-                    <c:forEach var="metric" items="net,charges,refunds,appointments,completed,customers,pets" varStatus="row">
-                        <tr>
-                            <th scope="row">${metricNames[row.index]}</th>
-                            <td><fmt:formatNumber value="${report[metric]}" maxFractionDigits="2"/></td>
-                            <c:choose>
-                                <c:when test="${not empty previous}">
-                                    <td><fmt:formatNumber value="${previous[metric]}" maxFractionDigits="2"/></td>
-                                    <c:set var="delta" value="${report[metric] - previous[metric]}"/>
-                                    <td><strong>${delta gt 0 ? '+' : ''}<fmt:formatNumber value="${delta}" maxFractionDigits="2"/></strong></td>
-                                </c:when>
-                                <c:otherwise><td>—</td><td>—</td></c:otherwise>
-                            </c:choose>
-                        </tr>
-                    </c:forEach>
-                    </tbody>
-                </table>
+            <div class="card-body">
+            <c:choose>
+            <c:when test="${not empty previous}">
+                <div class="compare-legend"><span><span class="dot" style="background:var(--green)"></span>Kỳ này</span><span><span class="dot" style="background:#c7d0c9"></span>Kỳ trước</span></div>
+                <div class="compare-grid">
+                <c:forEach var="metric" items="net,charges,refunds" varStatus="row">
+                    <c:set var="label" value="${row.index==0?'Thực thu (đ)':(row.index==1?'Tiền thu (đ)':'Hoàn tiền (đ)')}"/>
+                    <c:set var="cur" value="${report[metric]}"/><c:set var="prev" value="${previous[metric]}"/>
+                    <c:set var="curAbs" value="${cur lt 0 ? (0 - cur) : cur}"/><c:set var="prevAbs" value="${prev lt 0 ? (0 - prev) : prev}"/>
+                    <c:set var="mx" value="${curAbs gt prevAbs ? curAbs : prevAbs}"/>
+                    <c:set var="pctCur" value="${mx gt 0 ? (curAbs * 100.0 / mx) : 0}"/>
+                    <c:set var="pctPrev" value="${mx gt 0 ? (prevAbs * 100.0 / mx) : 0}"/>
+                    <c:set var="delta" value="${cur - prev}"/>
+                    <c:set var="isRefund" value="${row.index==2}"/>
+                    <c:set var="deltaClass" value="${delta eq 0 ? '' : (isRefund ? (delta gt 0 ? 'down' : 'up') : (delta gt 0 ? 'up' : 'down'))}"/>
+                    <fmt:formatNumber value="${cur}" maxFractionDigits="2" var="curFmt"/>
+                    <fmt:formatNumber value="${prev}" maxFractionDigits="2" var="prevFmt"/>
+                    <fmt:formatNumber value="${delta}" maxFractionDigits="2" var="deltaFmt"/>
+                    <div class="compare-card">
+                        <h3>${label}</h3>
+                        <div class="compare-columns">
+                            <div class="compare-col-item"><span class="compare-col-value">${curFmt}</span><div class="compare-col-track"><div class="compare-col-bar current" style="height:${pctCur}%"></div></div><span class="compare-col-tag">Kỳ này</span></div>
+                            <div class="compare-col-item"><span class="compare-col-value">${prevFmt}</span><div class="compare-col-track"><div class="compare-col-bar previous" style="height:${pctPrev}%"></div></div><span class="compare-col-tag">Kỳ trước</span></div>
+                        </div>
+                        <p class="compare-delta ${deltaClass}">${delta gt 0 ? '+' : ''}${deltaFmt}</p>
+                    </div>
+                </c:forEach>
+                <c:forEach var="metric" items="appointments,completed,customers,pets" varStatus="row">
+                    <c:set var="label" value="${row.index==0?'Lịch tạo':(row.index==1?'Lịch hoàn thành':(row.index==2?'Khách mới':'Thú cưng mới'))}"/>
+                    <c:set var="cur" value="${report[metric]}"/><c:set var="prev" value="${previous[metric]}"/>
+                    <c:set var="mx" value="${cur gt prev ? cur : prev}"/>
+                    <c:set var="pctCur" value="${mx gt 0 ? (cur * 100.0 / mx) : 0}"/>
+                    <c:set var="pctPrev" value="${mx gt 0 ? (prev * 100.0 / mx) : 0}"/>
+                    <c:set var="delta" value="${cur - prev}"/>
+                    <c:set var="deltaClass" value="${delta eq 0 ? '' : (delta gt 0 ? 'up' : 'down')}"/>
+                    <div class="compare-card">
+                        <h3>${label}</h3>
+                        <div class="compare-columns">
+                            <div class="compare-col-item"><span class="compare-col-value">${cur}</span><div class="compare-col-track"><div class="compare-col-bar current" style="height:${pctCur}%"></div></div><span class="compare-col-tag">Kỳ này</span></div>
+                            <div class="compare-col-item"><span class="compare-col-value">${prev}</span><div class="compare-col-track"><div class="compare-col-bar previous" style="height:${pctPrev}%"></div></div><span class="compare-col-tag">Kỳ trước</span></div>
+                        </div>
+                        <p class="compare-delta ${deltaClass}">${delta gt 0 ? '+' : ''}${delta}</p>
+                    </div>
+                </c:forEach>
+                </div>
+            </c:when>
+            <c:otherwise><p class="empty-state">Không có dữ liệu kỳ trước để so sánh.</p></c:otherwise>
+            </c:choose>
             </div>
         </section>
-        <div class="report-columns">
-            <section class="card"><div class="card-heading"><h2>Thực thu theo ${report.monthly ? 'tháng' : 'ngày'}</h2><span class="section-description">Chỉ tính các ngày trong kỳ · Thanh đỏ là thực thu âm</span></div><div class="card-body net-chart">
-                <c:forEach var="day" items="${report.trend}"><div class="net-chart-row"><span>${report.monthly ? fn:substring(day.day, 0, 7) : day.day}</span><div class="net-chart-track"><div class="net-chart-bar ${day.net.signum() < 0 ? 'negative' : ''}" style="width:${day.barPercent}%"></div></div><strong><fmt:formatNumber value="${day.net}" maxFractionDigits="2"/> đ</strong></div></c:forEach>
-            </div></section>
-            <section class="card"><div class="card-heading"><h2>Trạng thái lịch tạo trong kỳ</h2></div><table><thead><tr><th scope="col">Trạng thái</th><th scope="col">Số lịch</th></tr></thead><tbody><c:forEach var="state" items="${statusLabels}"><tr><td><c:out value="${state.value}"/></td><td><c:out value="${report.statuses[state.key]}" default="0"/></td></tr></c:forEach></tbody></table></section>
-        </div>
-        <section class="card"><div class="card-heading"><h2>Dịch vụ được đặt nhiều</h2><span class="section-description">Không gồm lịch nháp/hủy/vắng mặt</span></div><table><thead><tr><th scope="col">Dịch vụ</th><th scope="col">Số lượt dịch vụ</th></tr></thead><tbody><c:forEach var="service" items="${report.services}"><tr><td><c:out value="${service.name}"/></td><td>${service.uses}</td></tr></c:forEach><c:if test="${empty report.services}"><tr><td colspan="2" class="empty-state">Chưa có lượt dịch vụ trong kỳ.</td></tr></c:if></tbody></table></section>
+        <section class="card"><div class="card-heading"><h2>Thực thu theo ${report.monthly ? 'tháng' : 'ngày'}</h2><span class="section-description">Cột xanh là thực thu dương, cột đỏ là âm · Di chuột vào cột để xem số tiền</span></div><div class="card-body">
+            <div class="diverging-chart">
+            <c:forEach var="day" items="${report.trend}">
+                <fmt:formatNumber value="${day.net}" maxFractionDigits="2" var="dayNetFmt"/>
+                <div class="diverging-col" title="${dayNetFmt} đ">
+                    <div class="diverging-zone-pos"><c:if test="${day.net.signum() >= 0}"><div class="diverging-bar" style="height:${day.barPercent}%"></div></c:if></div>
+                    <div class="diverging-baseline"></div>
+                    <div class="diverging-zone-neg"><c:if test="${day.net.signum() < 0}"><div class="diverging-bar negative" style="height:${day.barPercent}%"></div></c:if></div>
+                    <span class="diverging-label">${report.monthly ? fn:substring(day.day, 0, 7) : day.day}</span>
+                </div>
+            </c:forEach>
+            </div>
+        </div></section>
+        <section class="card"><div class="card-heading"><h2>Trạng thái lịch tạo trong kỳ</h2></div><div class="card-body">
+        <c:choose>
+        <c:when test="${report.appointments gt 0}">
+            <c:set var="circumference" value="376.99"/>
+            <c:set var="cum" value="0"/>
+            <div class="donut-wrap">
+                <svg class="donut-svg" viewBox="0 0 160 160" width="180" height="180" role="img" aria-label="Tỷ lệ trạng thái lịch hẹn trong kỳ">
+                    <circle cx="80" cy="80" r="60" class="donut-track"/>
+                    <g transform="rotate(-90 80 80)">
+                    <c:forEach var="state" items="${statusLabels}" varStatus="st">
+                        <c:set var="cnt" value="${empty report.statuses[state.key] ? 0 : report.statuses[state.key]}"/>
+                        <c:if test="${cnt gt 0}">
+                            <c:set var="pct" value="${cnt * 100.0 / report.appointments}"/>
+                            <c:set var="dash" value="${pct / 100.0 * circumference}"/>
+                            <circle cx="80" cy="80" r="60" fill="none" stroke-width="28" class="status-color-${st.index+1}" stroke-dasharray="${dash} ${circumference - dash}" stroke-dashoffset="${0 - cum}"><title><c:out value="${state.value}"/>: ${cnt}</title></circle>
+                            <c:set var="cum" value="${cum + dash}"/>
+                        </c:if>
+                    </c:forEach>
+                    </g>
+                    <text x="80" y="76" text-anchor="middle" class="donut-center-label">${report.appointments}</text>
+                    <text x="80" y="92" text-anchor="middle" class="donut-center-sub">lịch</text>
+                </svg>
+                <div class="donut-legend">
+                <c:forEach var="state" items="${statusLabels}" varStatus="st">
+                    <c:set var="cnt" value="${empty report.statuses[state.key] ? 0 : report.statuses[state.key]}"/>
+                    <div class="donut-legend-row"><span class="dot status-color-${st.index+1}"></span><span class="donut-legend-label"><c:out value="${state.value}"/></span><span class="donut-legend-value">${cnt}</span></div>
+                </c:forEach>
+                </div>
+            </div>
+        </c:when>
+        <c:otherwise><p class="empty-state">Chưa có lịch trong kỳ.</p></c:otherwise>
+        </c:choose>
+        </div></section>
+        <section class="card"><div class="card-heading"><h2>Dịch vụ được đặt nhiều</h2><span class="section-description">Không gồm lịch nháp/hủy/vắng mặt</span></div><div class="card-body">
+        <c:choose>
+        <c:when test="${not empty report.services}">
+            <div class="column-chart">
+            <c:forEach var="service" items="${report.services}">
+                <c:set var="pct" value="${report.maxServiceUses gt 0 ? (service.uses * 100.0 / report.maxServiceUses) : 0}"/>
+                <div class="column-item">
+                    <span class="column-value">${service.uses}</span>
+                    <div class="column-track"><div class="column-bar" style="height:${pct}%"></div></div>
+                    <span class="column-label"><c:out value="${service.name}"/></span>
+                </div>
+            </c:forEach>
+            </div>
+        </c:when>
+        <c:otherwise><p class="empty-state">Chưa có lượt dịch vụ trong kỳ.</p></c:otherwise>
+        </c:choose>
+        </div></section>
         <section class="card"><div class="card-heading"><h2>Chi tiết theo ngày</h2><span class="section-description">Dữ liệu dùng cho CSV</span></div><div class="table-scroll report-table" tabindex="0" role="region" aria-label="Báo cáo theo ngày"><table><thead><tr><th scope="col">Ngày</th><th scope="col">Lịch tạo</th><th scope="col">Tiền thu</th><th scope="col">Hoàn tiền</th><th scope="col">Thực thu</th></tr></thead><tbody><c:forEach var="day" items="${report.days}"><tr><td><c:out value="${day.day}"/></td><td>${day.appointments}</td><td class="numeric-cell"><fmt:formatNumber value="${day.charges}" maxFractionDigits="2"/> đ</td><td class="numeric-cell"><fmt:formatNumber value="${day.refunds}" maxFractionDigits="2"/> đ</td><td class="numeric-cell"><fmt:formatNumber value="${day.net}" maxFractionDigits="2"/> đ</td></tr></c:forEach></tbody></table></div></section>
     </c:if>
 </main><%@ include file="shell-end.jspf" %></body></html>

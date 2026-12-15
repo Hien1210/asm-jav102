@@ -30,6 +30,7 @@ public class AdminReport {
     public long getPets() { return pets; }
     public long getAppointments() { return statuses.values().stream().mapToLong(Long::longValue).sum(); }
     public long getCompleted() { return statuses.getOrDefault("COMPLETED",0L); }
+    public long getMaxServiceUses() { return services.stream().mapToLong(s->((Number)s.get("uses")).longValue()).max().orElse(0L); }
     public BigDecimal getCharges() { return days.stream().map(Day::getCharges).reduce(BigDecimal.ZERO,BigDecimal::add); }
     public BigDecimal getRefunds() { return days.stream().map(Day::getRefunds).reduce(BigDecimal.ZERO,BigDecimal::add); }
     public BigDecimal getNet() { return getCharges().subtract(getRefunds()); }

@@ -1,5 +1,32 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Đổi trang Báo cáo hệ thống sang biểu đồ — 15/12/2026
+
+Theo yêu cầu người dùng: "sửa lại trang Báo cáo hệ thống thành các biểu đồ cho báo cáo". Chỉ đổi cách trình bày, không đổi số liệu/servlet/DAO.
+
+- `src/main/webapp/WEB-INF/views/admin/reports.jsp`:
+  - "Trạng thái lịch tạo trong kỳ" và "Dịch vụ được đặt nhiều": đổi từ bảng số sang biểu đồ cột ngang (nhãn + thanh màu + số), tỷ lệ theo giá trị lớn nhất trong nhóm.
+  - "So sánh với kỳ trước": đổi từ bảng 4 cột sang lưới thẻ biểu đồ, mỗi chỉ số 1 thẻ với 2 thanh ngang chồng (kỳ này màu xanh thương hiệu, kỳ trước màu xám) + chênh lệch tô màu xanh/đỏ theo hướng tốt/xấu (tiền hoàn tăng bị tô đỏ, các chỉ số còn lại tăng tô xanh). Tách riêng nhóm tiền (đ) và nhóm số lượng vì khác đơn vị, không gộp chung 1 trục.
+  - Biểu đồ "Thực thu theo ngày/tháng" (cột ngang có sẵn) giữ nguyên cấu trúc, chỉ đồng bộ màu theo thương hiệu (xanh `--green` dương, đỏ `#dc3c3d` âm) và bo góc đúng quy tắc (vuông ở gốc, bo tròn ở đầu thanh).
+  - Bảng "Chi tiết theo ngày" giữ nguyên dạng bảng vì ghi rõ là dữ liệu dùng cho xuất CSV.
+- `src/main/java/com/petcare/models/AdminReport.java`: thêm 2 getter thuần tính toán (không đổi constructor/field) `getMaxStatusCount()`, `getMaxServiceUses()` để JSP tính % độ dài thanh mà không cần sửa DAO/servlet.
+- `src/main/webapp/assets/css/admin.css`: thêm các class `.bar-chart*`, `.status-fill-1..8`, `.compare-*`; 8 màu trạng thái lấy theo bảng màu phân loại đã kiểm định sẵn của skill dataviz nội bộ (thứ tự DRAFT→NO_SHOW theo đúng thứ tự `AdminOperationsPolicy.STATUS_LABELS`), đảm bảo phân biệt được kể cả với người mù màu.
+- Đã `mvn compile` sạch, đã restart Tomcat và xác nhận qua trình duyệt (đăng nhập `admin.web@petcare.vn`): cả 2 lượt chạy thật PASS, không lỗi 500, dữ liệu đúng.
+
+### Đổi tiếp sang biểu đồ cột dọc/hình tròn thật — 15/12/2026 (cùng ngày, theo phản hồi "các biểu đồ kình cột hoặc hình chòn")
+
+Người dùng phản hồi muốn biểu đồ cột dọc (column chart) hoặc hình tròn (pie/donut), không phải dạng thanh ngang kiểu progress-bar đã làm ở lượt trước. Đã đổi tiếp, không sửa số liệu:
+
+- **"Trạng thái lịch tạo trong kỳ"**: đổi hẳn sang biểu đồ tròn dạng donut (SVG `<circle>` dùng kỹ thuật `stroke-dasharray`/`stroke-dashoffset`, không cần tính toán path cung tròn bằng tay), tâm hiển thị tổng số lịch, kèm chú giải màu (legend) liệt kê đủ 8 trạng thái + số lượng bên cạnh donut. Dùng lại đúng 8 màu `status-color-1..8` theo đúng thứ tự `AdminOperationsPolicy.STATUS_LABELS`.
+- **"Dịch vụ được đặt nhiều"**: đổi sang biểu đồ cột dọc thật (flexbox, cột cao theo tỷ lệ số lượt/giá trị lớn nhất, nhãn dịch vụ bên dưới, số lượt bên trên cột), cuộn ngang nếu nhiều dịch vụ.
+- **"Thực thu theo ngày/tháng"**: đổi từ thanh ngang sang biểu đồ cột dọc hai chiều (diverging column chart) — có 1 đường gốc (baseline) ở giữa, cột xanh mọc lên trên nếu thực thu dương, cột đỏ mọc xuống dưới nếu âm; bỏ số tiền in trực tiếp trên từng cột (quá nhiều ngày sẽ rối), thay bằng `title` để xem khi di chuột — số liệu chính xác từng ngày vẫn còn đủ ở bảng "Chi tiết theo ngày" bên dưới.
+- **"So sánh với kỳ trước"**: mỗi thẻ chỉ số đổi từ 2 thanh ngang chồng sang 2 cột dọc cạnh nhau (kỳ này/kỳ trước) có nhãn ngay dưới mỗi cột, số chênh lệch tô xanh/đỏ hiển thị riêng bên dưới.
+- `src/main/java/com/petcare/models/AdminReport.java`: bỏ `getMaxStatusCount()` (không cần nữa vì donut tính % trực tiếp trên `report.appointments`), giữ `getMaxServiceUses()` cho cột dọc dịch vụ.
+- `src/main/webapp/assets/css/admin.css`: thay toàn bộ `.bar-chart*`/`.net-chart*`/`.compare-bar-*` (thanh ngang) bằng `.column-chart*` (cột dọc dịch vụ), `.diverging-*` (cột dọc 2 chiều cho thực thu), `.donut-*` (biểu đồ tròn trạng thái), `.compare-columns`/`.compare-col-*` (cột dọc so sánh kỳ). Giữ nguyên 8 mã màu `.status-color-1..8` (dùng chung cho cả nền legend lẫn `stroke` của donut).
+- Đã `mvn compile` sạch sau khi bỏ `getMaxStatusCount`.
+- Được người dùng cho phép, đã restart Tomcat và xác nhận qua trình duyệt (`admin.web@petcare.vn`): phát hiện 1 lỗi hiển thị thật — donut bị co nhỏ xíu (20x20px) và vòng nền sai màu, do CSS toàn cục có sẵn `svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7}` (dùng cho icon menu) đè lên kích thước/độ dày viền SVG của biểu đồ tròn (thuộc tính trình bày trên thẻ `<svg>`/`<circle>` luôn thua mọi rule CSS, kể cả rule theo tên thẻ). Đã sửa bằng cách thêm rule có độ đặc hiệu cao hơn (`.donut-svg{width:180px;height:180px}`, `.donut-svg circle{fill:none;stroke-width:28px}`, `.donut-svg text{stroke:none}`, đổi vòng nền từ thuộc tính `stroke` nội tuyến sang class `.donut-track`) — không đụng tới rule `svg` toàn cục gốc (vẫn cần cho icon). Tải lại qua trình duyệt (không cần restart Tomcat vì chỉ là CSS): donut hiển thị đúng kích thước, đúng màu từng trạng thái, đúng tổng số ở tâm.
+- Đã xác nhận cả 4 biểu đồ (so sánh kỳ trước dạng cột đôi, thực thu dạng cột 2 chiều, trạng thái dạng donut, dịch vụ dạng cột dọc) hiển thị đúng dữ liệu thật trên trình duyệt, không còn lỗi.
+
 ## Lập kế hoạch Test Plan theo vai trò & bất tiện hệ thống — 10/12/2026
 
 - Theo yêu cầu người dùng, đã đọc `PROJECT_STRUCTURE.md` và toàn bộ `dalam.md` (không suy đoán) để lên kế hoạch kiểm thử — chưa thực thi test, chỉ lập kế hoạch.
