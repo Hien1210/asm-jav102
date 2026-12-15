@@ -211,6 +211,13 @@ public class PaymentService {
         if (!Payments.STATUS_PENDING.equals(payment.getStatus())) {
             throw new IllegalArgumentException("Chỉ có thể hủy giao dịch đang ở trạng thái Đang chờ.");
         }
+        if (Payments.METHOD_ONLINE.equals(payment.getMethod())) {
+            try {
+                payOSGateway.cancel(paymentId);
+            } catch (Exception gatewayFailure) {
+                // Best-effort cleanup; the customer's own cancellation must not be blocked by it.
+            }
+        }
         try {
             paymentDAO.setStatus(paymentId, Payments.STATUS_FAILED);
             payment.setStatus(Payments.STATUS_FAILED);

@@ -887,3 +887,11 @@ SQL Server đã xác minh bản sao lưu trước khi đổi schema tại `F:\Mi
 ### Thiết kế lại slide công nghệ trong Canva — 10/12/2026
 
 Chỉnh trực tiếp slide 24 của bản Canva gốc. Giữ danh mục công nghệ, logo FPT Polytechnic, nền và số trang. Sắp xếp nội dung thành năm khối có thể chỉnh sửa với tiêu đề xanh–cam. Đã kiểm tra bố cục và trạng thái lưu trên slide 24/60.
+
+## Sửa rủi ro "Hủy online không hủy link PayOS" — 15/12/2026
+
+- Rủi ro đã ghi ở mục "Kiểm tra lại tích hợp PayOS — 15/12/2026": `cancelPendingPayment` trước đây chỉ đổi trạng thái nội bộ sang `FAILED`, không gọi PayOS hủy link/QR đã tạo — nếu khách bấm Hủy đúng lúc link còn hiệu lực (60 giây) thì vẫn có thể bị quét/trả tiền sau đó mà hệ thống không đối soát lại được.
+- Đã thêm `cancel(long orderCode)` vào `PayOSGateway` (không throws, best-effort — theo đúng mẫu `CloudinaryUtil.deleteByUrl`) và triển khai trong `PayOSClient` gọi `payOS.paymentRequests().cancel(orderCode)` của SDK `vn.payos:payos-java:2.0.1`, nuốt lỗi + log SLF4J nếu PayOS từ chối (link đã PAID/đã hết hạn/mất mạng...) — không chặn việc khách hủy phía ứng dụng.
+- `PaymentService.cancelPendingPayment` gọi `payOSGateway.cancel(paymentId)` trước khi đổi `FAILED` nội bộ, chỉ khi `method == ONLINE` (CASH không có link PayOS nên bỏ qua); có thêm lớp bọc `try/catch` ở tầng service để chắc chắn lỗi gateway không bao giờ chặn việc hủy cục bộ.
+- 3 test mới trong `PaymentServiceTest` (TDD, theo đúng kiểu mock `Proxy` sẵn có của `PayOSGateway`/`PaymentDAO`): gọi `cancel` đúng mã khi hủy ONLINE, bỏ qua khi hủy CASH, và vẫn hủy cục bộ thành công khi `cancel` ném lỗi. `mvn test`: 147 test, 0 lỗi, 3 tích hợp bỏ qua.
+- Chưa test bằng tiền thật cho đúng nhánh "hủy giữa chừng rồi quét QR cũ" (rủi ro thấp sau khi đã sửa, do PayOS tự chặn link đã bị hủy phía họ) — chỉ xác minh qua test giả lập.

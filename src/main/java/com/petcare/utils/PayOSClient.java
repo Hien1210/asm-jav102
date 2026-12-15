@@ -110,4 +110,18 @@ public final class PayOSClient implements PayOSGateway {
             throw new IOException("Không thể kiểm tra trạng thái thanh toán PayOS. Vui lòng thử lại.", e);
         }
     }
+
+    /**
+     * Best-effort: asks PayOS to cancel the checkout link so it can no longer be paid. Swallows
+     * and logs any failure (e.g. the link is already PAID, already CANCELLED, or PayOS is
+     * unreachable) — the caller's own cancellation must never be blocked by this cleanup step.
+     */
+    @Override
+    public void cancel(long orderCode) {
+        try {
+            payOS.paymentRequests().cancel(orderCode);
+        } catch (Exception e) {
+            LOGGER.warn("PayOS cancel thất bại orderCode={}: {}", orderCode, e.getMessage());
+        }
+    }
 }
