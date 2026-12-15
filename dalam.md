@@ -1,5 +1,10 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Hoàn tất chỉnh sửa giao diện nhỏ — 16/12/2026
+
+- Người dùng xác nhận đã hoàn tất 5 thay đổi UI: giới hạn selector CSS của nút chọn kiểu đặt lịch để không áp dụng lên icon, giới hạn selector mô tả bước trên trang chủ, tăng version URL của hai CSS để trình duyệt lấy bản mới, và đổi chữ "Tiệt Trùng Tia UV-C" thành "Diệt Trùng Tia UV-C" trên trang dịch vụ.
+- Đã đối chiếu selector với cấu trúc HTML/JSP và kiểm tra `git diff --check` sạch. Đây là chỉnh sửa giao diện và nội dung; người dùng đã xác nhận hoàn thành, chưa chạy kiểm thử trình duyệt độc lập trong lượt commit này.
+
 ## Đưa phần đồng bộ SQL và Java từ GiaHung vào Thanhhien — 16/12/2026
 
 - Lấy các tệp SQL, Java, kiểm thử và fixture liên quan đến commit `fd8980f` từ đầu nhánh `origin/GiaHung`, nơi đã giải quyết xung đột với `Thanhhien`. Cập nhật thêm `database/petcare_customer_enhancements.sql` để dùng tên bảng/cột mới. Không lấy log Tomcat, JSP sinh tự động, thay đổi giao diện và không xóa các script SQL cũ của nhánh hiện tại.

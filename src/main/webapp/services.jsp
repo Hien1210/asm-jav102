@@ -283,7 +283,7 @@
                             <path d="M12 7.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z" />
                         </svg>
                         <div>
-                            <strong>Tiệt Trùng Tia UV-C</strong>
+                            <strong>Diệt Trùng Tia UV-C</strong>
                             <span>Vệ sinh 100% dụng cụ sau từng bé</span>
                         </div>
                     </div>
