@@ -3,7 +3,7 @@
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <fmt:setLocale value="vi_VN"/><c:set var="adminPage" value="bao-cao"/><c:set var="adminTitle" value="Báo cáo hệ thống"/>
-<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Báo cáo hệ thống | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
+<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Báo cáo hệ thống | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261215c"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
 </head><body>
 <%@ include file="shell-start.jspf" %>
 <main id="main-content">
@@ -66,8 +66,8 @@
                     <div class="compare-card">
                         <h3>${label}</h3>
                         <div class="compare-columns">
-                            <div class="compare-col-item"><span class="compare-col-value">${curFmt}</span><div class="compare-col-track"><div class="compare-col-bar current" style="height:${pctCur}%"></div></div><span class="compare-col-tag">Kỳ này</span></div>
-                            <div class="compare-col-item"><span class="compare-col-value">${prevFmt}</span><div class="compare-col-track"><div class="compare-col-bar previous" style="height:${pctPrev}%"></div></div><span class="compare-col-tag">Kỳ trước</span></div>
+                            <div class="compare-col-item chart-hit" tabindex="0" role="button" data-label="${fn:escapeXml(label)} - Kỳ này" data-value="${curFmt} đ"><span class="compare-col-value">${curFmt}</span><div class="compare-col-track"><div class="compare-col-bar current" style="--h:${pctCur}%"></div></div><span class="compare-col-tag">Kỳ này</span></div>
+                            <div class="compare-col-item chart-hit" tabindex="0" role="button" data-label="${fn:escapeXml(label)} - Kỳ trước" data-value="${prevFmt} đ"><span class="compare-col-value">${prevFmt}</span><div class="compare-col-track"><div class="compare-col-bar previous" style="--h:${pctPrev}%"></div></div><span class="compare-col-tag">Kỳ trước</span></div>
                         </div>
                         <p class="compare-delta ${deltaClass}">${delta gt 0 ? '+' : ''}${deltaFmt}</p>
                     </div>
@@ -83,8 +83,8 @@
                     <div class="compare-card">
                         <h3>${label}</h3>
                         <div class="compare-columns">
-                            <div class="compare-col-item"><span class="compare-col-value">${cur}</span><div class="compare-col-track"><div class="compare-col-bar current" style="height:${pctCur}%"></div></div><span class="compare-col-tag">Kỳ này</span></div>
-                            <div class="compare-col-item"><span class="compare-col-value">${prev}</span><div class="compare-col-track"><div class="compare-col-bar previous" style="height:${pctPrev}%"></div></div><span class="compare-col-tag">Kỳ trước</span></div>
+                            <div class="compare-col-item chart-hit" tabindex="0" role="button" data-label="${fn:escapeXml(label)} - Kỳ này" data-value="${cur}"><span class="compare-col-value">${cur}</span><div class="compare-col-track"><div class="compare-col-bar current" style="--h:${pctCur}%"></div></div><span class="compare-col-tag">Kỳ này</span></div>
+                            <div class="compare-col-item chart-hit" tabindex="0" role="button" data-label="${fn:escapeXml(label)} - Kỳ trước" data-value="${prev}"><span class="compare-col-value">${prev}</span><div class="compare-col-track"><div class="compare-col-bar previous" style="--h:${pctPrev}%"></div></div><span class="compare-col-tag">Kỳ trước</span></div>
                         </div>
                         <p class="compare-delta ${deltaClass}">${delta gt 0 ? '+' : ''}${delta}</p>
                     </div>
@@ -99,11 +99,12 @@
             <div class="diverging-chart">
             <c:forEach var="day" items="${report.trend}">
                 <fmt:formatNumber value="${day.net}" maxFractionDigits="2" var="dayNetFmt"/>
-                <div class="diverging-col" title="${dayNetFmt} đ">
-                    <div class="diverging-zone-pos"><c:if test="${day.net.signum() >= 0}"><div class="diverging-bar" style="height:${day.barPercent}%"></div></c:if></div>
+                <c:set var="dayLabelText" value="${report.monthly ? fn:substring(day.day, 0, 7) : day.day}"/>
+                <div class="diverging-col chart-hit" tabindex="0" role="button" data-label="${dayLabelText}" data-value="${dayNetFmt} đ" <c:if test="${!report.monthly}">data-day="${day.day}"</c:if>>
+                    <div class="diverging-zone-pos"><c:if test="${day.net.signum() >= 0}"><div class="diverging-bar" style="--h:${day.barPercent}%"></div></c:if></div>
                     <div class="diverging-baseline"></div>
-                    <div class="diverging-zone-neg"><c:if test="${day.net.signum() < 0}"><div class="diverging-bar negative" style="height:${day.barPercent}%"></div></c:if></div>
-                    <span class="diverging-label">${report.monthly ? fn:substring(day.day, 0, 7) : day.day}</span>
+                    <div class="diverging-zone-neg"><c:if test="${day.net.signum() < 0}"><div class="diverging-bar negative" style="--h:${day.barPercent}%"></div></c:if></div>
+                    <span class="diverging-label">${dayLabelText}</span>
                 </div>
             </c:forEach>
             </div>
@@ -122,7 +123,8 @@
                         <c:if test="${cnt gt 0}">
                             <c:set var="pct" value="${cnt * 100.0 / report.appointments}"/>
                             <c:set var="dash" value="${pct / 100.0 * circumference}"/>
-                            <circle cx="80" cy="80" r="60" fill="none" stroke-width="28" class="status-color-${st.index+1}" stroke-dasharray="${dash} ${circumference - dash}" stroke-dashoffset="${0 - cum}"><title><c:out value="${state.value}"/>: ${cnt}</title></circle>
+                            <fmt:formatNumber value="${pct}" maxFractionDigits="1" var="pctFmt"/>
+                            <circle cx="80" cy="80" r="60" class="status-color-${st.index+1} chart-hit" tabindex="0" role="button" data-kind="status" data-status-index="${st.index+1}" data-label="${fn:escapeXml(state.value)}" data-value="${cnt} lịch" data-pct="${pctFmt}" stroke-dasharray="${dash} ${circumference - dash}" stroke-dashoffset="${0 - cum}"/>
                             <c:set var="cum" value="${cum + dash}"/>
                         </c:if>
                     </c:forEach>
@@ -133,7 +135,9 @@
                 <div class="donut-legend">
                 <c:forEach var="state" items="${statusLabels}" varStatus="st">
                     <c:set var="cnt" value="${empty report.statuses[state.key] ? 0 : report.statuses[state.key]}"/>
-                    <div class="donut-legend-row"><span class="dot status-color-${st.index+1}"></span><span class="donut-legend-label"><c:out value="${state.value}"/></span><span class="donut-legend-value">${cnt}</span></div>
+                    <c:set var="pct" value="${report.appointments gt 0 ? (cnt * 100.0 / report.appointments) : 0}"/>
+                    <fmt:formatNumber value="${pct}" maxFractionDigits="1" var="pctFmt"/>
+                    <div class="donut-legend-row chart-hit" tabindex="0" role="button" data-kind="status" data-status-index="${st.index+1}" data-label="${fn:escapeXml(state.value)}" data-value="${cnt} lịch" data-pct="${pctFmt}"><span class="dot status-color-${st.index+1}"></span><span class="donut-legend-label"><c:out value="${state.value}"/></span><span class="donut-legend-value">${cnt}</span></div>
                 </c:forEach>
                 </div>
             </div>
@@ -147,9 +151,10 @@
             <div class="column-chart">
             <c:forEach var="service" items="${report.services}">
                 <c:set var="pct" value="${report.maxServiceUses gt 0 ? (service.uses * 100.0 / report.maxServiceUses) : 0}"/>
-                <div class="column-item">
+                <fmt:formatNumber value="${pct}" maxFractionDigits="0" var="pctFmt"/>
+                <div class="column-item chart-hit" tabindex="0" role="button" data-label="${fn:escapeXml(service.name)}" data-value="${service.uses} lượt" data-pct="${pctFmt}">
                     <span class="column-value">${service.uses}</span>
-                    <div class="column-track"><div class="column-bar" style="height:${pct}%"></div></div>
+                    <div class="column-track"><div class="column-bar" style="--h:${pct}%"></div></div>
                     <span class="column-label"><c:out value="${service.name}"/></span>
                 </div>
             </c:forEach>
@@ -158,6 +163,8 @@
         <c:otherwise><p class="empty-state">Chưa có lượt dịch vụ trong kỳ.</p></c:otherwise>
         </c:choose>
         </div></section>
-        <section class="card"><div class="card-heading"><h2>Chi tiết theo ngày</h2><span class="section-description">Dữ liệu dùng cho CSV</span></div><div class="table-scroll report-table" tabindex="0" role="region" aria-label="Báo cáo theo ngày"><table><thead><tr><th scope="col">Ngày</th><th scope="col">Lịch tạo</th><th scope="col">Tiền thu</th><th scope="col">Hoàn tiền</th><th scope="col">Thực thu</th></tr></thead><tbody><c:forEach var="day" items="${report.days}"><tr><td><c:out value="${day.day}"/></td><td>${day.appointments}</td><td class="numeric-cell"><fmt:formatNumber value="${day.charges}" maxFractionDigits="2"/> đ</td><td class="numeric-cell"><fmt:formatNumber value="${day.refunds}" maxFractionDigits="2"/> đ</td><td class="numeric-cell"><fmt:formatNumber value="${day.net}" maxFractionDigits="2"/> đ</td></tr></c:forEach></tbody></table></div></section>
+        <section class="card"><div class="card-heading"><h2>Chi tiết theo ngày</h2><span class="section-description">Dữ liệu dùng cho CSV</span></div><div class="table-scroll report-table" tabindex="0" role="region" aria-label="Báo cáo theo ngày"><table><thead><tr><th scope="col">Ngày</th><th scope="col">Lịch tạo</th><th scope="col">Tiền thu</th><th scope="col">Hoàn tiền</th><th scope="col">Thực thu</th></tr></thead><tbody><c:forEach var="day" items="${report.days}"><tr id="day-row-${day.day}"><td><c:out value="${day.day}"/></td><td>${day.appointments}</td><td class="numeric-cell"><fmt:formatNumber value="${day.charges}" maxFractionDigits="2"/> đ</td><td class="numeric-cell"><fmt:formatNumber value="${day.refunds}" maxFractionDigits="2"/> đ</td><td class="numeric-cell"><fmt:formatNumber value="${day.net}" maxFractionDigits="2"/> đ</td></tr></c:forEach></tbody></table></div></section>
     </c:if>
-</main><%@ include file="shell-end.jspf" %></body></html>
+</main><%@ include file="shell-end.jspf" %>
+<script src="${pageContext.request.contextPath}/assets/js/report-charts.js?v=20261215b" defer></script>
+</body></html>
