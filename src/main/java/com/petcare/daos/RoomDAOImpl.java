@@ -17,11 +17,11 @@ public class RoomDAOImpl implements RoomDAO {
 
     private Rooms mapRow(ResultSet rs) throws SQLException {
         Rooms room = new Rooms();
-        room.setRoomId(rs.getInt("room_id"));
-        room.setRoomCode(rs.getString("room_code"));
-        room.setRoomType(rs.getString("room_type"));
-        room.setDailyRate(rs.getBigDecimal("daily_rate"));
-        room.setStatus(rs.getString("status"));
+        room.setRoomId(rs.getInt("ma_phong"));
+        room.setRoomCode(rs.getString("ky_hieu_phong"));
+        room.setRoomType(rs.getString("loai_phong"));
+        room.setDailyRate(rs.getBigDecimal("gia_moi_ngay"));
+        room.setStatus(rs.getString("trang_thai"));
         return room;
     }
 
@@ -38,8 +38,8 @@ public class RoomDAOImpl implements RoomDAO {
     @Override
     public List<Rooms> findBookableRooms() throws SQLException {
         List<Rooms> rooms = new ArrayList<>();
-        String sql = "SELECT room_id, room_code, room_type, daily_rate, status "
-                + "FROM dbo.Rooms WHERE status <> 'MAINTENANCE' ORDER BY daily_rate, room_code";
+        String sql = "SELECT ma_phong, ky_hieu_phong, loai_phong, gia_moi_ngay, trang_thai "
+                + "FROM dbo.PhongLuuTru WHERE trang_thai <> 'MAINTENANCE' ORDER BY gia_moi_ngay, ky_hieu_phong";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
@@ -61,17 +61,17 @@ public class RoomDAOImpl implements RoomDAO {
     @Override
     public List<Rooms> findAvailableRoomsForDates(LocalDate checkIn, LocalDate checkOut) throws SQLException {
         List<Rooms> rooms = new ArrayList<>();
-        String sql = "SELECT r.room_id, r.room_code, r.room_type, r.daily_rate, r.status "
-                + "FROM dbo.Rooms r "
-                + "WHERE r.status <> 'MAINTENANCE' "
+        String sql = "SELECT r.ma_phong, r.ky_hieu_phong, r.loai_phong, r.gia_moi_ngay, r.trang_thai "
+                + "FROM dbo.PhongLuuTru r "
+                + "WHERE r.trang_thai <> 'MAINTENANCE' "
                 + "  AND NOT EXISTS ("
                 + "      SELECT 1 FROM dbo.BoardingDetails b "
-                + "      JOIN dbo.Appointments a ON a.appointment_id = b.appointment_id "
-                + "      WHERE b.room_id = r.room_id "
-                + "        AND a.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') "
-                + "        AND b.check_in_date < ? AND b.check_out_date > ?"
+                + "      JOIN dbo.LichHen a ON a.ma_lich_hen = b.ma_lich_hen "
+                + "      WHERE b.ma_phong = r.ma_phong "
+                + "        AND a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') "
+                + "        AND b.ngay_nhan_phong < ? AND b.ngay_tra_phong > ?"
                 + "  ) "
-                + "ORDER BY r.daily_rate, r.room_code";
+                + "ORDER BY r.gia_moi_ngay, r.ky_hieu_phong";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setDate(1, Date.valueOf(checkOut));
@@ -84,17 +84,17 @@ public class RoomDAOImpl implements RoomDAO {
             return rooms;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = "SELECT r.room_id, r.room_code, r.room_type, r.daily_rate, r.status "
-                        + "FROM dbo.Rooms r "
-                        + "WHERE r.status <> 'MAINTENANCE' "
+                String localSql = "SELECT r.ma_phong, r.ky_hieu_phong, r.loai_phong, r.gia_moi_ngay, r.trang_thai "
+                        + "FROM dbo.PhongLuuTru r "
+                        + "WHERE r.trang_thai <> 'MAINTENANCE' "
                         + "  AND NOT EXISTS ("
                         + "      SELECT 1 FROM dbo.BoardingDetails b "
-                        + "      JOIN dbo.Appointments a ON a.appointment_id = b.appointment_id "
-                        + "      WHERE b.room_id = r.room_id "
-                        + "        AND a.status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') "
-                        + "        AND b.check_in_date < CONVERT(DATE, @p0) AND b.check_out_date > CONVERT(DATE, @p1)"
+                        + "      JOIN dbo.LichHen a ON a.ma_lich_hen = b.ma_lich_hen "
+                        + "      WHERE b.ma_phong = r.ma_phong "
+                        + "        AND a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') "
+                        + "        AND b.ngay_nhan_phong < CONVERT(DATE, @p0) AND b.ngay_tra_phong > CONVERT(DATE, @p1)"
                         + "  ) "
-                        + "ORDER BY r.daily_rate, r.room_code";
+                        + "ORDER BY r.gia_moi_ngay, r.ky_hieu_phong";
                 for (String[] cols : DBUtil.queryLocalSql(localSql,
                         DBUtil.localLocalDateParam(checkOut), DBUtil.localLocalDateParam(checkIn))) {
                     rooms.add(mapLocalRow(cols));
@@ -107,7 +107,7 @@ public class RoomDAOImpl implements RoomDAO {
 
     @Override
     public Rooms findById(int roomId) throws SQLException {
-        String sql = "SELECT room_id, room_code, room_type, daily_rate, status FROM dbo.Rooms WHERE room_id = ?";
+        String sql = "SELECT ma_phong, ky_hieu_phong, loai_phong, gia_moi_ngay, trang_thai FROM dbo.PhongLuuTru WHERE ma_phong = ?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, roomId);
@@ -116,7 +116,7 @@ public class RoomDAOImpl implements RoomDAO {
             }
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = "SELECT room_id, room_code, room_type, daily_rate, status FROM dbo.Rooms WHERE room_id = @p0";
+                String localSql = "SELECT ma_phong, ky_hieu_phong, loai_phong, gia_moi_ngay, trang_thai FROM dbo.PhongLuuTru WHERE ma_phong = @p0";
                 List<String[]> rows = DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(roomId));
                 return rows.isEmpty() ? null : mapLocalRow(rows.get(0));
             }

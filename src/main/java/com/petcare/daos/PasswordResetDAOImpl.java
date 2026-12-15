@@ -26,12 +26,12 @@ public class PasswordResetDAOImpl implements PasswordResetDAO {
                 conn.setAutoCommit(false);
                 try {
                     try (PreparedStatement del = conn.prepareStatement(
-                            "DELETE FROM dbo.PasswordResetTokens WHERE user_id = ? AND used_at IS NULL")) {
+                            "DELETE FROM dbo.PasswordResetTokens WHERE ma_tai_khoan = ? AND su_dung_luc IS NULL")) {
                         del.setInt(1, userId);
                         del.executeUpdate();
                     }
                     try (PreparedStatement ins = conn.prepareStatement(
-                            "INSERT INTO dbo.PasswordResetTokens(user_id, token_hash, expires_at) VALUES (?, ?, ?)")) {
+                            "INSERT INTO dbo.PasswordResetTokens(ma_tai_khoan, ma_xac_thuc_bam, het_han_luc) VALUES (?, ?, ?)")) {
                         ins.setInt(1, userId);
                         ins.setString(2, tokenHash);
                         ins.setTimestamp(3, Timestamp.valueOf(expiresAt));

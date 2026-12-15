@@ -28,40 +28,40 @@ import java.util.Map;
 public class AppointmentDAOImpl implements AppointmentDAO {
 
     private static final String SELECT_APPOINTMENTS_BASE =
-            "SELECT a.appointment_id, a.customer_id, a.pet_id, a.appointment_type, a.combo_id, a.status, "
-            + "a.cancel_reason, a.created_at, a.updated_at, a.subtotal_amount, a.combo_price_at_booking, "
-            + "a.adjustment_amount, a.total_amount, "
-            + "p.name AS pet_name, p.species AS pet_species, c.name AS combo_name, "
-            + "ISNULL((SELECT SUM(pay.amount) FROM dbo.Payments pay WHERE pay.appointment_id = a.appointment_id "
-            + "        AND pay.payment_type = 'CHARGE' AND pay.status = 'PAID'), 0) AS paid_amount, "
-            + "ISNULL((SELECT SUM(pay.amount) FROM dbo.Payments pay WHERE pay.appointment_id = a.appointment_id "
-            + "        AND pay.payment_type = 'CHARGE' AND pay.status = 'PENDING'), 0) AS pending_amount, "
-            + "ISNULL((SELECT SUM(pay.amount) FROM dbo.Payments pay WHERE pay.appointment_id = a.appointment_id "
-            + "        AND pay.payment_type = 'REFUND' AND pay.status = 'PAID'), 0) AS refunded_amount, "
-            + "r.review_id, r.rating, r.comment AS review_comment, r.created_at AS review_created_at "
-            + "FROM dbo.Appointments a "
-            + "JOIN dbo.Pets p ON p.pet_id = a.pet_id "
-            + "LEFT JOIN dbo.Combos c ON c.combo_id = a.combo_id "
-            + "LEFT JOIN dbo.Reviews r ON r.appointment_id = a.appointment_id ";
+            "SELECT a.ma_lich_hen, a.ma_khach_hang, a.ma_thu_cung, a.loai_lich_hen, a.ma_goi_dich_vu, a.trang_thai, "
+            + "a.ly_do_huy, a.ngay_tao, a.cap_nhat_luc, a.tien_tam_tinh, a.gia_goi_khi_dat, "
+            + "a.tien_dieu_chinh, a.tong_tien, "
+            + "p.ten AS pet_name, p.loai_thu_cung AS pet_species, c.ten AS combo_name, "
+            + "ISNULL((SELECT SUM(pay.so_tien) FROM dbo.ThanhToan pay WHERE pay.ma_lich_hen = a.ma_lich_hen "
+            + "        AND pay.loai_thanh_toan = 'CHARGE' AND pay.trang_thai = 'PAID'), 0) AS paid_amount, "
+            + "ISNULL((SELECT SUM(pay.so_tien) FROM dbo.ThanhToan pay WHERE pay.ma_lich_hen = a.ma_lich_hen "
+            + "        AND pay.loai_thanh_toan = 'CHARGE' AND pay.trang_thai = 'PENDING'), 0) AS pending_amount, "
+            + "ISNULL((SELECT SUM(pay.so_tien) FROM dbo.ThanhToan pay WHERE pay.ma_lich_hen = a.ma_lich_hen "
+            + "        AND pay.loai_thanh_toan = 'REFUND' AND pay.trang_thai = 'PAID'), 0) AS refunded_amount, "
+            + "r.ma_danh_gia, r.diem_danh_gia, r.nhan_xet AS nhan_xet_danh_gia, r.ngay_tao AS danh_gia_luc "
+            + "FROM dbo.LichHen a "
+            + "JOIN dbo.ThuCung p ON p.ma_thu_cung = a.ma_thu_cung "
+            + "LEFT JOIN dbo.GoiDichVu c ON c.ma_goi_dich_vu = a.ma_goi_dich_vu "
+            + "LEFT JOIN dbo.Reviews r ON r.ma_lich_hen = a.ma_lich_hen ";
 
     private static final String SELECT_SERVICE_LINES_BY_CUSTOMER =
-            "SELECT s.appointment_id, s.service_id, s.staff_id, s.scheduled_start, s.scheduled_end, "
-            + "s.price_at_booking, s.line_status, svc.name AS service_name, svc.category AS service_category, "
-            + "u.full_name AS staff_name "
-            + "FROM dbo.AppointmentServices s "
-            + "JOIN dbo.Appointments a ON a.appointment_id = s.appointment_id "
-            + "JOIN dbo.Services svc ON svc.service_id = s.service_id "
-            + "JOIN dbo.Users u ON u.user_id = s.staff_id "
-            + "WHERE a.customer_id = ? "
-            + "ORDER BY s.appointment_id, s.scheduled_start, s.service_id";
+            "SELECT s.ma_lich_hen, s.ma_dich_vu, s.ma_nhan_vien, s.bat_dau_du_kien, s.ket_thuc_du_kien, "
+            + "s.gia_khi_dat, s.trang_thai_chi_tiet, svc.ten AS service_name, svc.nhom_dich_vu AS service_category, "
+            + "u.ho_ten AS staff_name "
+            + "FROM dbo.ChiTietLichHen s "
+            + "JOIN dbo.LichHen a ON a.ma_lich_hen = s.ma_lich_hen "
+            + "JOIN dbo.DichVu svc ON svc.ma_dich_vu = s.ma_dich_vu "
+            + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = s.ma_nhan_vien "
+            + "WHERE a.ma_khach_hang = ? "
+            + "ORDER BY s.ma_lich_hen, s.bat_dau_du_kien, s.ma_dich_vu";
 
     private static final String SELECT_BOARDING_BY_CUSTOMER =
-            "SELECT b.appointment_id, b.room_id, b.check_in_date, b.check_out_date, b.daily_rate_at_booking, "
-            + "b.actual_check_in, b.actual_check_out, rm.room_code, rm.room_type "
+            "SELECT b.ma_lich_hen, b.ma_phong, b.ngay_nhan_phong, b.ngay_tra_phong, b.gia_moi_ngay_khi_dat, "
+            + "b.nhan_phong_thuc_te, b.tra_phong_thuc_te, rm.ky_hieu_phong, rm.loai_phong "
             + "FROM dbo.BoardingDetails b "
-            + "JOIN dbo.Appointments a ON a.appointment_id = b.appointment_id "
-            + "JOIN dbo.Rooms rm ON rm.room_id = b.room_id "
-            + "WHERE a.customer_id = ?";
+            + "JOIN dbo.LichHen a ON a.ma_lich_hen = b.ma_lich_hen "
+            + "JOIN dbo.PhongLuuTru rm ON rm.ma_phong = b.ma_phong "
+            + "WHERE a.ma_khach_hang = ?";
 
     @Override
     public int bookService(int customerId, int petId, int serviceId, int staffId,
@@ -174,14 +174,14 @@ public class AppointmentDAOImpl implements AppointmentDAO {
 
         Map<Integer, Appointments> map = new LinkedHashMap<>();
         try (Connection conn = DBUtil.getConnection()) {
-            StringBuilder sql = new StringBuilder(SELECT_APPOINTMENTS_BASE).append("WHERE a.customer_id = ?");
+            StringBuilder sql = new StringBuilder(SELECT_APPOINTMENTS_BASE).append("WHERE a.ma_khach_hang = ?");
             if (hasStatus) {
-                sql.append(" AND a.status = ?");
+                sql.append(" AND a.trang_thai = ?");
             }
             if (hasType) {
-                sql.append(" AND a.appointment_type = ?");
+                sql.append(" AND a.loai_lich_hen = ?");
             }
-            sql.append(" ORDER BY a.created_at DESC, a.appointment_id DESC");
+            sql.append(" ORDER BY a.ngay_tao DESC, a.ma_lich_hen DESC");
 
             try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
                 int idx = 1;
@@ -216,7 +216,7 @@ public class AppointmentDAOImpl implements AppointmentDAO {
     @Override
     public Appointments findDetailByIdForCustomer(int appointmentId, int customerId) throws SQLException {
         Map<Integer, Appointments> map = new LinkedHashMap<>();
-        String sql = SELECT_APPOINTMENTS_BASE + "WHERE a.appointment_id = ? AND a.customer_id = ?";
+        String sql = SELECT_APPOINTMENTS_BASE + "WHERE a.ma_lich_hen = ? AND a.ma_khach_hang = ?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, appointmentId);
@@ -233,7 +233,7 @@ public class AppointmentDAOImpl implements AppointmentDAO {
             return map.get(appointmentId);
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = SELECT_APPOINTMENTS_BASE + "WHERE a.appointment_id = @p0 AND a.customer_id = @p1";
+                String localSql = SELECT_APPOINTMENTS_BASE + "WHERE a.ma_lich_hen = @p0 AND a.ma_khach_hang = @p1";
                 List<String[]> rows = DBUtil.queryLocalSql(localSql,
                         DBUtil.localIntParam(appointmentId), DBUtil.localIntParam(customerId));
                 if (rows.isEmpty()) {
@@ -270,19 +270,19 @@ public class AppointmentDAOImpl implements AppointmentDAO {
 
     private List<Appointments> findByCustomerLocal(int customerId, String statusFilter, String typeFilter)
             throws SQLException {
-        StringBuilder sql = new StringBuilder(SELECT_APPOINTMENTS_BASE).append("WHERE a.customer_id = @p0");
+        StringBuilder sql = new StringBuilder(SELECT_APPOINTMENTS_BASE).append("WHERE a.ma_khach_hang = @p0");
         List<String> params = new ArrayList<>();
         params.add(DBUtil.localIntParam(customerId));
         int idx = 1;
         if (statusFilter != null) {
-            sql.append(" AND a.status = @p").append(idx++);
+            sql.append(" AND a.trang_thai = @p").append(idx++);
             params.add(DBUtil.localStringParam(statusFilter));
         }
         if (typeFilter != null) {
-            sql.append(" AND a.appointment_type = @p").append(idx++);
+            sql.append(" AND a.loai_lich_hen = @p").append(idx++);
             params.add(DBUtil.localStringParam(typeFilter));
         }
-        sql.append(" ORDER BY a.created_at DESC, a.appointment_id DESC");
+        sql.append(" ORDER BY a.ngay_tao DESC, a.ma_lich_hen DESC");
 
         Map<Integer, Appointments> map = new LinkedHashMap<>();
         for (String[] cols : DBUtil.queryLocalSql(sql.toString(), params.toArray(new String[0]))) {
@@ -301,20 +301,20 @@ public class AppointmentDAOImpl implements AppointmentDAO {
             ps.setInt(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Appointments appt = map.get(rs.getInt("appointment_id"));
+                    Appointments appt = map.get(rs.getInt("ma_lich_hen"));
                     if (appt == null) {
                         continue;
                     }
                     AppointmentServices line = new AppointmentServices();
-                    line.setAppointmentId(rs.getInt("appointment_id"));
-                    line.setServiceId(rs.getInt("service_id"));
-                    line.setStaffId(rs.getInt("staff_id"));
-                    Timestamp startTs = rs.getTimestamp("scheduled_start");
-                    Timestamp endTs = rs.getTimestamp("scheduled_end");
+                    line.setAppointmentId(rs.getInt("ma_lich_hen"));
+                    line.setServiceId(rs.getInt("ma_dich_vu"));
+                    line.setStaffId(rs.getInt("ma_nhan_vien"));
+                    Timestamp startTs = rs.getTimestamp("bat_dau_du_kien");
+                    Timestamp endTs = rs.getTimestamp("ket_thuc_du_kien");
                     line.setScheduledStart(startTs != null ? startTs.toLocalDateTime() : null);
                     line.setScheduledEnd(endTs != null ? endTs.toLocalDateTime() : null);
-                    line.setPriceAtBooking(rs.getBigDecimal("price_at_booking"));
-                    line.setLineStatus(rs.getString("line_status"));
+                    line.setPriceAtBooking(rs.getBigDecimal("gia_khi_dat"));
+                    line.setLineStatus(rs.getString("trang_thai_chi_tiet"));
                     line.setServiceName(rs.getString("service_name"));
                     line.setServiceCategory(rs.getString("service_category"));
                     line.setStaffName(rs.getString("staff_name"));
@@ -330,22 +330,22 @@ public class AppointmentDAOImpl implements AppointmentDAO {
             ps.setInt(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Appointments appt = map.get(rs.getInt("appointment_id"));
+                    Appointments appt = map.get(rs.getInt("ma_lich_hen"));
                     if (appt == null) {
                         continue;
                     }
                     BoardingDetails detail = new BoardingDetails();
-                    detail.setAppointmentId(rs.getInt("appointment_id"));
-                    detail.setRoomId(rs.getInt("room_id"));
-                    detail.setCheckInDate(rs.getDate("check_in_date").toLocalDate());
-                    detail.setCheckOutDate(rs.getDate("check_out_date").toLocalDate());
-                    detail.setDailyRateAtBooking(rs.getBigDecimal("daily_rate_at_booking"));
-                    Timestamp actualIn = rs.getTimestamp("actual_check_in");
-                    Timestamp actualOut = rs.getTimestamp("actual_check_out");
+                    detail.setAppointmentId(rs.getInt("ma_lich_hen"));
+                    detail.setRoomId(rs.getInt("ma_phong"));
+                    detail.setCheckInDate(rs.getDate("ngay_nhan_phong").toLocalDate());
+                    detail.setCheckOutDate(rs.getDate("ngay_tra_phong").toLocalDate());
+                    detail.setDailyRateAtBooking(rs.getBigDecimal("gia_moi_ngay_khi_dat"));
+                    Timestamp actualIn = rs.getTimestamp("nhan_phong_thuc_te");
+                    Timestamp actualOut = rs.getTimestamp("tra_phong_thuc_te");
                     detail.setActualCheckIn(actualIn != null ? actualIn.toLocalDateTime() : null);
                     detail.setActualCheckOut(actualOut != null ? actualOut.toLocalDateTime() : null);
-                    detail.setRoomCode(rs.getString("room_code"));
-                    detail.setRoomType(rs.getString("room_type"));
+                    detail.setRoomCode(rs.getString("ky_hieu_phong"));
+                    detail.setRoomType(rs.getString("loai_phong"));
                     appt.setBoardingDetail(detail);
                 }
             }
@@ -353,7 +353,7 @@ public class AppointmentDAOImpl implements AppointmentDAO {
     }
 
     private void attachDetailsLocal(int customerId, Map<Integer, Appointments> map) throws SQLException {
-        String svcSql = SELECT_SERVICE_LINES_BY_CUSTOMER.replace("WHERE a.customer_id = ?", "WHERE a.customer_id = @p0");
+        String svcSql = SELECT_SERVICE_LINES_BY_CUSTOMER.replace("WHERE a.ma_khach_hang = ?", "WHERE a.ma_khach_hang = @p0");
         for (String[] cols : DBUtil.queryLocalSql(svcSql, DBUtil.localIntParam(customerId))) {
             int apptId = Integer.parseInt(cols[0]);
             Appointments appt = map.get(apptId);
@@ -374,7 +374,7 @@ public class AppointmentDAOImpl implements AppointmentDAO {
             appt.getServiceLines().add(line);
         }
 
-        String boardSql = SELECT_BOARDING_BY_CUSTOMER.replace("WHERE a.customer_id = ?", "WHERE a.customer_id = @p0");
+        String boardSql = SELECT_BOARDING_BY_CUSTOMER.replace("WHERE a.ma_khach_hang = ?", "WHERE a.ma_khach_hang = @p0");
         for (String[] cols : DBUtil.queryLocalSql(boardSql, DBUtil.localIntParam(customerId))) {
             int apptId = Integer.parseInt(cols[0]);
             Appointments appt = map.get(apptId);
@@ -397,22 +397,22 @@ public class AppointmentDAOImpl implements AppointmentDAO {
 
     private Appointments mapAppointmentRow(ResultSet rs) throws SQLException {
         Appointments appt = new Appointments();
-        appt.setAppointmentId(rs.getInt("appointment_id"));
-        appt.setCustomerId(rs.getInt("customer_id"));
-        appt.setPetId(rs.getInt("pet_id"));
-        appt.setAppointmentType(rs.getString("appointment_type"));
-        int comboId = rs.getInt("combo_id");
+        appt.setAppointmentId(rs.getInt("ma_lich_hen"));
+        appt.setCustomerId(rs.getInt("ma_khach_hang"));
+        appt.setPetId(rs.getInt("ma_thu_cung"));
+        appt.setAppointmentType(rs.getString("loai_lich_hen"));
+        int comboId = rs.getInt("ma_goi_dich_vu");
         appt.setComboId(rs.wasNull() ? null : comboId);
-        appt.setStatus(rs.getString("status"));
-        appt.setCancelReason(rs.getString("cancel_reason"));
-        Timestamp created = rs.getTimestamp("created_at");
-        Timestamp updated = rs.getTimestamp("updated_at");
+        appt.setStatus(rs.getString("trang_thai"));
+        appt.setCancelReason(rs.getString("ly_do_huy"));
+        Timestamp created = rs.getTimestamp("ngay_tao");
+        Timestamp updated = rs.getTimestamp("cap_nhat_luc");
         appt.setCreatedAt(created != null ? created.toLocalDateTime() : null);
         appt.setUpdatedAt(updated != null ? updated.toLocalDateTime() : null);
-        appt.setSubtotalAmount(rs.getBigDecimal("subtotal_amount"));
-        appt.setComboPriceAtBooking(rs.getBigDecimal("combo_price_at_booking"));
-        appt.setAdjustmentAmount(rs.getBigDecimal("adjustment_amount"));
-        appt.setTotalAmount(rs.getBigDecimal("total_amount"));
+        appt.setSubtotalAmount(rs.getBigDecimal("tien_tam_tinh"));
+        appt.setComboPriceAtBooking(rs.getBigDecimal("gia_goi_khi_dat"));
+        appt.setAdjustmentAmount(rs.getBigDecimal("tien_dieu_chinh"));
+        appt.setTotalAmount(rs.getBigDecimal("tong_tien"));
         appt.setPetName(rs.getString("pet_name"));
         appt.setPetSpecies(rs.getString("pet_species"));
         appt.setComboName(rs.getString("combo_name"));
@@ -420,15 +420,15 @@ public class AppointmentDAOImpl implements AppointmentDAO {
         appt.setPendingAmount(rs.getBigDecimal("pending_amount"));
         appt.setRefundedAmount(rs.getBigDecimal("refunded_amount"));
 
-        int reviewId = rs.getInt("review_id");
+        int reviewId = rs.getInt("ma_danh_gia");
         if (!rs.wasNull()) {
             Reviews review = new Reviews();
             review.setReviewId(reviewId);
             review.setAppointmentId(appt.getAppointmentId());
             review.setCustomerId(appt.getCustomerId());
-            review.setRating(rs.getInt("rating"));
-            review.setComment(rs.getString("review_comment"));
-            Timestamp revTs = rs.getTimestamp("review_created_at");
+            review.setRating(rs.getInt("diem_danh_gia"));
+            review.setComment(rs.getString("nhan_xet_danh_gia"));
+            Timestamp revTs = rs.getTimestamp("danh_gia_luc");
             review.setCreatedAt(revTs != null ? revTs.toLocalDateTime() : null);
             appt.setReview(review);
         }
@@ -492,18 +492,18 @@ public class AppointmentDAOImpl implements AppointmentDAO {
     public List<AppointmentServices> findServiceLinesByStaff(int staffId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
         List<AppointmentServices> lines = new ArrayList<>();
-        String sql = "SELECT s.appointment_id, s.service_id, s.staff_id, s.scheduled_start, s.scheduled_end, "
-                + "s.price_at_booking, s.line_status, svc.name AS service_name, svc.category AS service_category, "
-                + "u.full_name AS staff_name, a.status AS appointment_status, "
-                + "cust.full_name AS customer_name, cust.phone AS customer_phone, p.name AS pet_name, p.species AS pet_species,p.breed AS pet_breed,p.medical_notes "
-                + "FROM dbo.AppointmentServices s "
-                + "JOIN dbo.Appointments a ON a.appointment_id = s.appointment_id "
-                + "JOIN dbo.Services svc ON svc.service_id = s.service_id "
-                + "JOIN dbo.Users u ON u.user_id = s.staff_id "
-                + "JOIN dbo.Users cust ON cust.user_id = a.customer_id "
-                + "JOIN dbo.Pets p ON p.pet_id = a.pet_id "
-                + "WHERE s.staff_id = ? AND CAST(s.scheduled_start AS DATE) BETWEEN ? AND ? "
-                + "ORDER BY s.scheduled_start";
+        String sql = "SELECT s.ma_lich_hen, s.ma_dich_vu, s.ma_nhan_vien, s.bat_dau_du_kien, s.ket_thuc_du_kien, "
+                + "s.gia_khi_dat, s.trang_thai_chi_tiet, svc.ten AS service_name, svc.nhom_dich_vu AS service_category, "
+                + "u.ho_ten AS staff_name, a.trang_thai AS appointment_status, "
+                + "cust.ho_ten AS customer_name, cust.so_dien_thoai AS customer_phone, p.ten AS pet_name, p.loai_thu_cung AS pet_species,p.giong AS pet_breed,p.ghi_chu_suc_khoe "
+                + "FROM dbo.ChiTietLichHen s "
+                + "JOIN dbo.LichHen a ON a.ma_lich_hen = s.ma_lich_hen "
+                + "JOIN dbo.DichVu svc ON svc.ma_dich_vu = s.ma_dich_vu "
+                + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = s.ma_nhan_vien "
+                + "JOIN dbo.TaiKhoan cust ON cust.ma_tai_khoan = a.ma_khach_hang "
+                + "JOIN dbo.ThuCung p ON p.ma_thu_cung = a.ma_thu_cung "
+                + "WHERE s.ma_nhan_vien = ? AND CAST(s.bat_dau_du_kien AS DATE) BETWEEN ? AND ? "
+                + "ORDER BY s.bat_dau_du_kien";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, staffId);
@@ -512,15 +512,15 @@ public class AppointmentDAOImpl implements AppointmentDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     AppointmentServices line = new AppointmentServices();
-                    line.setAppointmentId(rs.getInt("appointment_id"));
-                    line.setServiceId(rs.getInt("service_id"));
-                    line.setStaffId(rs.getInt("staff_id"));
-                    Timestamp startTs = rs.getTimestamp("scheduled_start");
-                    Timestamp endTs = rs.getTimestamp("scheduled_end");
+                    line.setAppointmentId(rs.getInt("ma_lich_hen"));
+                    line.setServiceId(rs.getInt("ma_dich_vu"));
+                    line.setStaffId(rs.getInt("ma_nhan_vien"));
+                    Timestamp startTs = rs.getTimestamp("bat_dau_du_kien");
+                    Timestamp endTs = rs.getTimestamp("ket_thuc_du_kien");
                     line.setScheduledStart(startTs != null ? startTs.toLocalDateTime() : null);
                     line.setScheduledEnd(endTs != null ? endTs.toLocalDateTime() : null);
-                    line.setPriceAtBooking(rs.getBigDecimal("price_at_booking"));
-                    line.setLineStatus(rs.getString("line_status"));
+                    line.setPriceAtBooking(rs.getBigDecimal("gia_khi_dat"));
+                    line.setLineStatus(rs.getString("trang_thai_chi_tiet"));
                     line.setServiceName(rs.getString("service_name"));
                     line.setServiceCategory(rs.getString("service_category"));
                     line.setStaffName(rs.getString("staff_name"));
@@ -530,7 +530,7 @@ public class AppointmentDAOImpl implements AppointmentDAO {
                     line.setPetName(rs.getString("pet_name"));
                     line.setPetSpecies(rs.getString("pet_species"));
                     line.setPetBreed(rs.getString("pet_breed"));
-                    line.setMedicalNotes(rs.getString("medical_notes"));
+                    line.setMedicalNotes(rs.getString("ghi_chu_suc_khoe"));
                     lines.add(line);
                 }
             }
@@ -540,9 +540,9 @@ public class AppointmentDAOImpl implements AppointmentDAO {
 
     @Override
     public boolean isSoleStaffOnAppointment(int appointmentId, int staffId) throws SQLException {
-        String sql = "SELECT COUNT(CASE WHEN staff_id = ? THEN 1 END) AS mine, "
-                + "COUNT(CASE WHEN staff_id <> ? THEN 1 END) AS others "
-                + "FROM dbo.AppointmentServices WHERE appointment_id = ?";
+        String sql = "SELECT COUNT(CASE WHEN ma_nhan_vien = ? THEN 1 END) AS mine, "
+                + "COUNT(CASE WHEN ma_nhan_vien <> ? THEN 1 END) AS others "
+                + "FROM dbo.ChiTietLichHen WHERE ma_lich_hen = ?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, staffId);

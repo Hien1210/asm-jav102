@@ -130,16 +130,16 @@ public class ReviewDAOImpl implements ReviewDAO {
     @Override
     public List<Reviews> findByCustomer(int customerId) throws SQLException {
         List<Reviews> list = new ArrayList<>();
-        String sql = "SELECT r.review_id, r.appointment_id, r.customer_id, r.rating, r.comment, r.created_at, "
-                + "u.full_name AS customer_name, p.name AS pet_name, p.species AS pet_species, "
-                + "a.appointment_type, c.name AS combo_name "
+        String sql = "SELECT r.ma_danh_gia, r.ma_lich_hen, r.ma_khach_hang, r.diem_danh_gia, r.nhan_xet, r.ngay_tao, "
+                + "u.ho_ten AS customer_name, p.ten AS pet_name, p.loai_thu_cung AS pet_species, "
+                + "a.loai_lich_hen, c.ten AS combo_name "
                 + "FROM dbo.Reviews r "
-                + "JOIN dbo.Appointments a ON a.appointment_id = r.appointment_id "
-                + "JOIN dbo.Users u ON u.user_id = r.customer_id "
-                + "JOIN dbo.Pets p ON p.pet_id = a.pet_id "
-                + "LEFT JOIN dbo.Combos c ON c.combo_id = a.combo_id "
-                + "WHERE r.customer_id = ? "
-                + "ORDER BY r.created_at DESC, r.review_id DESC";
+                + "JOIN dbo.LichHen a ON a.ma_lich_hen = r.ma_lich_hen "
+                + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = r.ma_khach_hang "
+                + "JOIN dbo.ThuCung p ON p.ma_thu_cung = a.ma_thu_cung "
+                + "LEFT JOIN dbo.GoiDichVu c ON c.ma_goi_dich_vu = a.ma_goi_dich_vu "
+                + "WHERE r.ma_khach_hang = ? "
+                + "ORDER BY r.ngay_tao DESC, r.ma_danh_gia DESC";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, customerId);
@@ -151,7 +151,7 @@ public class ReviewDAOImpl implements ReviewDAO {
             return list;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = sql.replace("WHERE r.customer_id = ?", "WHERE r.customer_id = @p0");
+                String localSql = sql.replace("WHERE r.ma_khach_hang = ?", "WHERE r.ma_khach_hang = @p0");
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(customerId))) {
                     list.add(mapLocalReviewRow(cols));
                 }
@@ -164,33 +164,33 @@ public class ReviewDAOImpl implements ReviewDAO {
     @Override
     public List<Appointments> findReviewableAppointments(int customerId) throws SQLException {
         List<Appointments> list = new ArrayList<>();
-        String sql = "SELECT a.appointment_id, a.customer_id, a.pet_id, a.appointment_type, a.combo_id, "
-                + "a.status, a.created_at, a.updated_at, a.total_amount, "
-                + "p.name AS pet_name, p.species AS pet_species, c.name AS combo_name "
-                + "FROM dbo.Appointments a "
-                + "JOIN dbo.Pets p ON p.pet_id = a.pet_id "
-                + "LEFT JOIN dbo.Combos c ON c.combo_id = a.combo_id "
-                + "WHERE a.customer_id = ? AND a.status = 'COMPLETED' "
-                + "  AND NOT EXISTS (SELECT 1 FROM dbo.Reviews r WHERE r.appointment_id = a.appointment_id) "
-                + "ORDER BY a.updated_at DESC, a.appointment_id DESC";
+        String sql = "SELECT a.ma_lich_hen, a.ma_khach_hang, a.ma_thu_cung, a.loai_lich_hen, a.ma_goi_dich_vu, "
+                + "a.trang_thai, a.ngay_tao, a.cap_nhat_luc, a.tong_tien, "
+                + "p.ten AS pet_name, p.loai_thu_cung AS pet_species, c.ten AS combo_name "
+                + "FROM dbo.LichHen a "
+                + "JOIN dbo.ThuCung p ON p.ma_thu_cung = a.ma_thu_cung "
+                + "LEFT JOIN dbo.GoiDichVu c ON c.ma_goi_dich_vu = a.ma_goi_dich_vu "
+                + "WHERE a.ma_khach_hang = ? AND a.trang_thai = 'COMPLETED' "
+                + "  AND NOT EXISTS (SELECT 1 FROM dbo.Reviews r WHERE r.ma_lich_hen = a.ma_lich_hen) "
+                + "ORDER BY a.cap_nhat_luc DESC, a.ma_lich_hen DESC";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Appointments appt = new Appointments();
-                    appt.setAppointmentId(rs.getInt("appointment_id"));
-                    appt.setCustomerId(rs.getInt("customer_id"));
-                    appt.setPetId(rs.getInt("pet_id"));
-                    appt.setAppointmentType(rs.getString("appointment_type"));
-                    int comboId = rs.getInt("combo_id");
+                    appt.setAppointmentId(rs.getInt("ma_lich_hen"));
+                    appt.setCustomerId(rs.getInt("ma_khach_hang"));
+                    appt.setPetId(rs.getInt("ma_thu_cung"));
+                    appt.setAppointmentType(rs.getString("loai_lich_hen"));
+                    int comboId = rs.getInt("ma_goi_dich_vu");
                     appt.setComboId(rs.wasNull() ? null : comboId);
-                    appt.setStatus(rs.getString("status"));
-                    Timestamp created = rs.getTimestamp("created_at");
-                    Timestamp updated = rs.getTimestamp("updated_at");
+                    appt.setStatus(rs.getString("trang_thai"));
+                    Timestamp created = rs.getTimestamp("ngay_tao");
+                    Timestamp updated = rs.getTimestamp("cap_nhat_luc");
                     appt.setCreatedAt(created != null ? created.toLocalDateTime() : null);
                     appt.setUpdatedAt(updated != null ? updated.toLocalDateTime() : null);
-                    appt.setTotalAmount(rs.getBigDecimal("total_amount"));
+                    appt.setTotalAmount(rs.getBigDecimal("tong_tien"));
                     appt.setPetName(rs.getString("pet_name"));
                     appt.setPetSpecies(rs.getString("pet_species"));
                     appt.setComboName(rs.getString("combo_name"));
@@ -200,7 +200,7 @@ public class ReviewDAOImpl implements ReviewDAO {
             return list;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = sql.replace("WHERE a.customer_id = ?", "WHERE a.customer_id = @p0");
+                String localSql = sql.replace("WHERE a.ma_khach_hang = ?", "WHERE a.ma_khach_hang = @p0");
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(customerId))) {
                     Appointments appt = new Appointments();
                     appt.setAppointmentId(Integer.parseInt(cols[0]));
@@ -227,15 +227,15 @@ public class ReviewDAOImpl implements ReviewDAO {
     public List<Reviews> findRecentPublicReviews(int limit) throws SQLException {
         int safeLimit = Math.max(1, Math.min(limit, 20));
         List<Reviews> list = new ArrayList<>();
-        String sql = "SELECT TOP (?) r.review_id, r.appointment_id, r.customer_id, r.rating, r.comment, r.created_at, "
-                + "u.full_name AS customer_name, p.name AS pet_name, p.species AS pet_species, "
-                + "a.appointment_type, c.name AS combo_name "
+        String sql = "SELECT TOP (?) r.ma_danh_gia, r.ma_lich_hen, r.ma_khach_hang, r.diem_danh_gia, r.nhan_xet, r.ngay_tao, "
+                + "u.ho_ten AS customer_name, p.ten AS pet_name, p.loai_thu_cung AS pet_species, "
+                + "a.loai_lich_hen, c.ten AS combo_name "
                 + "FROM dbo.Reviews r "
-                + "JOIN dbo.Appointments a ON a.appointment_id = r.appointment_id "
-                + "JOIN dbo.Users u ON u.user_id = r.customer_id "
-                + "JOIN dbo.Pets p ON p.pet_id = a.pet_id "
-                + "LEFT JOIN dbo.Combos c ON c.combo_id = a.combo_id "
-                + "ORDER BY r.created_at DESC, r.review_id DESC";
+                + "JOIN dbo.LichHen a ON a.ma_lich_hen = r.ma_lich_hen "
+                + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = r.ma_khach_hang "
+                + "JOIN dbo.ThuCung p ON p.ma_thu_cung = a.ma_thu_cung "
+                + "LEFT JOIN dbo.GoiDichVu c ON c.ma_goi_dich_vu = a.ma_goi_dich_vu "
+                + "ORDER BY r.ngay_tao DESC, r.ma_danh_gia DESC";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, safeLimit);
@@ -259,17 +259,17 @@ public class ReviewDAOImpl implements ReviewDAO {
 
     private Reviews mapReviewRow(ResultSet rs) throws SQLException {
         Reviews r = new Reviews();
-        r.setReviewId(rs.getInt("review_id"));
-        r.setAppointmentId(rs.getInt("appointment_id"));
-        r.setCustomerId(rs.getInt("customer_id"));
-        r.setRating(rs.getInt("rating"));
-        r.setComment(rs.getString("comment"));
-        Timestamp ts = rs.getTimestamp("created_at");
+        r.setReviewId(rs.getInt("ma_danh_gia"));
+        r.setAppointmentId(rs.getInt("ma_lich_hen"));
+        r.setCustomerId(rs.getInt("ma_khach_hang"));
+        r.setRating(rs.getInt("diem_danh_gia"));
+        r.setComment(rs.getString("nhan_xet"));
+        Timestamp ts = rs.getTimestamp("ngay_tao");
         r.setCreatedAt(ts != null ? ts.toLocalDateTime() : null);
         r.setCustomerName(rs.getString("customer_name"));
         r.setPetName(rs.getString("pet_name"));
         r.setPetSpecies(rs.getString("pet_species"));
-        r.setAppointmentType(rs.getString("appointment_type"));
+        r.setAppointmentType(rs.getString("loai_lich_hen"));
         String comboName = rs.getString("combo_name");
         if (comboName != null && !comboName.isBlank()) {
             r.setSummaryLabel(comboName);

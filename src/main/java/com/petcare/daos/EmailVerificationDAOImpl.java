@@ -28,12 +28,12 @@ public class EmailVerificationDAOImpl implements EmailVerificationDAO {
                 conn.setAutoCommit(false);
                 try {
                     try (PreparedStatement del = conn.prepareStatement(
-                            "DELETE FROM dbo.EmailVerificationTokens WHERE user_id = ? AND used_at IS NULL")) {
+                            "DELETE FROM dbo.EmailVerificationTokens WHERE ma_tai_khoan = ? AND su_dung_luc IS NULL")) {
                         del.setInt(1, userId);
                         del.executeUpdate();
                     }
                     try (PreparedStatement ins = conn.prepareStatement(
-                            "INSERT INTO dbo.EmailVerificationTokens(user_id, token_hash, expires_at) VALUES (?, ?, ?)")) {
+                            "INSERT INTO dbo.EmailVerificationTokens(ma_tai_khoan, ma_xac_thuc_bam, het_han_luc) VALUES (?, ?, ?)")) {
                         ins.setInt(1, userId);
                         ins.setString(2, tokenHash);
                         ins.setTimestamp(3, Timestamp.valueOf(expiresAt));
@@ -87,7 +87,7 @@ public class EmailVerificationDAOImpl implements EmailVerificationDAO {
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT 1 FROM dbo.EmailVerificationTokens "
-                             + "WHERE user_id = ? AND used_at IS NULL")) {
+                     + "WHERE ma_tai_khoan = ? AND su_dung_luc IS NULL AND het_han_luc > SYSDATETIME()")) {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();

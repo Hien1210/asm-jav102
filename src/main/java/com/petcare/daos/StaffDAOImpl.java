@@ -25,21 +25,21 @@ public class StaffDAOImpl implements StaffDAO {
                 stmt.setInt(1, serviceId);
                 try (ResultSet rs = stmt.executeQuery()) {
                     while (rs.next()) {
-                        staff.add(new StaffOption(rs.getInt("user_id"), rs.getString("full_name")));
+                        staff.add(new StaffOption(rs.getInt("ma_tai_khoan"), rs.getString("ho_ten")));
                     }
                 }
                 return staff;
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "SELECT u.user_id, u.full_name FROM dbo.Users u "
-                            + "JOIN dbo.StaffSkills sk ON sk.staff_id = u.user_id "
-                            + "WHERE sk.service_id = ? AND u.role = 'STAFF' AND u.is_active = 1 "
-                            + "ORDER BY u.full_name";
+                    String sql = "SELECT u.ma_tai_khoan, u.ho_ten FROM dbo.TaiKhoan u "
+                            + "JOIN dbo.KyNangNhanVien sk ON sk.ma_nhan_vien = u.ma_tai_khoan "
+                            + "WHERE sk.ma_dich_vu = ? AND u.vai_tro = 'STAFF' AND u.dang_hoat_dong = 1 "
+                            + "ORDER BY u.ho_ten";
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setInt(1, serviceId);
                         try (ResultSet rs = ps.executeQuery()) {
                             while (rs.next()) {
-                                staff.add(new StaffOption(rs.getInt("user_id"), rs.getString("full_name")));
+                                staff.add(new StaffOption(rs.getInt("ma_tai_khoan"), rs.getString("ho_ten")));
                             }
                         }
                     }
@@ -88,11 +88,11 @@ public class StaffDAOImpl implements StaffDAO {
 
     private List<Shifts> queryUpcomingShifts(LocalDate fromDate, LocalDate toDate) throws SQLException {
         List<Shifts> shifts = new ArrayList<>();
-        String sql = "SELECT sh.shift_id, sh.staff_id, u.full_name, sh.work_date, sh.start_time, sh.end_time "
-                + "FROM dbo.Shifts sh "
-                + "JOIN dbo.Users u ON u.user_id = sh.staff_id "
-                + "WHERE u.role = 'STAFF' AND u.is_active = 1 AND sh.work_date BETWEEN ? AND ? "
-                + "ORDER BY sh.work_date, sh.start_time, u.full_name";
+        String sql = "SELECT sh.ma_ca, sh.ma_nhan_vien, u.ho_ten, sh.ngay_lam_viec, sh.gio_bat_dau, sh.gio_ket_thuc "
+                + "FROM dbo.CaLamViec sh "
+                + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = sh.ma_nhan_vien "
+                + "WHERE u.vai_tro = 'STAFF' AND u.dang_hoat_dong = 1 AND sh.ngay_lam_viec BETWEEN ? AND ? "
+                + "ORDER BY sh.ngay_lam_viec, sh.gio_bat_dau, u.ho_ten";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setDate(1, Date.valueOf(fromDate));
@@ -100,23 +100,23 @@ public class StaffDAOImpl implements StaffDAO {
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     Shifts shift = new Shifts();
-                    shift.setShiftId(rs.getInt("shift_id"));
-                    shift.setStaffId(rs.getInt("staff_id"));
-                    shift.setStaffName(rs.getString("full_name"));
-                    shift.setWorkDate(rs.getDate("work_date").toLocalDate());
-                    shift.setStartTime(rs.getTime("start_time").toLocalTime());
-                    shift.setEndTime(rs.getTime("end_time").toLocalTime());
+                    shift.setShiftId(rs.getInt("ma_ca"));
+                    shift.setStaffId(rs.getInt("ma_nhan_vien"));
+                    shift.setStaffName(rs.getString("ho_ten"));
+                    shift.setWorkDate(rs.getDate("ngay_lam_viec").toLocalDate());
+                    shift.setStartTime(rs.getTime("gio_bat_dau").toLocalTime());
+                    shift.setEndTime(rs.getTime("gio_ket_thuc").toLocalTime());
                     shifts.add(shift);
                 }
             }
             return shifts;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = "SELECT sh.shift_id, sh.staff_id, u.full_name, sh.work_date, sh.start_time, sh.end_time "
-                        + "FROM dbo.Shifts sh "
-                        + "JOIN dbo.Users u ON u.user_id = sh.staff_id "
-                        + "WHERE u.role = 'STAFF' AND u.is_active = 1 AND sh.work_date BETWEEN CONVERT(DATE, @p0) AND CONVERT(DATE, @p1) "
-                        + "ORDER BY sh.work_date, sh.start_time, u.full_name";
+                String localSql = "SELECT sh.ma_ca, sh.ma_nhan_vien, u.ho_ten, sh.ngay_lam_viec, sh.gio_bat_dau, sh.gio_ket_thuc "
+                        + "FROM dbo.CaLamViec sh "
+                        + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = sh.ma_nhan_vien "
+                        + "WHERE u.vai_tro = 'STAFF' AND u.dang_hoat_dong = 1 AND sh.ngay_lam_viec BETWEEN CONVERT(DATE, @p0) AND CONVERT(DATE, @p1) "
+                        + "ORDER BY sh.ngay_lam_viec, sh.gio_bat_dau, u.ho_ten";
                 for (String[] cols : DBUtil.queryLocalSql(localSql,
                         DBUtil.localLocalDateParam(fromDate), DBUtil.localLocalDateParam(toDate))) {
                     Shifts shift = new Shifts();
@@ -130,7 +130,7 @@ public class StaffDAOImpl implements StaffDAO {
                 }
                 return shifts;
             }
-            // If SELECT on dbo.Shifts is denied on an older remote DB, return empty list gracefully.
+            // If SELECT on dbo.CaLamViec is denied on an older remote DB, return empty list gracefully.
             if (e.getErrorCode() == 229) {
                 return shifts;
             }
@@ -141,11 +141,11 @@ public class StaffDAOImpl implements StaffDAO {
     @Override
     public List<Shifts> findShiftsForStaff(int staffId, LocalDate fromDate, LocalDate toDate) throws SQLException {
         List<Shifts> shifts = new ArrayList<>();
-        String sql = "SELECT sh.shift_id, sh.staff_id, u.full_name, sh.work_date, sh.start_time, sh.end_time "
-                + "FROM dbo.Shifts sh "
-                + "JOIN dbo.Users u ON u.user_id = sh.staff_id "
-                + "WHERE sh.staff_id = ? AND sh.work_date BETWEEN ? AND ? "
-                + "ORDER BY sh.work_date, sh.start_time";
+        String sql = "SELECT sh.ma_ca, sh.ma_nhan_vien, u.ho_ten, sh.ngay_lam_viec, sh.gio_bat_dau, sh.gio_ket_thuc "
+                + "FROM dbo.CaLamViec sh "
+                + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = sh.ma_nhan_vien "
+                + "WHERE sh.ma_nhan_vien = ? AND sh.ngay_lam_viec BETWEEN ? AND ? "
+                + "ORDER BY sh.ngay_lam_viec, sh.gio_bat_dau";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, staffId);
@@ -154,23 +154,23 @@ public class StaffDAOImpl implements StaffDAO {
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     Shifts shift = new Shifts();
-                    shift.setShiftId(rs.getInt("shift_id"));
-                    shift.setStaffId(rs.getInt("staff_id"));
-                    shift.setStaffName(rs.getString("full_name"));
-                    shift.setWorkDate(rs.getDate("work_date").toLocalDate());
-                    shift.setStartTime(rs.getTime("start_time").toLocalTime());
-                    shift.setEndTime(rs.getTime("end_time").toLocalTime());
+                    shift.setShiftId(rs.getInt("ma_ca"));
+                    shift.setStaffId(rs.getInt("ma_nhan_vien"));
+                    shift.setStaffName(rs.getString("ho_ten"));
+                    shift.setWorkDate(rs.getDate("ngay_lam_viec").toLocalDate());
+                    shift.setStartTime(rs.getTime("gio_bat_dau").toLocalTime());
+                    shift.setEndTime(rs.getTime("gio_ket_thuc").toLocalTime());
                     shifts.add(shift);
                 }
             }
             return shifts;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = "SELECT sh.shift_id, sh.staff_id, u.full_name, sh.work_date, sh.start_time, sh.end_time "
-                        + "FROM dbo.Shifts sh "
-                        + "JOIN dbo.Users u ON u.user_id = sh.staff_id "
-                        + "WHERE sh.staff_id = @p0 AND sh.work_date BETWEEN CONVERT(DATE, @p1) AND CONVERT(DATE, @p2) "
-                        + "ORDER BY sh.work_date, sh.start_time";
+                String localSql = "SELECT sh.ma_ca, sh.ma_nhan_vien, u.ho_ten, sh.ngay_lam_viec, sh.gio_bat_dau, sh.gio_ket_thuc "
+                        + "FROM dbo.CaLamViec sh "
+                        + "JOIN dbo.TaiKhoan u ON u.ma_tai_khoan = sh.ma_nhan_vien "
+                        + "WHERE sh.ma_nhan_vien = @p0 AND sh.ngay_lam_viec BETWEEN CONVERT(DATE, @p1) AND CONVERT(DATE, @p2) "
+                        + "ORDER BY sh.ngay_lam_viec, sh.gio_bat_dau";
                 for (String[] cols : DBUtil.queryLocalSql(localSql,
                         DBUtil.localIntParam(staffId), DBUtil.localLocalDateParam(fromDate),
                         DBUtil.localLocalDateParam(toDate))) {

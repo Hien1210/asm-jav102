@@ -6891,7 +6891,7 @@ textarea.modal-input {
     color: var(--dark-navy);
 }
 
-.p4b-step span {
+.p4b-step > div span {
     display: block;
     font-size: 0.75rem;
     color: var(--text-gray);

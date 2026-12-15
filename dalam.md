@@ -1,5 +1,17 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Hoàn tất chỉnh sửa giao diện nhỏ — 16/12/2026
+
+- Người dùng xác nhận đã hoàn tất 5 thay đổi UI: giới hạn selector CSS của nút chọn kiểu đặt lịch để không áp dụng lên icon, giới hạn selector mô tả bước trên trang chủ, tăng version URL của hai CSS để trình duyệt lấy bản mới, và đổi chữ "Tiệt Trùng Tia UV-C" thành "Diệt Trùng Tia UV-C" trên trang dịch vụ.
+- Đã đối chiếu selector với cấu trúc HTML/JSP và kiểm tra `git diff --check` sạch. Đây là chỉnh sửa giao diện và nội dung; người dùng đã xác nhận hoàn thành, chưa chạy kiểm thử trình duyệt độc lập trong lượt commit này.
+
+## Đưa phần đồng bộ SQL và Java từ GiaHung vào Thanhhien — 16/12/2026
+
+- Lấy các tệp SQL, Java, kiểm thử và fixture liên quan đến commit `fd8980f` từ đầu nhánh `origin/GiaHung`, nơi đã giải quyết xung đột với `Thanhhien`. Cập nhật thêm `database/petcare_customer_enhancements.sql` để dùng tên bảng/cột mới. Không lấy log Tomcat, JSP sinh tự động, thay đổi giao diện và không xóa các script SQL cũ của nhánh hiện tại.
+- Có script cài mới `petcare.sql`, nâng cấp `petcare_upgrade_vi.sql`, đổi tên bảng/cột, dữ liệu mẫu và kịch bản vận hành. Java tiếp tục dùng tên class/model tiếng Anh; câu SQL trong các DAO dùng 14 tên bảng lõi tiếng Việt. Các bảng bổ trợ của chức năng thông báo vẫn có tên tiếng Anh.
+- Kiểm tra `rg` không còn tham chiếu `dbo.<tên bảng lõi cũ>` trong `src/main/java`; `git diff --check` sạch. Chạy `D:\netbeans\java\maven\bin\mvn.cmd -Dmaven.repo.local=C:\Users\ADMIN\.m2\repository -q test` bằng JDK 17: 147 test, 144 đạt, 3 tích hợp bỏ qua, 0 lỗi. Chưa tự chạy migration hoặc kiểm thử toàn bộ SQL trên database dùng chung.
+- Sau lượt đồng bộ, người dùng xác nhận đã thanh toán Online bằng PayOS thành công trên website. Đây là kết quả kiểm thử thủ công do người dùng cung cấp; không phải giao dịch do lượt kiểm thử Maven thực hiện.
+
 ## Tích hợp có chọn lọc các tính năng từ `origin/GiaHung` vào `Thanhhien` — 15/12/2026
 
 - **Phạm vi tích hợp (không kéo theo xóa `customer.css`/`customer.js`/`database/*.sql` hay file rác `work/Catalina`/`logs/`)**:
@@ -905,3 +917,9 @@ Chỉnh trực tiếp slide 24 của bản Canva gốc. Giữ danh mục công n
 - Tài khoản ứng dụng `petcare_backend` không có quyền `ALTER TABLE` (đúng thiết kế phân quyền) nên người dùng tự chạy migration bằng SSMS trên DB dùng chung `bunnny.tail1f20d2.ts.net`. Sau khi chạy: gọi lại đúng 2 lệnh đã tái hiện lỗi trước đó qua `sqlcmd`, xác nhận hết lỗi 207; người dùng tự xác thực email thật qua web cho tài khoản bị kẹt trước đó, thành công.
 - Lưu ý khi test đăng ký lại: tài khoản dùng email/SĐT cũ **đã tồn tại** (đăng ký thành công từ trước, chỉ chưa xác thực) — đăng ký lại cùng email/SĐT sẽ báo "đã được sử dụng"; cần vào thẳng `/xac-thuc-email` xác thực hoặc dùng "Gửi lại mã" cho đúng tài khoản đó, không đăng ký mới.
 - Chưa chạy lại toàn bộ Maven test suite sau thay đổi này vì không đụng code Java, chỉ sửa schema DB dùng chung.
+
+## Sửa xung đột CSS selector tại `/home` (4 bước) và `/customer/dat-lich` (4 hình thức đặt lịch) — 16/12/2026
+
+- Trên trang chủ (`/home`), selector `.p4b-step span` trong `src/main/webapp/assets/css/home.css` đè lên `.p4b-num`, khiến 4 ô số `01`–`04` mất `display: inline-flex` và bị đổi từ chữ trắng sang màu xám `#607080` trên nền xanh `#075C45`.
+- Trên trang đặt lịch (`/customer/dat-lich`), selector `.bk-mode-btn span` trong `src/main/webapp/assets/css/customer.css` đè lên `.bk-mode-ico`, khiến 4 ô icon (`Dịch vụ lẻ`, `Nhiều dịch vụ`, `Gói Combo`, `Phòng lưu trú`) mất căn giữa flex (SVG bị lệch góc trên bên trái) và các thẻ chưa chọn bị đổi màu icon sang xám mờ.
+- Đã sửa thành `.p4b-step > div span` (`home.css`), `.bk-mode-btn > span:not(.bk-mode-ico)` và `.bk-mode-btn.active > span:not(.bk-mode-ico)` (`customer.css`), đồng thời nâng `home.css?v=17` ở `src/main/webapp/index.jsp` và `customer.css?v=5` ở `src/main/webapp/customer/datLich.jsp`. Đã chạy `mvn -q war:exploded` thành công (chưa chụp trình duyệt lại trên Tomcat đang chạy).

@@ -79,7 +79,7 @@ public class AdminOperationsServlet extends HttpServlet {
                 if(req.getParameter("id")!=null) {
                     var detail=dao.detail(positiveInt(req.getParameter("id")));
                     if(detail==null) { resp.sendError(404); return; }
-                    req.setAttribute("detail",detail); req.setAttribute("nextStatuses",AdminOperationsPolicy.nextStates((String)detail.get("status")));
+                    req.setAttribute("detail",detail); req.setAttribute("nextStatuses",AdminOperationsPolicy.nextStates((String)detail.get("trang_thai")));
                 }
             }
         } catch(IllegalArgumentException e) { resp.setStatus(400); req.setAttribute("errorMessage",e.getMessage()); }
