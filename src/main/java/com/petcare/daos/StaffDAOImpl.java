@@ -62,6 +62,31 @@ public class StaffDAOImpl implements StaffDAO {
 
     @Override
     public List<Shifts> findUpcomingShifts(LocalDate fromDate, LocalDate toDate) throws SQLException {
+        List<Shifts> shifts = queryUpcomingShifts(fromDate, toDate);
+        if (shifts.isEmpty()) {
+            ensureRollingShiftsBestEffort();
+            shifts = queryUpcomingShifts(fromDate, toDate);
+        }
+        return shifts;
+    }
+
+    private void ensureRollingShiftsBestEffort() {
+        try (Connection conn = DBUtil.getConnection();
+             CallableStatement cs = conn.prepareCall("{call dbo.EnsureRollingStaffShifts(?)}")) {
+            cs.setInt(1, 60);
+            cs.execute();
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                try {
+                    DBUtil.executeLocalNonQuery("EXEC dbo.EnsureRollingStaffShifts @days_ahead = 60;");
+                } catch (SQLException ignored) {
+                    // Best-effort top-up only.
+                }
+            }
+        }
+    }
+
+    private List<Shifts> queryUpcomingShifts(LocalDate fromDate, LocalDate toDate) throws SQLException {
         List<Shifts> shifts = new ArrayList<>();
         String sql = "SELECT sh.ma_ca, sh.ma_nhan_vien, u.ho_ten, sh.ngay_lam_viec, sh.gio_bat_dau, sh.gio_ket_thuc "
                 + "FROM dbo.CaLamViec sh "

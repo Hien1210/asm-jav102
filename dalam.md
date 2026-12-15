@@ -1,5 +1,20 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Merge `origin/Thanhhien` vào `GiaHung` — 16/12/2026
+
+Theo yêu cầu người dùng: "cập nhật code bên nhánh của thanhhien" → chọn hướng lấy code mới nhất từ `Thanhhien` về `GiaHung` (xác nhận merge 106 file, ~13.400 dòng thêm: PayOS, hóa đơn PDF, tìm kiếm lịch hẹn, OTP email, hộp thư thông báo tương tác, CSRF filter, sinh ca trực tự động).
+
+- **Ràng buộc nền tảng đã xác nhận với người dùng**: database thật đã đổi tên tiếng Việt (`TaiKhoan`, `ThuCung`, `DichVu`, `GoiDichVu`, `LichHen`, `ThanhToan`, `ThongBao`, `MaXacThuc`... — xem `database/petcare_rename_tables_vi.sql`/`petcare_rename_columns_vi.sql`). Mọi code/SQL mới từ `Thanhhien` (vốn viết theo tên bảng/cột tiếng Anh cũ) đã được dịch sang tên tiếng Việt khi giải quyết conflict, trừ 2 bảng phụ trợ hoàn toàn mới (`dbo.NotificationStates`, `dbo.UserNotificationPrefs`, theo tiền lệ `BoardingDetails` giữ tên tiếng Anh) nhưng toàn bộ cột bên trong vẫn đặt tên tiếng Việt.
+- **File SQL viết lại hoàn toàn**: `database/petcare_customer_enhancements.sql` — dịch toàn bộ migration hộp thư thông báo (đọc/ghim/xóa, tùy chọn thông báo), sửa/xóa đánh giá (`dbo.Reviews`), sinh ca trực tự động (`EnsureRollingStaffShifts`) sang tên bảng/cột tiếng Việt; giữ nguyên tên stored procedure và tên tham số để không phải sửa thêm Java.
+- **2 lỗi tiềm ẩn phát hiện và sửa khi gỡ conflict** (không phải do lần merge này gây ra, mà là mảnh ghép còn sót từ lần merge trước đó chưa hoàn tất):
+  - `AdminOperationsDAO.invoices()`: SELECT/JOIN-ON/`ResultSet.getXxx` dùng tên cột tiếng Anh cũ trong khi FROM/JOIN đã dùng tên bảng tiếng Việt → lỗi "invalid column name" khi chạy. Viết lại toàn bộ câu SQL và các `rs.getXxx(...)` tương ứng sang tiếng Việt.
+  - `NotificationDAOImpl.findByUser()`: nhánh HEAD gọi `mapRow(rs)` 1 tham số trong khi phương thức thực tế trong file là `mapRow(rs, withState)` 2 tham số → lỗi biên dịch. Đã chuyển sang theo cấu trúc 2 tham số của nhánh Thanhhien, dịch SQL sang tiếng Việt.
+  - `PasswordResetDAOImpl.consumeOtp()`: nhánh HEAD khai báo biến `userId` trùng tên tham số (lỗi biên dịch) và trả về sai kiểu (`Integer` thay vì `boolean` theo interface `PasswordResetDAO`). Giữ lại cách giải quyết của nhánh Thanhhien (`return cs.getBoolean(3)`).
+  - `EmailVerificationDAOImpl`: tương tự, loại bỏ phương thức `consumeToken(String)` là mã thừa/hỏng (gọi `Types.INTEGER` không import, không có trong interface, không nơi nào gọi).
+- **UI**: với các JSP có 2 phiên bản khác biệt lớn (`lichHenDanhSach.jsp`, `thanhToan.jsp`), chọn giữ bản giàu tính năng hơn của Thanhhien (KPI card bấm lọc nhanh, thanh tiến độ vòng đời lịch hẹn, callout nhắc thanh toán/đánh giá) vì phần code servlet đã nạp đủ các thuộc tính cần thiết; với `reports.jsp`/`appointments.jsp`/`hoaDon.jsp`/`profile.jsp` chỉ khác phần đầu trang (loading-skeleton, cache-bust CSS) thì gộp cả hai.
+- `pom.xml`: xoá 2 dependency bị khai báo trùng (`com.itextpdf:itextpdf`, `org.apache.poi:poi-ooxml`) do cả hai nhánh cùng thêm.
+- **Kiểm chứng**: `mvn compile` sạch; `mvn test` 147 test — 144 đạt, 3 lỗi do thiếu cấu hình PayOS cục bộ (`application-local.properties`, môi trường, không phải do merge), 3 bỏ qua (tích hợp).
+
 ## Đổi trang Báo cáo hệ thống sang biểu đồ — 15/12/2026
 
 Theo yêu cầu người dùng: "sửa lại trang Báo cáo hệ thống thành các biểu đồ cho báo cáo". Chỉ đổi cách trình bày, không đổi số liệu/servlet/DAO.
@@ -116,6 +131,130 @@ Người dùng phản hồi muốn biểu đồ cột dọc (column chart) hoặ
   - Xác nhận tiền mặt (ConfirmCounterCash): giao dịch lịch #20/GD #9 (150.000đ) → "Đã ghi nhận thu tiền cho giao dịch #9", chuyển PAID thành công, không còn khoản PENDING nào.
 - **Kết luận: cả 2 lỗi phát hiện từ Test Plan (404 quản lý thú cưng khách hàng, 503 xác nhận tiền mặt) đã được xử lý và xác minh xong hoàn toàn** — gồm cả phần code (`ThuCungServlet.java`, `PaymentDAOImpl.java`, đã sửa 10/12) và phần DB chia sẻ thiếu stored procedure/grant (đã vá 12/12). Không còn việc tồn đọng nào cho 2 lỗi này.
 - Vấn đề #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) **vẫn chưa xử lý** — nằm ngoài phạm vi, chờ yêu cầu riêng.
+## Tích hợp có chọn lọc các tính năng từ `origin/GiaHung` vào `Thanhhien` — 15/12/2026
+
+- **Phạm vi tích hợp (không kéo theo xóa `customer.css`/`customer.js`/`database/*.sql` hay file rác `work/Catalina`/`logs/`)**:
+  1. **Tìm kiếm lịch hẹn & Hóa đơn PDF cho Khách hàng**: thêm `AppointmentSearch.java`, `InvoicePdf.java` (iText `5.5.13.3` trong `pom.xml`), `WEB-INF/includes/appointmentItems.jspf`, `WEB-INF/views/customer/hoaDon.jsp` (kèm `customer.css?v=3`, `loading.css`/`loading.js`), nâng cấp `LichHenKhachHangServlet.java` & `customer/lichHenDanhSach.jsp` (giữ nguyên toàn bộ KPI, PayOS, Botanical Atelier UI).
+  2. **Thống kê nâng cao & Xuất Excel 6 sheet cho Admin**: thêm `ReportInvoice.java`, `ReportExcel.java` (Apache POI `5.2.5` trong `pom.xml`), mở rộng `AdminReport.java`, `AdminOperationsDAO.java` (`invoices`), `AdminOperationsServlet.java` (`previous` period + `?format=xlsx`) và `WEB-INF/views/admin/reports.jsp` (giữ `loading.css`/`loading.js` và `data-no-skeleton`).
+  3. **Bảo vệ CSRF cho Customer & Profile**: thêm `CustomerCsrfFilter.java` (`/customer/*`) và `ProfileCsrfFilter.java` (`/profile`, `/profile/*`, `/ho-so`) hỗ trợ cả field `csrfToken` và header `X-CSRF-Token`, gắn token vào toàn bộ form POST trong 6 JSP `customer/*.jsp`, `profile.jsp`, `assets/js/profile-media-editor.js` và `scripts/smoke-test.ps1`.
+- **Kiểm chứng**:
+  - Thêm `AppointmentSearchTest.java` (3 test), `ExportTest.java` (3 test) và mở rộng `AdminReportTest.java` (4 test).
+  - Cân bằng thẻ JSTL trên 9 JSP đã sửa và `node --check` cho `profile-media-editor.js` đạt 100%.
+  - Biên dịch sạch 121 file nguồn và 26 file test; Maven Surefire `3.5.6`: **144 test (141 pass, 3 integration test opt-in bỏ qua, 0 lỗi)**. Chưa test HTTP thực tế với Tomcat sau lượt tích hợp này; cần Reload Maven Project (nạp `itextpdf`, `poi-ooxml`) và restart Tomcat khi chạy.
+
+## Đồng bộ code từ nhánh `origin/bao` vào `Thanhhien` — 15/12/2026
+
+- **Kết quả kiểm tra các nhánh remote**:
+  - `origin/bao` (mới nhất `2026-12-15 13:35`, 110 commit, gồm cả `origin/PhungBao`): nhánh hoạt động tích cực nhất mà **tương thích kiến trúc** với `Thanhhien` (không xóa `customer.css`/`customer.js`/`ThuCungKhachHangServlet`/`database/*.sql`, không commit thư mục `work/Catalina`).
+  - `origin/GiaHung` (`2026-12-15 12:07`, 82 commit) và `origin/Chitien` (`2026-12-14 15:17`, 111 commit vì đã merge `GiaHung`): **chưa gộp trực tiếp** vì `GiaHung` xóa `customer.css`, `customer.js`, `ThuCungKhachHangServlet.java`, 10 script SQL trong `database/` và commit hàng loạt file sinh tự động `work/Catalina/` + `logs/`.
+- **Đã gộp `origin/bao` vào `Thanhhien`**:
+  - Giữ nguyên toàn bộ phần PayOS QR + đếm ngược 60 giây (`ThanhToanServlet`, `PaymentService`, `PayOSClient`, `PayOSGateway`, `QrCodeUtil`, `thanhToan.jsp`) và phần cải tiến đặt lịch (`datLich.jsp`).
+  - Nhận đầy đủ tính năng từ `origin/bao`: hệ thống Skeleton & Auth Loading (`loading.css`/`loading.js`), nâng cấp Thông báo (`NotificationPrefs`, `ThongBaoServlet`), Đánh giá (`DanhGiaServlet`), Đặt lại mật khẩu 3 bước Email OTP (`DatLaiMatKhauServlet`), `DBUtil` (`TCP_CIRCUIT_BREAKER_MS = 15_000L` + logger), `ConfigUtil` tự dò `application-local.properties`, tài liệu ERD 14 bảng và `database/petcare_customer_enhancements.sql`.
+- **Kiểm chứng sau merge**: Maven `test-compile` (115 file nguồn, 24 file test) + Surefire `3.5.6`: **136 test (133 pass, 3 integration test opt-in bỏ qua, 0 lỗi)**; `node --check` và cân bằng thẻ JSTL trên `datLich.jsp`/`thanhToan.jsp` đạt 100%.
+
+## Hiển thị mã QR PayOS + đếm ngược 60 giây ngay trên giao diện thanh toán — 15/12/2026
+
+- **Lý do mở rộng**: Trang hosted `pay.payos.vn` không hiển thị đồng hồ đếm ngược 60 giây trên UI khi truyền `expiredAt`, khiến người dùng không thấy thời gian còn lại trước khi QR hết hạn.
+- **Thay đổi triển khai**:
+  - `pom.xml`: thêm `com.google.zxing:core:3.5.3` và tạo `QrCodeUtil.java` để render chuỗi `qrCode` VietQR của PayOS thành ảnh PNG nội tuyến (`data:image/png;base64,...`), không cần CDN ngoài.
+  - `PayOSGateway.java` & `PayOSClient.java`: mở rộng `PaymentLinkResult` (giữ constructor 2 tham số tương thích ngược) để trả `qrCode`, `bin`, `accountNumber`, `accountName`, `amount`, `description`, `expiredAt`.
+  - `PaymentService.java`: thêm `createPayOSCheckout(...)` và `pollOnlinePaymentStatus(...)` phục vụ kiểm tra trạng thái không ném ngoại lệ (tự đóng giao dịch `PENDING` thành `FAILED` khi PayOS báo `EXPIRED`/`CANCELLED`/`FAILED`).
+  - `ThanhToanServlet.java` & `customer/thanhToan.jsp`: lưu thông tin QR vào session khi tạo giao dịch Online và hiển thị khung quét QR PayOS ngay trên `/customer/thanh-toan` kèm đồng hồ đếm ngược `60s → 0s`, thanh tiến trình, tự động kiểm tra trạng thái mỗi 3 giây, nút mở trang PayOS dự phòng và trạng thái khóa/tạo mã mới ngay khi hết hạn.
+- **Kiểm thử**:
+  - Thêm `QrCodeUtilTest.java` (2 test) và bổ sung test `pollOnlinePaymentStatus` trong `PaymentServiceTest.java` (11 test).
+  - Node `--check` cho `<script>` trên `thanhToan.jsp` thoát 0; cân bằng thẻ JSTL đạt 100%; Maven (`D:\netbeans\java\maven\bin\mvn.cmd`, Surefire `3.5.6`) đạt **130 test: 127 pass, 3 integration test opt-in bỏ qua, 0 lỗi**. Chưa test giao dịch tiền thật trên PayOS sau sửa đổi; cần reload/redeploy Tomcat (kèm dependency `zxing:core`) để kiểm tra trên trình duyệt.
+
+## Thiết lập timeout 60 giây cho mã QR PayOS — 15/12/2026
+
+- **Cấu hình & SDK**:
+  - Thêm `payos.link.timeout.seconds=60` trong `src/main/resources/application.properties` (có thể ghi đè qua `application-local.properties` hoặc biến môi trường `PAYOS_LINK_TIMEOUT_SECONDS`).
+  - `PayOSClient.java`: bổ sung `resolveLinkTimeoutSeconds()` (mặc định 60 giây) và truyền `.expiredAt(Instant.now().getEpochSecond() + timeoutSeconds)` vào `CreatePaymentLinkRequest` khi tạo liên kết/QR PayOS.
+- **Xử lý khi mã QR hết hạn (`EXPIRED`)**:
+  - `PaymentService.confirmOnlinePayment(...)`: khi gọi PayOS trả về `EXPIRED`, `CANCELLED` hoặc `FAILED`, tự động cập nhật giao dịch `PENDING` trong DB sang `FAILED` để giải phóng lại số dư hóa đơn cho khách tạo giao dịch mới, và trả thông báo tiếng Việt rõ ràng.
+  - `ThanhToanServlet.java` & `customer/thanhToan.jsp`: nhận diện `status=EXPIRED` khi PayOS chuyển về qua `cancelUrl` và hiển thị rõ thời hạn 60 giây của mã QR PayOS trên giao diện.
+- **Kiểm thử**:
+  - Thêm `src/test/java/com/petcare/utils/PayOSClientTest.java` (2 test) và mở rộng `src/test/java/com/petcare/services/PaymentServiceTest.java` (lên 10 test, kiểm tra `EXPIRED`/`CANCELLED`).
+  - Chạy toàn bộ test qua `D:\netbeans\java\maven\bin\mvn.cmd`: 127 test (124 đạt, 3 integration test opt-in bỏ qua, 0 lỗi). Kiểm tra cân bằng thẻ JSTL của `thanhToan.jsp` đạt 100%. Chưa test giao dịch PayOS thật sau chỉnh sửa (chỉ test unit/mock theo quy ước trong `docs/superpowers/specs/2026-12-12-payos-integration-design.md`).
+
+## Cải thiện form đặt lịch khách hàng (`customer/datLich.jsp`) — 15/12/2026
+
+- **Nguyên nhân lỗi đã xác định**:
+  1. Khi có lỗi submit (ví dụ chọn giờ buổi sáng của ngày hôm nay đã qua so với `DateUtil.nowVn()` → `"Thời gian đặt lịch phải ở trong tương lai."`), `datLich.jsp` gán cứng `value="${tomorrowIso}"` và `value="09:00"` nên form tự reset về ngày mai `09:00` khi render lại, gây hiểu nhầm.
+  2. Trigger `TR_Appointments_Integrity` (`database/petcare.sql`) yêu cầu khung giờ đặt dịch vụ phải thỏa **đồng thời** giờ mở cửa (`dbo.BusinessHours`) **và** nằm trọn trong ca trực (`dbo.Shifts`) của đúng nhân viên được chọn (`51009`).
+- **Đã sửa trong `src/main/webapp/customer/datLich.jsp`** (không đổi backend `DatLichServlet` và giữ nguyên contract `<option value="...">` cho `scripts/smoke-test.ps1`):
+  - Giữ lại đầy đủ giá trị người dùng vừa nhập (`petId`, `staffChoice`, `bookingDate`, `bookingTime`, các dòng `multi*`, `comboId`/`comboDate`/`comboTime`/`comboStaff_*`, `roomId`/`checkInDate`/`checkOutDate`, và form thêm thú cưng nhanh `addPet`) khi có `errorMessage`.
+  - Bổ sung hộp gợi ý trực tiếp (`#singleScheduleHint`, `#comboScheduleHint`) kiểm tra giờ tương lai theo múi giờ Việt Nam, giờ mở cửa theo thứ trong tuần và ca trực 7 ngày tới (`upcomingShifts`), kèm nút áp dụng nhanh ca trực gần nhất của nhân viên.
+  - Cho phép bấm trực tiếp vào từng thẻ trong mục **Ca trực sắp tới** ở cột phải để điền nhanh ngày, giờ hợp lệ và tự chọn nhân viên tương ứng.
+- **Kiểm tra**: Cân bằng thẻ JSTL (`c:choose`/`c:when`/`c:otherwise`/`c:if`/`c:forEach`) đạt 100%, `node --check` cho `<script>` thoát 0.
+
+## Bổ sung Loading khung xương (Skeleton) và Loading đăng nhập / đăng ký / OTP — 15/12/2026
+
+- **Tài nguyên dùng chung**:
+  - `src/main/webapp/assets/css/loading.css` (`?v=1`): hiệu ứng shimmer khung xương theo tông xanh ngọc/bạc hà PetCare, thanh tiến trình mảnh đầu trang (`.pc-top-progress`), lớp phủ kính mờ (`.pc-auth-overlay`) kèm vòng xoay có biểu tượng dấu chân chó và spinner trong nút bấm (`.pc-btn-spinner`), hỗ trợ `prefers-reduced-motion`.
+  - `src/main/webapp/assets/js/loading.js` (`?v=1`): tự động kích hoạt khi gửi form `data-auth-loading` (spinner nút bấm, khóa bấm đúp bất đồng bộ bằng `setTimeout(..., 0)` để không làm mất tham số nút `action`, phủ overlay trạng thái), bật skeleton khớp 4 bố cục (`customer`, `profile`, `workspace`, `home`) khi chuyển trang/tải trang, shimmer ảnh đang tải, bỏ qua liên kết ngoài/anchor/CSV (`format=csv` hoặc `data-no-skeleton`), tự reset trên `pageshow` và có timer an toàn.
+- **Phạm vi gắn vào giao diện**:
+  - **Trang xác thực (Auth Loading)**: `login.jsp`, `register.jsp`, `datLaiMatKhau.jsp`, `xacThucEmail.jsp`.
+  - **Trang khách hàng, hồ sơ & công khai (Skeleton Loading)**: 6 trang `/customer/*` (`datLich.jsp`, `lichHenDanhSach.jsp`, `quanLyThuCung.jsp`, `thanhToan.jsp`, `danhGia.jsp`, `thongBao.jsp`), `profile.jsp`, `index.jsp`, `services.jsp`, `branches.jsp`.
+  - **Khu vực Admin & Nhân viên (Skeleton Loading)**: `admin/quanLiTaiKhoan.jsp`, `WEB-INF/views/admin/appointments.jsp`, `catalog.jsp`, `reports.jsp` (gắn `data-no-skeleton` cho nút Xuất CSV) và 4 trang `WEB-INF/views/staff/*.jsp`.
+- **Kiểm chứng**:
+  - `node --check src/main/webapp/assets/js/loading.js`: **PASS**.
+  - Kiểm tra cân bằng thẻ JSTL/HTML và nhúng `loading.css`/`loading.js` trên tất cả **22 JSP**: **22/22 PASS**.
+  - Kiểm thử HTTP trên SmartTomcat (`/java` context): tất cả trang công khai, xác thực, admin, staff, customer, profile và asset `loading.css`/`loading.js` đều trả **HTTP 200** với đầy đủ marker loading.
+
+## Sửa lỗi kẹt fallback DB cục bộ 10 phút khiến không đăng nhập được `admin.web@petcare.vn` — 15/12/2026
+
+- **Nguyên nhân gốc**: `DBUtil.TCP_CIRCUIT_BREAKER_MS` đặt `10 * 60_000L` (10 phút) và không có log/retry. Khi SmartTomcat mới khởi động lúc `12:58:45`, một sự cố chập chờn TCP/Tailscale thoáng qua tới `bunnny.tail1f20d2.ts.net:1433` đã kích hoạt circuit breaker trong suốt 10 phút (`12:58:45` → `13:08:45`), ép mọi truy vấn rơi sang `localhost\SQLEXPRESS`. Vì DB cục bộ chỉ có `admin@petcare.vn` mà chưa có `admin.web@petcare.vn`, thao tác đăng nhập `admin.web@petcare.vn` / `Admin@123` bị báo sai thông tin trong khoảng thời gian đó (hết 10 phút thì tự đăng nhập lại được).
+- **Đã xử lý**:
+  - `src/main/java/com/petcare/utils/DBUtil.java`: giảm `TCP_CIRCUIT_BREAKER_MS` từ `10 phút` xuống `15 giây` (`15_000L`), thêm 1 lần thử lại sau `300 ms` khi lỗi kết nối thoáng qua trước khi mở circuit breaker, và ghi log `WARNING` (đã ẩn thông tin đăng nhập) khi chuyển mạch.
+  - Đồng bộ tài khoản test `admin.web@petcare.vn` (mật khẩu `Admin@123`, role `ADMIN`, `is_active = 1`) vào `localhost\SQLEXPRESS` (`PetCare`) để vẫn đăng nhập được ngay cả khi mất kết nối DB từ xa.
+- **Kiểm chứng**:
+  - Biên dịch `DBUtil.java` sạch (`--release 17`); toàn bộ JUnit 5 đạt **122/122 PASS** (3 test tích hợp QA bỏ qua).
+  - Xác thực `admin.web@petcare.vn` / `Admin@123` thành công trên cả DB từ xa (`user_id=13`), DB cục bộ (`user_id=8`) và HTTP `POST http://localhost:8080/login` trả về `302 -> /admin/tai-khoan`.
+
+## Tách cấu hình thật sang `application-local.properties` và kiểm tra kết nối DB từ xa — 15/12/2026
+
+- Đã chuyển toàn bộ cấu hình DB SQL Server, Gmail SMTP và khóa cục bộ từ `src/main/resources/application.properties` sang `application-local.properties` ở thư mục gốc dự án (đã xác nhận thuộc `.gitignore`, không bị commit/đóng gói WAR).
+- Đã khôi phục `src/main/resources/application.properties` và `target/classes/application.properties` về template an toàn (`CHANGE_ME`).
+- Đã kiểm chứng tự động nhận cấu hình qua `ConfigUtil`:
+  - `MailUtil.isConfigured() = true` (sẵn sàng gửi OTP qua Gmail SMTP).
+  - `CloudinaryUtil.isConfigured() = false` (chưa cấu hình `cloudinary.url`).
+  - `DBUtil.getConnection()` kết nối thành công tới database `PetCare` trên `bunnny.tail1f20d2.ts.net:1433` (`Users = 24`, đã có `UserTokens`, view `EmailVerificationTokens`/`PasswordResetTokens` và đủ 4 thủ tục OTP).
+
+## Sửa lỗi Circuit Breaker khi đăng nhập, hoàn thiện trang Reset mật khẩu Email OTP 3 bước và đầy đủ chức năng Khách hàng — 15/12/2026
+
+- **Sửa lỗi `Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`**:
+  - **Nguyên nhân**: Khi chưa có `application-local.properties`, `DBUtil.getConnection()` vẫn thử kết nối TCP tới `localhost:1433` bằng thông số mẫu `CHANGE_ME` và kích hoạt circuit breaker 10 phút; đồng thời `EmailVerificationDAOImpl` và `PasswordResetDAOImpl` chưa có tầng fallback `localhost\SQLEXPRESS` khi chạy cục bộ, và database `PetCare` cục bộ chưa chạy 3 script OTP (`petcare_password_reset.sql`, `petcare_email_verification.sql`, `petcare_email_otp.sql`).
+  - **Đã xử lý**:
+    - `DBUtil.getConnection()` từ chối ngay khi `db.username`/`db.password` còn giá trị mẫu `CHANGE_ME` hoặc rỗng (trả `SQLState=08S01` để chuyển thẳng sang local SQL fallback mà không chờ timeout hay khóa circuit breaker).
+    - Bổ sung local SQL fallback (`DBUtil.isConnectionFailure`) cho toàn bộ `EmailVerificationDAOImpl` và `PasswordResetDAOImpl`, giữ fail-open trong `hasPendingVerification` nếu bảng chưa tồn tại.
+    - Cập nhật `MailUtil.isConfigured()` và kiểm tra `CHANGE_ME` trong `MailUtil.send(...)` để báo rõ khi chưa cấu hình Gmail SMTP trong `application-local.properties`.
+    - Áp dụng 3 migration OTP lên SQL Server cục bộ (`localhost\SQLEXPRESS`, DB `PetCare`): đã tạo đủ `dbo.EmailVerificationTokens`, `dbo.PasswordResetTokens` (kèm cột `failed_attempts`) và 4 stored procedure OTP.
+- **Trang Reset mật khẩu riêng 3 bước qua Email OTP (`/reset-mat-khau`, `/dat-lai-mat-khau`, `/doi-mat-khau`)**:
+  - `AuthService`: bổ sung `requestPasswordResetByEmail`, `verifyPasswordResetOtp`, `completeVerifiedPasswordReset` (giữ nguyên các hàm cũ để tương thích test).
+  - `DatLaiMatKhauServlet` + `QuenMatKhauServlet` + `datLaiMatKhau.jsp` + `login.css?v=3`: chuyển sang luồng 3 bước có thanh tiến trình rõ ràng: **Bước 1** nhập Email (nếu đang đăng nhập thì tự điền và kiểm tra khớp email tài khoản) → **Bước 2** hệ thống gửi mã OTP 6 chữ số về Gmail và người dùng nhập OTP (hỗ trợ gửi lại mã, đổi email) → **Bước 3** sau khi xác thực OTP hợp lệ mới mở form đặt mật khẩu mới (kèm thước đo độ mạnh và kiểm tra khớp).
+  - Cập nhật `profile.jsp` (nút **"Reset mật khẩu"** dẫn sang `/reset-mat-khau?step=email`), `login.jsp` (link **"Quên mật khẩu?"** trỏ tới `/reset-mat-khau?step=email`) và nâng cấp giao diện `xacThucEmail.jsp`.
+  - Nâng cấp `EmailTemplateUtil.buildOtpHtml(...)` đồng bộ nhận diện PetCare nhưng giữ nguyên thẻ OTP để không phá vỡ regex trong `AuthServiceTest`.
+- **Hoàn thiện toàn bộ chức năng Khách hàng (`CUSTOMER`)**:
+  - **Đánh giá (`/customer/danh-gia`)**: bổ sung chỉnh sửa đánh giá (`dbo.UpdateCustomerReview`) qua modal `<dialog>` + fallback `<details>` và xóa đánh giá (`dbo.DeleteCustomerReview`) trong `ReviewDAO`/`ReviewDAOImpl`, `ReviewService`, `DanhGiaServlet`, `danhGia.jsp`, `customer.js?v=4`.
+  - **Thông báo (`/customer/thong-bao`)**: nối `dbo.NotificationStates` và `dbo.UserNotificationPrefs` (`NotificationPrefs`, `NotificationDAO`/`NotificationDAOImpl`, `NotificationService`, `ThongBaoServlet`, `thongBao.jsp`, `customer.css?v=4`) hỗ trợ lọc Chưa đọc/Đã ghim, đánh dấu đã đọc/chưa đọc, đánh dấu tất cả đã đọc, ghim/bỏ ghim, xóa/dọn đã đọc và lưu cài đặt nhận thông báo.
+  - **Đặt lịch (`/customer/dat-lich`)**: bổ sung tự động gọi `dbo.EnsureRollingStaffShifts` trong `StaffDAOImpl.findUpcomingShifts` khi danh sách ca sắp tới trống.
+  - Tạo script tổng hợp idempotent `database/petcare_customer_enhancements.sql`.
+- **Kiểm chứng**:
+  - Biên dịch sạch 112 file `src/main/java` và 22 file `src/test/java` (`javac --release 17`).
+  - JUnit 5 suite: **122/122 PASS** (3 test tích hợp QA opt-in bỏ qua theo điều kiện môi trường).
+  - Xác minh trực tiếp trên `localhost\SQLEXPRESS` (`PetCare`): tra cứu `baotgty00311@gmail.com` + `hasPendingVerification` + `AuthService.authenticate` không còn lỗi circuit breaker; thử tạo/tiêu thụ/chống dùng lại OTP trên `PasswordResetTokens` (đã dọn sạch token thử nghiệm); kiểm tra đọc thông báo/cài đặt, đánh giá và ca trực sắp tới.
+  - Kiểm tra cân bằng thẻ JSTL/HTML trên 7 JSP đã sửa và cú pháp JS (`node --check assets/js/customer.js`) đều đạt.
+- **Lưu ý vận hành**: Để Gmail SMTP gửi mã OTP thật ra hộp thư người dùng, cần tạo file `application-local.properties` ở thư mục gốc dự án với `mail.smtp.username`, `mail.smtp.password` (Google App Password) và `mail.smtp.from` thật, đồng thời restart/redeploy SmartTomcat để nạp class mới trong `target/classes`.
+
+## Khôi phục tự dò `application-local.properties` trong `ConfigUtil` sau khi pull `d1c40ed` — 10/12/2026
+
+- **Nguyên nhân**: Sau khi pull nhánh mới `d1c40ed`, `ConfigUtil.java` quay về bản chỉ tìm `application-local.properties` theo thư mục làm việc hiện tại (`user.dir`). Khi chạy SmartTomcat từ IntelliJ không đặt `-Dpetcare.config`, ứng dụng rơi về `application.properties` (`localhost:1433`, `CHANGE_ME`) và kích hoạt circuit breaker (`Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`).
+- **Đã xử lý**: Khôi phục hàm `resolveExternalPath(...)` trong `ConfigUtil.java` (tự động dò `application-local.properties` ngược tối đa 12 cấp từ `CodeSource` vì `WebappClassLoader` của Tomcat 10.1 trả về URL tới tận file `WEB-INF/classes/com/petcare/utils/ConfigUtil.class`, sâu 9 cấp so với thư mục gốc dự án), khai báo tường minh `<directory>target</directory>` / `<outputDirectory>target/classes</outputDirectory>` trong `pom.xml`, biên dịch lại `target/classes` và xác nhận `bunnny.tail1f20d2.ts.net:1433` đang online (`TcpTestSucceeded = True`).
+
+## Xử lý lỗi cache Maven `angus-mail:2.0.3` — 28/11/2026
+
+- Kiểm tra lỗi `Cannot resolve org.eclipse.angus:angus-mail:2.0.3` khi Sync Maven trong IntelliJ: `pom.xml` hợp lệ, nguyên nhân do tải `angus-mail-2.0.3.jar` bị `Read timed out` tới `repo.maven.apache.org:443`, để lại file cache lỗi `C:\Users\ADMIN\.m2\repository\org\eclipse\angus\angus-mail\2.0.3\angus-mail-2.0.3.jar.lastUpdated`.
+- Đã xóa file `angus-mail-2.0.3.jar.lastUpdated` để IntelliJ/Maven có thể tải lại `angus-mail-2.0.3.jar` khi bấm Reload All Maven Projects.
 
 ## Thống kê CRUD toàn hệ thống — 26/11/2026
 
@@ -667,6 +806,51 @@ Tiếp theo tính năng quên mật khẩu ở trên — theo yêu cầu ngườ
 - workspace-dialog.js + workspace.css chuyển 5 form danh mục Admin, thêm/sửa/reset tài khoản và thêm thú cưng quầy thành native dialog; có X/Escape/backdrop, focus và giữ nội dung nhập.
 - Form/token/action/name không clone hoặc đổi; tự mở đúng editor khi sửa hoặc báo lỗi. Không lưu mật khẩu vào context khôi phục lỗi.
 - Kiểm tra browser 10 trường hợp 5 danh mục tại 320/1440px đạt; đã thử popup tài khoản, pet390px, tự mở khi lỗi và escape dữ liệu. Node syntax/build WAR/git diff check đạt. Chi tiết: docs/WORKSPACE_FORM_POPUPS.md.
+## Chuyển xác thực email và quên mật khẩu sang OTP — 08/12/2026
+
+- Theo yêu cầu mới, cả hai email giờ gửi mã OTP 6 chữ số để nhập trên web, không gửi liên kết chứa token. Xác thực email hiệu lực 24 giờ; đặt lại mật khẩu hiệu lực 15 phút. OTP băm SHA-256 theo mục đích và user ID trước khi lưu; mỗi mã chỉ dùng một lần.
+- Migration `database/petcare_email_otp.sql` thêm bộ đếm số lần sai và hai procedure tiêu thụ mã: sau 5 lần sai phải yêu cầu mã mới; gửi lại tối thiểu cách nhau 60 giây. Đăng nhập tiếp tục bị chặn khi mã xác thực email chưa dùng, kể cả khi mã đã hết hạn, để người dùng yêu cầu gửi lại. Email là bắt buộc khi đăng ký.
+- Đã thêm form nhập OTP tại `/xac-thuc-email` và `/dat-lai-mat-khau`, nút gửi lại mã xác thực, và thông báo chung khi yêu cầu đặt lại mật khẩu. `mvn package` thành công: 119 test, 0 lỗi, 3 test tích hợp bỏ qua; SQL script qua bước parse-only trên SQL Server cục bộ. Chưa chạy migration trên database dùng chung, chưa gửi Gmail thật hoặc kiểm thử HTTP với DB thật; phải chạy migration bằng db_owner trước khi deploy mã mới.
+
+## Kiểm tra commit các nhánh ngày 12/12/2026
+
+- Đã cập nhật các nhánh remote bằng `git fetch --prune origin` và đối chiếu ngày commit theo múi giờ `+07:00` trong khoảng 00:00–24:00 ngày 12/12/2026. Chỉ `origin/GiaHung` có hai commit: `4499142` lúc 10:23 và `3206c04` lúc 11:17; `Chitien`, `PhungBao`, `Thanhhien`, `bao`, `hung`, `main` không có commit mang ngày này tại thời điểm kiểm tra.
+- Thay đổi nguồn đáng chú ý trên `GiaHung`: thêm `ThuCungServlet` cho `/customer/thu-cung`, sửa cách gọi `ConfirmCounterCash` trong `PaymentDAOImpl`, thêm `CustomerCsrfFilter` và token cho các form POST khu khách hàng; bổ sung `docs/TEST_PLAN.md` và ghi chép kết quả kiểm thử trong `dalam.md`.
+- Hai commit cũng đưa vào `conf/Catalina/localhost/ROOT.xml` với đường dẫn JAR theo máy cá nhân, log Tomcat và nhiều Java JSP sinh tự động dưới `work/`; đây là tệp cấu hình/runtime cần rà riêng nếu tích hợp. `Thanhhien` hiện có `ThuCungKhachHangServlet` cùng URL `/customer/thu-cung`, nên phải xử lý trùng mapping khi merge `GiaHung`.
+- Lần này chỉ kiểm tra lịch sử và diff Git; chưa merge nhánh, chưa tự chạy test hoặc xác minh lại các kết quả HTTP/DB được ghi trong tài liệu của `GiaHung`.
+
+## Trạng thái thanh toán Online — kiểm tra mã nguồn 12/12/2026
+
+- Nhánh `Thanhhien` có trang `/customer/thanh-toan`, lưu giao dịch `ONLINE`/`CASH`, theo dõi trạng thái `PENDING`/`PAID`/`FAILED` và lịch sử qua `PaymentService`, `PaymentDAOImpl`, `dbo.RecordPayment`, `dbo.SetPaymentStatus`.
+- Chưa tích hợp cổng thanh toán thực (VNPay/MoMo/ZaloPay/...): mã `PC-ONL-*` do ứng dụng tự sinh; không có yêu cầu tạo giao dịch tới nhà cung cấp hoặc callback/webhook xác minh thanh toán. Khách có thể tự bấm xác nhận, và tùy chọn xác nhận Online ngay trong một bước đang được chọn mặc định trên giao diện. Vì vậy `PAID` ở luồng này không chứng minh tiền đã được chuyển.
+- Giao diện hiển thị thông tin chuyển khoản **mô phỏng**. Đây là kết luận từ mã nguồn nhánh hiện tại; chưa kiểm thử giao dịch thật hoặc trạng thái triển khai trên server.
+
+## Chuẩn bị tích hợp payOS — 12/12/2026
+
+- Đã kiểm tra `application-local.properties` ngày 12/12/2026: ba khóa `payos.client.id`, `payos.api.key`, `payos.checksum.key` đều có giá trị và file đang bị `.gitignore` loại khỏi Git. Chưa xác thực khóa với API payOS và **chưa viết logic payOS**. Giá trị thật phải tiếp tục nằm ngoài Git, không đặt trong `application.properties` đóng gói vào WAR.
+- Luồng dự kiến: tạo giao dịch `ONLINE` ở trạng thái `PENDING`, gọi payOS tạo payment link, chuyển khách tới trang thanh toán; nhận kết quả để hiển thị qua `returnUrl`/`cancelUrl`, xác minh webhook và đối chiếu mã đơn, số tiền trước khi cập nhật `PAID`/`FAILED`. Cần loại bỏ cách khách tự xác nhận `PAID` trong luồng payOS hiện tại.
+- Tài liệu tham khảo: https://payos.vn/docs/ và https://payos.vn/docs/sdks/back-end/java/ . Chưa chọn phiên bản SDK hay áp dụng thay đổi DB/mã nguồn.
+
+## Kiểm tra DB trước khi tích hợp payOS — 12/12/2026
+
+- Chỉ đọc schema của `database/petcare.sql` và metadata của DB dùng chung `PetCare` trên `Bunnny\\SQLEXPRESS` qua `sqlcmd` với cấu hình hiện tại. Kết nối JDBC qua `DBUtil` bị timeout hai lần; `sqlcmd` kết nối và truy vấn thành công. Không chạy migration, không tạo/sửa dữ liệu.
+- DB có `dbo.Payments` với `payment_id`, `appointment_id`, `amount`, `method`, `status`, `transaction_ref`, `paid_at`, `payment_key`, `payment_type`, `original_payment_id`; có `dbo.RecordPayment`, `dbo.SetPaymentStatus`, unique index `UX_Payments_TransactionRef` và trigger `TR_Payments_Integrity` đang bật.
+- Không thấy bảng/thủ tục/cột có tên PayOS, Webhook, `order_code`, `payment_link` hay `checkout_url` trong metadata mà tài khoản DB hiện tại nhìn thấy. Schema nguồn cũng chưa có các phần này. Vì vậy DB mới có nền tảng thanh toán chung, chưa có lưu trữ/đối soát riêng cho PayOS.
+- Dữ liệu hiện có: `ONLINE/PAID` 8 giao dịch (5 dùng mã ứng dụng `PC-ONL-*`, 3 mã khác); `CASH/PAID` 9 và `CASH/PENDING` 1. Không được mặc định xem các giao dịch `ONLINE/PAID` cũ là đã qua PayOS khi tích hợp.
+
+## Kiểm tra lại tích hợp PayOS — 15/12/2026
+
+- Nhánh `Thanhhien` tại commit `deb1912` đã có dependency `vn.payos:payos-java:2.0.1`, `PayOSClient` đọc ba khóa cấu hình và gọi API tạo link/lấy trạng thái; `PaymentService` chỉ chốt `PAID` sau khi PayOS trả trạng thái `PAID`. Hai file `ThanhToanServlet.java` và `customer/thanhToan.jsp` đang sửa nhưng chưa commit: tạo link rồi chuyển khách sang PayOS, xử lý URL quay về và có nút kiểm tra lại trạng thái; đã bỏ UI xác nhận giả lập tức thì.
+- Chưa có endpoint webhook; thiết kế trong `docs/superpowers/specs/2026-12-12-payos-integration-design.md` chọn URL quay về và nút kiểm tra thủ công vì web chạy local. Chưa kiểm thử luồng HTTP/DB/PayOS thật, chưa xác minh khóa với API, và chưa xác nhận mã mới đã được deploy trên Tomcat.
+- Đã chạy `PaymentServiceTest` bằng Maven đi kèm IntelliJ: 9 test, 0 lỗi, 0 bỏ qua. Các test PayOS dùng gateway giả lập; không phát sinh giao dịch thật.
+- Rủi ro còn thấy khi đọc mã: thao tác hủy chỉ đổi giao dịch nội bộ sang `FAILED`, không hủy link bên PayOS; nếu link còn hiệu lực và khách thanh toán sau đó, hệ thống không thể chốt lại giao dịch này bằng luồng hiện tại. Cần xử lý trước khi coi tích hợp là hoàn chỉnh.
+- Luồng thử PayOS hiện tại là luồng khách hàng `CUSTOMER` tại `/customer/thanh-toan`: chọn lịch hẹn còn nợ, chọn `ONLINE`, chuyển sang checkout PayOS, quay lại cùng route để ứng dụng kiểm tra trạng thái qua API; có nút kiểm tra lại cho giao dịch `PENDING`. Chưa chạy thử thanh toán thật. PayOS không có sandbox riêng theo tài liệu kiểm tra ngày 15/12/2026.
+
+## Sửa lỗi kết nối DB khi đăng ký — 15/12/2026
+
+- Log `Login failed for user 'DESKTOP-41Q7NMN\\ADMIN'` xuất hiện tại `DBUtil.queryLocalSql` sau khi JDBC tới DB Tailscale thất bại. Đây là lỗi fallback `localhost\\SQLEXPRESS` dùng Windows Authentication, không phải thông tin đăng nhập của DB chung. Tomcat đang chạy có `-Dpetcare.config` trỏ đúng `application-local.properties`; file cấu hình chứa DB đích `bunnny.tail1f20d2.ts.net:1433` và user/password SQL.
+- Kiểm tra chỉ đọc: `sqlcmd` đăng nhập DB chung thành công và đọc được 23 tài khoản; Java mở được cổng TCP; `DatabaseConnectionTest` trước sửa thất bại với SQLState `08S01`, rồi fallback local lỗi 4060. Một phép thử JDBC riêng với tùy chọn kết nối khác cũng thành công.
+- Đã đổi `DBUtil` từ `loginTimeout=10` thành `30` giây, `socketTimeout=15000` thành `30000` ms và thời gian circuit breaker từ 10 phút xuống 30 giây. Maven `compile` thành công; chạy lại `DatabaseConnectionTest` qua chính `DBUtil` đã kết nối JDBC tới `Bunnny\\SQLEXPRESS`/`PetCare` và đọc được 23 tài khoản. Chưa gửi form đăng ký thật hoặc email OTP. Cần khởi động lại SmartTomcat để tiến trình đang chạy nhận class mới.
 
 ## Slide bảo vệ PetCare theo tiêu chí của giảng viên — 08/12/2026
 
@@ -1071,3 +1255,20 @@ Bổ sung 56 lịch vào `database/petcare_sample_data.sql`, nâng tổng khi c�
 - Theo yêu cầu người dùng "kiểm tra xem có cần sửa code nào không vì database đã thay đổi", đã tự grep độc lập toàn bộ `src/main/java` (không dựa vào ghi chú mục trên) tìm `rs.get*(...)` và `dbo.<Tên bảng cũ>` theo 14 bảng tiếng Anh cũ: không còn chỗ nào đọc cột hoặc gọi bảng bằng tên tiếng Anh cũ. Các chỗ còn thấy `dbo.Reviews` trong `AppointmentDAOImpl`/`ReviewDAOImpl` là view tương thích có thật trong `petcare.sql` (dòng ~2195, `CREATE VIEW dbo.Reviews AS ...`), không phải sót tên bảng. Xác nhận lại kết luận mục trên vẫn đúng: **không cần sửa code nào thêm**.
 - ⚠️ Phát hiện khi kiểm tra `git status`: toàn bộ `database/.gitkeep`, `database/petcare.sql`, `database/petcare_operations_sample_data.sql`, `database/petcare_operations_scenarios.sql`, `database/petcare_rename_columns_vi.sql`, `database/petcare_rename_tables_vi.sql`, `database/petcare_sample_data.sql`, `database/petcare_upgrade_vi.sql` đang ở trạng thái **staged để xóa** (đã `git add` sau khi xóa khỏi thư mục, chưa commit) — không rõ do ai/phiên nào làm, không phải do lượt kiểm tra này. Việc này **mâu thuẫn** với `PROJECT_STRUCTURE.md` (mục "database", dòng 123-132) vẫn mô tả các file này là script cài đặt/migration chính thức đang dùng, và với chính mục ghi chú phía trên (`fd8980f`) coi các file này là một phần đã hoàn thành của migration.
 - Đã hỏi người dùng; người dùng xác nhận **giữ lại, không xóa**. Đã `git restore --staged database/` rồi `git restore database/` để khôi phục nguyên 7 file (`petcare.sql`, `petcare_operations_sample_data.sql`, `petcare_operations_scenarios.sql`, `petcare_rename_columns_vi.sql`, `petcare_rename_tables_vi.sql`, `petcare_sample_data.sql`, `petcare_upgrade_vi.sql`) về đúng nội dung ở commit `fd8980f`; `database/.gitkeep` không khôi phục lại (file rỗng, không cần thiết vì thư mục đã có nội dung). `git status` sau khi khôi phục chỉ còn `dalam.md` modified (ghi chú này), không còn gì khác uncommitted.
+## Sửa rủi ro "Hủy online không hủy link PayOS" — 15/12/2026
+
+- Rủi ro đã ghi ở mục "Kiểm tra lại tích hợp PayOS — 15/12/2026": `cancelPendingPayment` trước đây chỉ đổi trạng thái nội bộ sang `FAILED`, không gọi PayOS hủy link/QR đã tạo — nếu khách bấm Hủy đúng lúc link còn hiệu lực (60 giây) thì vẫn có thể bị quét/trả tiền sau đó mà hệ thống không đối soát lại được.
+- Đã thêm `cancel(long orderCode)` vào `PayOSGateway` (không throws, best-effort — theo đúng mẫu `CloudinaryUtil.deleteByUrl`) và triển khai trong `PayOSClient` gọi `payOS.paymentRequests().cancel(orderCode)` của SDK `vn.payos:payos-java:2.0.1`, nuốt lỗi + log SLF4J nếu PayOS từ chối (link đã PAID/đã hết hạn/mất mạng...) — không chặn việc khách hủy phía ứng dụng.
+- `PaymentService.cancelPendingPayment` gọi `payOSGateway.cancel(paymentId)` trước khi đổi `FAILED` nội bộ, chỉ khi `method == ONLINE` (CASH không có link PayOS nên bỏ qua); có thêm lớp bọc `try/catch` ở tầng service để chắc chắn lỗi gateway không bao giờ chặn việc hủy cục bộ.
+- 3 test mới trong `PaymentServiceTest` (TDD, theo đúng kiểu mock `Proxy` sẵn có của `PayOSGateway`/`PaymentDAO`): gọi `cancel` đúng mã khi hủy ONLINE, bỏ qua khi hủy CASH, và vẫn hủy cục bộ thành công khi `cancel` ném lỗi. `mvn test`: 147 test, 0 lỗi, 3 tích hợp bỏ qua.
+- Chưa test bằng tiền thật cho đúng nhánh "hủy giữa chừng rồi quét QR cũ" (rủi ro thấp sau khi đã sửa, do PayOS tự chặn link đã bị hủy phía họ) — chỉ xác minh qua test giả lập.
+
+## Sửa lỗi OTP xác thực email/đặt lại mật khẩu bị gãy sau migration 14 bảng — 15/12/2026
+
+- Người dùng báo lỗi "Không thể xử lý lúc này. Vui lòng thử lại sau." khi nhập đúng mã OTP ở `/xac-thuc-email`. Dùng quy trình debug có hệ thống (đọc code → tái hiện lỗi thật trên DB dùng chung qua `sqlcmd` → xác nhận nguyên nhân) thay vì đoán.
+- Nguyên nhân gốc: migration `petcare_14_tables.sql` (10/12/2026) gộp `EmailVerificationTokens`/`PasswordResetTokens` thành view trên `UserTokens`, nhưng bảng mới và 2 view không có cột `failed_attempts` — trong khi `ConsumeEmailVerificationOtp`/`ConsumePasswordResetOtp` (từ `petcare_email_otp.sql`) vẫn đọc/ghi cột này. Gọi thử trực tiếp 2 procedure trên DB dùng chung tái hiện đúng lỗi SQL 207 `Invalid column name 'failed_attempts'` — xảy ra với **mọi** mã OTP, không phân biệt đúng/sai, nên ảnh hưởng toàn bộ người dùng đăng ký từ sau 10/12, cả luồng xác thực email lẫn quên mật khẩu.
+- Xác nhận riêng: bước tạo tài khoản (`AuthService.registerCustomer`) ghi `Users` và gửi OTP **trước, độc lập** với bước nhập OTP — nên tài khoản test trước đó của người dùng vẫn được tạo thành công bình thường, chỉ riêng bước xác thực bị lỗi. Không phải dữ liệu rác.
+- Đã thêm `database/petcare_usertokens_failed_attempts.sql` (idempotent): thêm cột `failed_attempts INT NOT NULL DEFAULT 0` vào `UserTokens`, `CREATE OR ALTER` lại 2 view để lộ cột này ra. Không đổi 2 procedure (vốn đã đúng từ đầu, lỗi nằm ở schema).
+- Tài khoản ứng dụng `petcare_backend` không có quyền `ALTER TABLE` (đúng thiết kế phân quyền) nên người dùng tự chạy migration bằng SSMS trên DB dùng chung `bunnny.tail1f20d2.ts.net`. Sau khi chạy: gọi lại đúng 2 lệnh đã tái hiện lỗi trước đó qua `sqlcmd`, xác nhận hết lỗi 207; người dùng tự xác thực email thật qua web cho tài khoản bị kẹt trước đó, thành công.
+- Lưu ý khi test đăng ký lại: tài khoản dùng email/SĐT cũ **đã tồn tại** (đăng ký thành công từ trước, chỉ chưa xác thực) — đăng ký lại cùng email/SĐT sẽ báo "đã được sử dụng"; cần vào thẳng `/xac-thuc-email` xác thực hoặc dùng "Gửi lại mã" cho đúng tài khoản đó, không đăng ký mới.
+- Chưa chạy lại toàn bộ Maven test suite sau thay đổi này vì không đụng code Java, chỉ sửa schema DB dùng chung.

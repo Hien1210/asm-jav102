@@ -48,6 +48,86 @@ public class ReviewDAOImpl implements ReviewDAO {
     }
 
     @Override
+    public void updateReview(int reviewId, int customerId, int rating, String comment) throws SQLException {
+        String cleanComment = (comment == null || comment.isBlank()) ? null : comment.trim();
+        try (Connection conn = DBUtil.getConnection()) {
+            try (CallableStatement stmt = conn.prepareCall("{call dbo.UpdateCustomerReview(?,?,?,?)}")) {
+                stmt.setInt(1, reviewId);
+                stmt.setInt(2, customerId);
+                stmt.setByte(3, (byte) rating);
+                if (cleanComment != null) {
+                    stmt.setString(4, cleanComment);
+                } else {
+                    stmt.setNull(4, Types.NVARCHAR);
+                }
+                stmt.execute();
+            } catch (SQLException procErr) {
+                if (procErr.getErrorCode() != 2812 && procErr.getErrorCode() != 229) {
+                    throw procErr;
+                }
+                String sql = "UPDATE dbo.Reviews SET rating = ?, comment = ? WHERE review_id = ? AND customer_id = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setByte(1, (byte) rating);
+                    if (cleanComment != null) {
+                        ps.setString(2, cleanComment);
+                    } else {
+                        ps.setNull(2, Types.NVARCHAR);
+                    }
+                    ps.setInt(3, reviewId);
+                    ps.setInt(4, customerId);
+                    if (ps.executeUpdate() == 0) {
+                        throw new SQLException("Review does not exist or does not belong to this customer.", "S0000", 51072);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                DBUtil.executeLocalNonQuery(
+                        "EXEC dbo.UpdateCustomerReview @review_id = @p0, @customer_id = @p1, "
+                                + "@rating = @p2, @comment = @p3;",
+                        DBUtil.localIntParam(reviewId),
+                        DBUtil.localIntParam(customerId),
+                        DBUtil.localIntParam(rating),
+                        DBUtil.localStringParam(cleanComment));
+                return;
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public void deleteReview(int reviewId, int customerId) throws SQLException {
+        try (Connection conn = DBUtil.getConnection()) {
+            try (CallableStatement stmt = conn.prepareCall("{call dbo.DeleteCustomerReview(?,?)}")) {
+                stmt.setInt(1, reviewId);
+                stmt.setInt(2, customerId);
+                stmt.execute();
+            } catch (SQLException procErr) {
+                if (procErr.getErrorCode() != 2812 && procErr.getErrorCode() != 229) {
+                    throw procErr;
+                }
+                String sql = "DELETE FROM dbo.Reviews WHERE review_id = ? AND customer_id = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setInt(1, reviewId);
+                    ps.setInt(2, customerId);
+                    if (ps.executeUpdate() == 0) {
+                        throw new SQLException("Review does not exist or does not belong to this customer.", "S0000", 51072);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                DBUtil.executeLocalNonQuery(
+                        "EXEC dbo.DeleteCustomerReview @review_id = @p0, @customer_id = @p1;",
+                        DBUtil.localIntParam(reviewId),
+                        DBUtil.localIntParam(customerId));
+                return;
+            }
+            throw e;
+        }
+    }
+
+    @Override
     public List<Reviews> findByCustomer(int customerId) throws SQLException {
         List<Reviews> list = new ArrayList<>();
         String sql = "SELECT r.ma_danh_gia, r.ma_lich_hen, r.ma_khach_hang, r.diem_danh_gia, r.nhan_xet, r.ngay_tao, "

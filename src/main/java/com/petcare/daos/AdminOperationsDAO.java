@@ -66,29 +66,29 @@ public class AdminOperationsDAO {
     }
     public List<ReportInvoice> invoices(Range range) throws SQLException {
         String sql = """
-                SELECT a.appointment_id, a.created_at, a.status, a.total_amount, a.adjustment_amount,
-                       u.full_name, p.name pet, a.combo_price_at_booking, co.name combo_name,
-                       s.name service_name, l.price_at_booking, l.line_status, staff.full_name staff_name,
-                       r.room_code, r.room_type, b.daily_rate_at_booking,
-                       DATEDIFF(day,b.check_in_date,b.check_out_date) nights,
+                SELECT a.ma_lich_hen, a.ngay_tao, a.trang_thai, a.tong_tien, a.tien_dieu_chinh,
+                       u.ho_ten, p.ten pet, a.gia_goi_khi_dat, co.ten combo_name,
+                       s.ten service_name, l.gia_khi_dat, l.trang_thai_chi_tiet, staff.ho_ten staff_name,
+                       r.ky_hieu_phong, r.loai_phong, b.gia_moi_ngay_khi_dat,
+                       DATEDIFF(day,b.ngay_nhan_phong,b.ngay_tra_phong) nights,
                        ISNULL(pay.paid,0) paid, ISNULL(pay.pending,0) pending, ISNULL(pay.refunded,0) refunded
                 FROM dbo.LichHen a
-                JOIN dbo.TaiKhoan u ON u.user_id=a.customer_id
-                JOIN dbo.ThuCung p ON p.pet_id=a.pet_id
-                LEFT JOIN dbo.GoiDichVu co ON co.combo_id=a.combo_id
-                LEFT JOIN dbo.ChiTietLichHen l ON l.appointment_id=a.appointment_id
-                LEFT JOIN dbo.DichVu s ON s.service_id=l.service_id
-                LEFT JOIN dbo.TaiKhoan staff ON staff.user_id=l.staff_id
-                LEFT JOIN dbo.BoardingDetails b ON b.appointment_id=a.appointment_id
-                LEFT JOIN dbo.PhongLuuTru r ON r.room_id=b.room_id
+                JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=a.ma_khach_hang
+                JOIN dbo.ThuCung p ON p.ma_thu_cung=a.ma_thu_cung
+                LEFT JOIN dbo.GoiDichVu co ON co.ma_goi_dich_vu=a.ma_goi_dich_vu
+                LEFT JOIN dbo.ChiTietLichHen l ON l.ma_lich_hen=a.ma_lich_hen
+                LEFT JOIN dbo.DichVu s ON s.ma_dich_vu=l.ma_dich_vu
+                LEFT JOIN dbo.TaiKhoan staff ON staff.ma_tai_khoan=l.ma_nhan_vien
+                LEFT JOIN dbo.BoardingDetails b ON b.ma_lich_hen=a.ma_lich_hen
+                LEFT JOIN dbo.PhongLuuTru r ON r.ma_phong=b.ma_phong
                 OUTER APPLY (
-                    SELECT SUM(CASE WHEN payment_type='CHARGE' AND status='PAID' THEN amount END) paid,
-                           SUM(CASE WHEN payment_type='CHARGE' AND status='PENDING' THEN amount END) pending,
-                           SUM(CASE WHEN payment_type='REFUND' AND status='PAID' THEN amount END) refunded
-                    FROM dbo.ThanhToan WHERE appointment_id=a.appointment_id
+                    SELECT SUM(CASE WHEN loai_thanh_toan='CHARGE' AND trang_thai='PAID' THEN so_tien END) paid,
+                           SUM(CASE WHEN loai_thanh_toan='CHARGE' AND trang_thai='PENDING' THEN so_tien END) pending,
+                           SUM(CASE WHEN loai_thanh_toan='REFUND' AND trang_thai='PAID' THEN so_tien END) refunded
+                    FROM dbo.ThanhToan WHERE ma_lich_hen=a.ma_lich_hen
                 ) pay
-                WHERE a.created_at>=? AND a.created_at<? AND a.status<>'DRAFT'
-                ORDER BY a.created_at, a.appointment_id, l.scheduled_start, l.service_id
+                WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai<>'DRAFT'
+                ORDER BY a.ngay_tao, a.ma_lich_hen, l.bat_dau_du_kien, l.ma_dich_vu
                 """;
         List<ReportInvoice> invoices = new ArrayList<>();
         try (Connection c = DBUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {

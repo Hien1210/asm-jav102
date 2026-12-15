@@ -30,6 +30,10 @@ out/
 application-local.properties
 /application.properties
 
+# Tomcat runtime logs and compiled JSP work directory
+logs/
+work/
+
 # Local database truststores
 certs/*.p12
 certs/*.jks
@@ -42,6 +46,9 @@ certs/*.jks
 
 # Smart Tomcat plugin runtime configs
 .smarttomcat/
+
+# Superpowers plan execution scratch workspace (ledgers, task briefs)
+.superpowers/
 
 # Eclipse
 .project

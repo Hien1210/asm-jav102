@@ -9,8 +9,9 @@
     <title>Quản lý tài khoản | PetCare</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261215c">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="workspace" data-skeleton-entry>
 <c:set var="adminPage" value="tai-khoan"/>
 <c:set var="adminTitle" value="Tài khoản"/>
 <c:set var="activeAccounts" value="0"/>
@@ -154,5 +155,6 @@
     </main>
 <%@ include file="/WEB-INF/views/admin/shell-end.jspf" %>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

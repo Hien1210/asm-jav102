@@ -10,10 +10,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 @WebServlet(name = "RegisterServlet", urlPatterns = {"/register", "/dang-ky"})
 public class RegisterServlet extends HttpServlet {
 
+    private static final Logger LOGGER = Logger.getLogger(RegisterServlet.class.getName());
     private final AuthService authService = new AuthService();
 
     @Override
@@ -65,21 +68,17 @@ public class RegisterServlet extends HttpServlet {
         }
 
         try {
-            Users createdUser = authService.registerCustomer(
-                    fullName, phone, email, password, verifyPageBaseUrl(request));
+            Users createdUser = authService.registerCustomer(fullName, phone, email, password);
 
             HttpSession session = request.getSession(true);
-            session.setAttribute("successMessage",
-                    "Đăng ký tài khoản thành công! Vui lòng kiểm tra email (kể cả mục Spam) "
-                    + "và bấm vào liên kết xác thực trước khi đăng nhập.");
-            session.setAttribute("registeredIdentifier",
-                    !email.isEmpty() ? createdUser.getEmail() : createdUser.getPhone());
+            session.setAttribute("otpIdentifier", createdUser.getEmail());
 
-            response.sendRedirect(request.getContextPath() + "/login");
+            response.sendRedirect(request.getContextPath() + "/xac-thuc-email");
         } catch (IllegalArgumentException e) {
             request.setAttribute("errorMessage", e.getMessage());
             request.getRequestDispatcher("/register.jsp").forward(request, response);
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.", e);
             if (e.getErrorCode() == 229) {
                 request.setAttribute("errorMessage",
                         "Tài khoản SQL 'petcare_backend' chưa được cấp quyền SELECT/INSERT trên bảng dbo.TaiKhoan. "
@@ -87,16 +86,10 @@ public class RegisterServlet extends HttpServlet {
             } else if (e.getErrorCode() == 2627 || e.getErrorCode() == 2601) {
                 request.setAttribute("errorMessage", "Email hoặc số điện thoại này đã được đăng ký.");
             } else {
-                request.setAttribute("errorMessage", "Lỗi kết nối cơ sở dữ liệu SQL Server: " + e.getMessage());
+                request.setAttribute("errorMessage", "Không thể hoàn tất đăng ký lúc này. Vui lòng thử lại sau.");
             }
             request.getRequestDispatcher("/register.jsp").forward(request, response);
         }
     }
 
-    private static String verifyPageBaseUrl(HttpServletRequest request) {
-        int port = request.getServerPort();
-        String portPart = (port == 80 || port == 443) ? "" : ":" + port;
-        return request.getScheme() + "://" + request.getServerName() + portPart
-                + request.getContextPath() + "/xac-thuc-email";
-    }
 }

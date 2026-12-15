@@ -7,9 +7,10 @@ import com.petcare.utils.DateUtil;
 import com.petcare.models.Notifications;
 import com.petcare.models.Users;
 import com.petcare.services.AppointmentSearch;
-import com.petcare.services.InvoicePdf;
 import com.petcare.services.BookingService;
+import com.petcare.services.InvoicePdf;
 import com.petcare.services.NotificationService;
+import com.petcare.utils.DateUtil;
 import com.petcare.utils.SessionUtil;
 import com.petcare.websocket.NotificationEndpoint;
 import jakarta.servlet.ServletException;
@@ -52,6 +53,7 @@ public class LichHenKhachHangServlet extends HttpServlet {
         request.setAttribute("activeCustomerNav", "appointments");
         request.setAttribute("statusFilter", statusFilter);
         request.setAttribute("typeFilter", typeFilter);
+        request.setAttribute("highlightId", trimOrDefault(request.getParameter("highlight"), ""));
 
         try {
             List<Appointments> allAppointments = bookingService.listCustomerAppointments(customerId, "ALL", "ALL");
@@ -59,6 +61,9 @@ public class LichHenKhachHangServlet extends HttpServlet {
             int activeCount = 0;
             int completedCount = 0;
             int cancelledCount = 0;
+            int unpaidCount = 0;
+            int reviewableCount = 0;
+            java.math.BigDecimal totalUnpaid = java.math.BigDecimal.ZERO;
             for (Appointments appt : allAppointments) {
                 String st = appt.getStatus();
                 if (Appointments.STATUS_PENDING.equals(st) || Appointments.STATUS_CONFIRMED.equals(st)
@@ -69,11 +74,21 @@ public class LichHenKhachHangServlet extends HttpServlet {
                 } else if (Appointments.STATUS_CANCELLED.equals(st) || Appointments.STATUS_NO_SHOW.equals(st)) {
                     cancelledCount++;
                 }
+                if (appt.isPayable()) {
+                    unpaidCount++;
+                    totalUnpaid = totalUnpaid.add(appt.getRemainingAmount());
+                }
+                if (appt.isReviewable()) {
+                    reviewableCount++;
+                }
             }
             request.setAttribute("totalCount", totalCount);
             request.setAttribute("activeCount", activeCount);
             request.setAttribute("completedCount", completedCount);
             request.setAttribute("cancelledCount", cancelledCount);
+            request.setAttribute("unpaidCount", unpaidCount);
+            request.setAttribute("formattedTotalUnpaid", com.petcare.utils.DateUtil.formatVnd(totalUnpaid));
+            request.setAttribute("reviewableCount", reviewableCount);
 
             AppointmentSearch search = AppointmentSearch.parse(statusFilter, typeFilter,
                     trimOrDefault(request.getParameter("q"), ""),

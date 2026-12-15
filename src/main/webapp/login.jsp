@@ -14,8 +14,9 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
         rel="stylesheet" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=9" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=2" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/home.css?v=16" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
 <body>
@@ -89,7 +90,11 @@
                 </div>
             </c:if>
 
-            <form action="${pageContext.request.contextPath}/login" method="post" class="login-form">
+            <form action="${pageContext.request.contextPath}/login" method="post" class="login-form"
+                  data-auth-loading
+                  data-loading-title="Đang đăng nhập..."
+                  data-loading-sub="Hệ thống đang kiểm tra thông tin tài khoản PetCare của bạn."
+                  data-loading-btn="Đang đăng nhập...">
                 <div class="form-group">
                     <div class="form-label-row">
                         <label for="identifier" class="form-label">Số điện thoại hoặc Email <span
@@ -112,7 +117,7 @@
                 <div class="form-group">
                     <div class="form-label-row">
                         <label for="password" class="form-label">Mật khẩu tài khoản <span class="req">*</span></label>
-                        <a href="${pageContext.request.contextPath}/quen-mat-khau" class="forgot-link">Quên mật khẩu?</a>
+                        <a href="${pageContext.request.contextPath}/reset-mat-khau?step=email" class="forgot-link">Quên mật khẩu?</a>
                     </div>
                     <div class="input-wrapper">
                         <span class="input-icon-left">
@@ -158,6 +163,11 @@
                     </svg>
                 </button>
             </form>
+
+            <div class="register-prompt">
+                Đã đăng ký nhưng chưa xác thực email?
+                <a href="${pageContext.request.contextPath}/xac-thuc-email">Nhập mã OTP</a>
+            </div>
 
             <div class="login-divider"></div>
 
@@ -247,6 +257,7 @@
     </footer>
 
     <script src="${pageContext.request.contextPath}/assets/js/pw-toggle.js?v=1"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1"></script>
 </body>
 
 </html>

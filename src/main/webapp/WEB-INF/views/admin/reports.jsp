@@ -3,18 +3,11 @@
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <fmt:setLocale value="vi_VN"/><c:set var="adminPage" value="bao-cao"/><c:set var="adminTitle" value="Báo cáo hệ thống"/>
-<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Báo cáo hệ thống | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261215c"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
-</head><body>
+<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Báo cáo hệ thống | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261215c"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
+</head><body data-skeleton-variant="workspace" data-skeleton-entry>
 <%@ include file="shell-start.jspf" %>
 <main id="main-content">
-    <div class="page-heading"><div><p class="eyebrow">TỔNG QUAN HOẠT ĐỘNG</p><h1>Báo cáo hệ thống</h1><p class="sub">Theo dõi lịch hẹn và dòng tiền đã xác nhận theo kỳ.</p></div><c:if test="${not empty report}"><div style="display:flex;gap:8px;flex-wrap:wrap">
-        <c:url var="excelUrl" value="/admin/bao-cao">
-            <c:param name="from" value="${fromDate}"/>
-            <c:param name="to" value="${toDate}"/>
-            <c:param name="format" value="xlsx"/>
-        </c:url>
-        <a class="button" href="${fn:escapeXml(excelUrl)}">Xuất Excel</a>
-        <c:url var="csvUrl" value="/admin/bao-cao"><c:param name="from" value="${fromDate}"/><c:param name="to" value="${toDate}"/><c:param name="format" value="csv"/></c:url><a class="button" href="${fn:escapeXml(csvUrl)}">Xuất CSV</a></div></c:if></div>
+    <div class="page-heading"><div><p class="eyebrow">TỔNG QUAN HOẠT ĐỘNG</p><h1>Báo cáo hệ thống</h1><p class="sub">Theo dõi lịch hẹn và dòng tiền đã xác nhận theo kỳ.</p></div><c:if test="${not empty report}"><div style="display:flex;gap:8px;flex-wrap:wrap"><c:url var="excelUrl" value="/admin/bao-cao"><c:param name="from" value="${fromDate}"/><c:param name="to" value="${toDate}"/><c:param name="format" value="xlsx"/></c:url><a class="button" data-no-skeleton href="${fn:escapeXml(excelUrl)}">Xuất Excel</a><c:url var="csvUrl" value="/admin/bao-cao"><c:param name="from" value="${fromDate}"/><c:param name="to" value="${toDate}"/><c:param name="format" value="csv"/></c:url><a class="button" data-no-skeleton href="${fn:escapeXml(csvUrl)}">Xuất CSV</a></div></c:if></div>
     <c:if test="${not empty errorMessage}"><p class="alert error" role="alert"><c:out value="${errorMessage}"/></p></c:if>
     <section class="card"><div class="card-body"><%@ include file="operations-filters.jspf" %><p class="form-hint">Số lịch/khách/thú cưng mới theo ngày tạo. Thu và hoàn tiền theo ngày xác nhận thanh toán, gồm trọn ngày cuối kỳ. Tối đa 366 ngày.</p></div></section>
     <c:if test="${not empty report}">
@@ -24,7 +17,7 @@
             <div class="overview-card secondary-card"><div><small>Thực thu = thu − hoàn</small><strong><fmt:formatNumber value="${report.net}" maxFractionDigits="2"/> đ</strong></div></div>
             <div class="overview-card"><div><small>Lịch tạo trong kỳ</small><strong>${report.appointments}</strong></div></div>
         </div>
-        <p class="report-caption">Có ${report.completed} lịch đã hoàn thành trong số lịch tạo kỳ này. Chỉ tính giao dịch đã xác nhận.</p>
+        <p class="report-caption">Trong số lịch tạo kỳ này: <strong>${report.completed}</strong> lịch hoàn thành · <strong>${report.customers}</strong> khách hàng mới · <strong>${report.pets}</strong> hồ sơ thú cưng mới. Giao dịch chờ xác nhận/thất bại không tính vào tiền đã thu.</p>
         <section class="card">
             <div class="card-heading"><h2>Thống kê nâng cao</h2>
                 <span class="section-description">${fn:length(report.days)} ngày · Tỷ lệ tính trên ${report.published} lịch không phải bản nháp</span>
@@ -167,4 +160,5 @@
     </c:if>
 </main><%@ include file="shell-end.jspf" %>
 <script src="${pageContext.request.contextPath}/assets/js/report-charts.js?v=20261215b" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body></html>

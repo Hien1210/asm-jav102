@@ -4,8 +4,8 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <fmt:setLocale value="vi_VN"/>
 <c:set var="adminPage" value="lich-hen"/><c:set var="adminTitle" value="Lịch hẹn"/>
-<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quản lý lịch hẹn | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261215c"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
-</head><body>
+<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quản lý lịch hẹn | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261215c"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
+</head><body data-skeleton-variant="workspace" data-skeleton-entry>
 <%@ include file="shell-start.jspf" %>
 <main id="main-content">
     <div class="page-heading"><div><p class="eyebrow">VẬN HÀNH HỆ THỐNG</p><h1>Lịch hẹn</h1><p class="sub">Theo dõi lịch chăm sóc và lưu trú trên toàn hệ thống.</p></div><a class="button" href="${pageContext.request.contextPath}/staff/dat-lich-tai-quay">＋ Tạo lịch tại quầy</a></div>
@@ -47,4 +47,4 @@
             <div class="table-scroll"><table><thead><tr><th scope="col">Mã</th><th scope="col">Loại</th><th scope="col">Phương thức</th><th scope="col">Số tiền</th><th scope="col">Trạng thái</th><th scope="col">Xác nhận lúc</th></tr></thead><tbody><c:forEach var="payment" items="${detail.payments}"><tr><td>#${payment.ma_thanh_toan}</td><td>${payment.loai_thanh_toan == 'REFUND' ? 'Hoàn tiền' : 'Thu tiền'}</td><td>${payment.phuong_thuc == 'CASH' ? 'Tiền mặt' : 'Trực tuyến'}</td><td><fmt:formatNumber value="${payment.so_tien}" maxFractionDigits="2"/> đ</td><td>${payment.trang_thai == 'PAID' ? 'Đã xác nhận' : payment.trang_thai == 'PENDING' ? 'Chờ xác nhận' : 'Thất bại'}</td><td><fmt:formatDate value="${payment.thanh_toan_luc}" pattern="HH:mm dd/MM/yyyy"/></td></tr></c:forEach><c:if test="${empty detail.payments}"><tr><td class="empty-state" colspan="6">Chưa có giao dịch.</td></tr></c:if></tbody></table></div>
         </section>
     </c:if>
-</main><%@ include file="shell-end.jspf" %></body></html>
+</main><%@ include file="shell-end.jspf" %><script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script></body></html>

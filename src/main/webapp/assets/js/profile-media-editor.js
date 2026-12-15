@@ -713,6 +713,7 @@
 
                 fetch(mediaEndpoint, {
                     method: "POST",
+                    headers: { "X-CSRF-Token": csrfToken },
                     body: fd,
                     credentials: "same-origin"
                 })
@@ -754,6 +755,7 @@
 
             fetch(mediaEndpoint, {
                 method: "POST",
+                headers: { "X-CSRF-Token": csrfToken },
                 body: fd,
                 credentials: "same-origin"
             })

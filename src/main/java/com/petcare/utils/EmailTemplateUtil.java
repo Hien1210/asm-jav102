@@ -8,6 +8,57 @@ public final class EmailTemplateUtil {
 
     private EmailTemplateUtil() { }
 
+    public static String buildVerificationOtpHtml(String recipientName, String otp, int validHours) {
+        return buildOtpHtml(recipientName, otp, "Xác thực email PetCare",
+                "Nhập mã này trên trang xác thực email để hoàn tất đăng ký.",
+                validHours + " giờ");
+    }
+
+    public static String buildPasswordResetOtpHtml(String recipientName, String otp, int validMinutes) {
+        return buildOtpHtml(recipientName, otp, "Đặt lại mật khẩu PetCare",
+                "Nhập mã này cùng mật khẩu mới trên trang đặt lại mật khẩu.",
+                validMinutes + " phút");
+    }
+
+    private static String buildOtpHtml(String recipientName, String otp, String heading,
+                                       String instruction, String validFor) {
+        String name = escapeHtml(recipientName == null || recipientName.isBlank() ? "Quý khách" : recipientName.trim());
+        return "<!DOCTYPE html>\n"
+                + "<html lang=\"vi\">\n"
+                + "<head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" /></head>\n"
+                + "<body style=\"margin:0;padding:32px 12px;background:#F1FBF7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#102235;\">\n"
+                + "  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n"
+                + "    <tr><td align=\"center\">\n"
+                + "      <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width:580px;background:#FFFFFF;border:1px solid #C5ECE0;border-radius:18px;overflow:hidden;box-shadow:0 10px 28px rgba(7,92,69,0.08);\">\n"
+                + "        <tr>\n"
+                + "          <td align=\"center\" style=\"background:linear-gradient(135deg,#075C45 0%,#008F68 100%);background-color:#075C45;padding:30px 24px 24px;text-align:center;\">\n"
+                + "            <h1 style=\"margin:0 0 4px;font-size:24px;font-weight:800;color:#FFFFFF;\">🐾 PetCare</h1>\n"
+                + "            <div style=\"font-size:12px;font-weight:600;color:#D9F7EC;letter-spacing:1.2px;text-transform:uppercase;\">Pet Spa &amp; Grooming Lounge</div>\n"
+                + "          </td>\n"
+                + "        </tr>\n"
+                + "        <tr>\n"
+                + "          <td style=\"padding:32px 28px;\">\n"
+                + "            <h2 style=\"margin:0 0 12px;font-size:20px;color:#102235;\">" + escapeHtml(heading) + "</h2>\n"
+                + "            <p style=\"margin:0 0 12px;font-size:15px;\">Xin chào <strong style=\"color:#075C45;\">" + name + "</strong>,</p>\n"
+                + "            <p style=\"margin:0 0 20px;font-size:14px;line-height:1.6;color:#475569;\">" + escapeHtml(instruction) + "</p>\n"
+                + "            <div style=\"background:#F1FBF7;border:1.5px dashed #008F68;border-radius:14px;padding:18px 16px;text-align:center;margin:0 0 20px;\">\n"
+                + "              <div style=\"font-size:11px;font-weight:700;color:#075C45;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;\">MÃ XÁC THỰC OTP</div>\n"
+                + "              <p style=\"font-size:32px;font-weight:bold;letter-spacing:8px;color:#075C45\">"
+                + escapeHtml(otp)
+                + "</p>\n"
+                + "            </div>\n"
+                + "            <p style=\"margin:0 0 14px;font-size:13.5px;line-height:1.6;color:#475569;\">Mã có hiệu lực trong <strong>" + escapeHtml(validFor)
+                + "</strong> và chỉ dùng một lần. Sau 5 lần nhập sai, hãy yêu cầu mã mới.</p>\n"
+                + "            <p style=\"margin:0;font-size:13px;color:#64748B;border-top:1px dashed #E2ECE8;padding-top:14px;\">Nếu bạn không yêu cầu mã này, hãy bỏ qua email. Mật khẩu hiện tại của bạn vẫn an toàn.</p>\n"
+                + "          </td>\n"
+                + "        </tr>\n"
+                + "      </table>\n"
+                + "    </td></tr>\n"
+                + "  </table>\n"
+                + "</body>\n"
+                + "</html>";
+    }
+
     /**
      * Builds the HTML email body for account registration email verification.
      *

@@ -11,7 +11,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=2" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
     <style>
         .invoice {max-width: 920px; margin: 24px auto}
         .invoice h2 {font-size: 18px; margin: 24px 0 12px}
@@ -26,13 +27,13 @@
         }
     </style>
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main invoice">
         <div class="pc-btn-group invoice-actions">
             <a class="pc-btn pc-btn-outline" href="${pageContext.request.contextPath}/customer/lich-hen">← Lịch hẹn của tôi</a>
-            <a class="pc-btn pc-btn-outline" href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}&amp;format=pdf">Tải PDF</a>
+            <a class="pc-btn pc-btn-outline" data-no-skeleton href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}&amp;format=pdf">Tải PDF</a>
             <button class="pc-btn pc-btn-outline" type="button" onclick="window.print()">In hóa đơn</button>
             <c:if test="${appt.payable}">
                 <a class="pc-btn pc-btn-primary" href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${appt.appointmentId}">Thanh toán</a>
@@ -86,5 +87,6 @@
         </article>
     </main>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

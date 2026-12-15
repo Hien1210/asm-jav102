@@ -19,4 +19,10 @@ public interface ReviewDAO {
 
     /** Latest public customer reviews (for homepage display). */
     List<Reviews> findRecentPublicReviews(int limit) throws SQLException;
+
+    /** Updates an existing review owned by customerId via dbo.UpdateCustomerReview. */
+    void updateReview(int reviewId, int customerId, int rating, String comment) throws SQLException;
+
+    /** Deletes an existing review owned by customerId via dbo.DeleteCustomerReview. */
+    void deleteReview(int reviewId, int customerId) throws SQLException;
 }

@@ -10,8 +10,9 @@
     <title>Đặt lịch tại quầy | PetCare</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff.css?v=figma-20261128">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body>
+<body data-skeleton-variant="workspace" data-skeleton-entry>
     <c:set var="staffPage" value="counter"/>
     <%@ include file="/WEB-INF/includes/staffHeader.jspf" %>
     <main id="staff-main">
@@ -138,5 +139,6 @@
     </main>
     <script src="${pageContext.request.contextPath}/assets/js/staff.js?v=figma-20261128" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/workspace-dialog.js?v=1" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

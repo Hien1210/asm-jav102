@@ -5,10 +5,8 @@ import com.petcare.utils.DBUtil;
 import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.LocalDateTime;
 
 public class PasswordResetDAOImpl implements PasswordResetDAO {
@@ -47,51 +45,38 @@ public class PasswordResetDAOImpl implements PasswordResetDAO {
                     conn.setAutoCommit(true);
                 }
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                DBUtil.executeLocalNonQuery(
+                        "EXEC dbo.CreatePasswordResetToken @user_id = @p0, @token_hash = @p1, @expires_at = @p2;",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash),
+                        DBUtil.localLocalDateTimeParam(expiresAt));
+                return;
+            }
+            throw e;
         }
     }
 
     @Override
-    public Integer consumeToken(String tokenHash) throws SQLException {
+    public boolean consumeOtp(int userId, String tokenHash) throws SQLException {
         try (Connection conn = DBUtil.getConnection()) {
-            try (CallableStatement cs = conn.prepareCall("{call dbo.ConsumePasswordResetToken(?, ?)}")) {
-                cs.setString(1, tokenHash);
-                cs.registerOutParameter(2, Types.INTEGER);
+            try (CallableStatement cs = conn.prepareCall("{call dbo.ConsumePasswordResetOtp(?, ?, ?)}")) {
+                cs.setInt(1, userId);
+                cs.setString(2, tokenHash);
+                cs.registerOutParameter(3, java.sql.Types.BIT);
                 cs.execute();
-                int userId = cs.getInt(2);
-                return cs.wasNull() ? null : userId;
-            } catch (SQLException procErr) {
-                if (procErr.getErrorCode() != 2812 && procErr.getErrorCode() != 229) {
-                    throw procErr;
-                }
-                conn.setAutoCommit(false);
-                try {
-                    Integer userId = null;
-                    try (PreparedStatement select = conn.prepareStatement(
-                            "SELECT ma_tai_khoan FROM dbo.PasswordResetTokens WITH (UPDLOCK, HOLDLOCK) "
-                            + "WHERE ma_xac_thuc_bam = ? AND su_dung_luc IS NULL AND het_han_luc > SYSDATETIME()")) {
-                        select.setString(1, tokenHash);
-                        try (ResultSet rs = select.executeQuery()) {
-                            if (rs.next()) {
-                                userId = rs.getInt("ma_tai_khoan");
-                            }
-                        }
-                    }
-                    if (userId != null) {
-                        try (PreparedStatement update = conn.prepareStatement(
-                                "UPDATE dbo.PasswordResetTokens SET su_dung_luc = SYSDATETIME() WHERE ma_xac_thuc_bam = ?")) {
-                            update.setString(1, tokenHash);
-                            update.executeUpdate();
-                        }
-                    }
-                    conn.commit();
-                    return userId;
-                } catch (SQLException e) {
-                    conn.rollback();
-                    throw e;
-                } finally {
-                    conn.setAutoCommit(true);
-                }
+                return cs.getBoolean(3);
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                return DBUtil.executeLocalScalarInt(
+                        "DECLARE @m BIT = 0; EXEC dbo.ConsumePasswordResetOtp @user_id = @p0, @token_hash = @p1, "
+                                + "@matched = @m OUTPUT; SELECT CAST(@m AS INT);",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash)) == 1;
+            }
+            throw e;
         }
     }
 }
