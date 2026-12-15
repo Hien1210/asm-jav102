@@ -1,5 +1,17 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Thử chạy migration `petcare_customer_enhancements.sql` lên DB dùng chung — 16/12/2026
+
+Theo yêu cầu người dùng: "Có, chạy migration lên DB dùng chung đi".
+
+- Chạy bằng `sqlcmd -S bunnny.tail1f20d2.ts.net,1433 -d PetCare -U petcare_backend ... -i database/petcare_customer_enhancements.sql` (thông tin lấy từ `application-local.properties`) → **thất bại**: `Msg 262, Level 14 ... CREATE TABLE permission denied in database 'PetCare'`.
+- Đúng với tiền lệ đã ghi nhận nhiều lần trong file này (`petcare_password_reset.sql`, `petcare_email_verification.sql`...): tài khoản ứng dụng `petcare_backend` không có quyền DDL (`CREATE TABLE`/`CREATE PROCEDURE`) trên DB dùng chung — chỉ có quyền `EXECUTE`/`SELECT` qua các procedure đã cấp sẵn.
+- **Chưa tự thử tài khoản khác hay xin thêm quyền** — theo đúng nguyên tắc đã áp dụng xuyên suốt dự án. **Việc cần làm (cần người có quyền `db_owner`/`sysadmin` trên `bunnny.tail1f20d2.ts.net`):** tự đăng nhập SSMS hoặc chạy:
+  ```
+  sqlcmd -S "bunnny.tail1f20d2.ts.net,1433" -d PetCare -U <tai_khoan_db_owner> -P "<mat_khau>" -N -C -b -f 65001 -i database\petcare_customer_enhancements.sql
+  ```
+  Sau khi chạy xong, xác minh qua UI: đăng nhập khách `hungpgty00316@gmail.com`, vào `/customer/thong-bao`, bấm "Đánh dấu đã đọc"/"Ghim" không còn báo lỗi `Could not find stored procedure`.
+
 ## Kiểm thử hồi quy sau merge `origin/Thanhhien` — 16/12/2026
 
 Theo yêu cầu người dùng: "thực hiện kiểm thử hồi quy" sau khi merge `origin/Thanhhien` vào `GiaHung` (commit `eea3a14`).
