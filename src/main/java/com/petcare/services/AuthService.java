@@ -287,6 +287,96 @@ public class AuthService {
         }
     }
 
+    /**
+     * Step 1 of the dedicated 3-step password reset flow: validates email, optionally enforces
+     * match against the logged-in user, stores an OTP hash, and sends the email via SMTP.
+     */
+    public void requestPasswordResetByEmail(String email, Integer loggedInUserId) throws SQLException {
+        String cleanEmail = ValidationUtil.normalizeEmail(email);
+        if (cleanEmail.isEmpty() || !ValidationUtil.isValidEmail(cleanEmail)) {
+            throw new IllegalArgumentException("Vui lòng nhập địa chỉ email hợp lệ.");
+        }
+
+        if (loggedInUserId != null) {
+            Users current = accountDAO.findById(loggedInUserId);
+            if (current == null || !current.isActive()) {
+                throw new IllegalArgumentException("Tài khoản không còn hoạt động.");
+            }
+            String registeredEmail = ValidationUtil.normalizeEmail(current.getEmail());
+            if (!cleanEmail.equalsIgnoreCase(registeredEmail)) {
+                throw new IllegalArgumentException(
+                        "Email nhập vào không khớp với email đăng ký của tài khoản đang đăng nhập.");
+            }
+        }
+
+        Users user = accountDAO.findByEmail(cleanEmail);
+        if (user == null || !user.isActive() || user.getEmail() == null || user.getEmail().isBlank()) {
+            return;
+        }
+
+        String otp = generateOtp();
+        try {
+            passwordResetDAO.createToken(user.getUserId(), otpHash("reset", user.getUserId(), otp),
+                    LocalDateTime.now().plusMinutes(RESET_TOKEN_VALID_MINUTES));
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 51072) {
+                throw new IllegalArgumentException("Bạn vừa yêu cầu mã OTP. Vui lòng đợi 60 giây trước khi gửi lại.");
+            }
+            throw e;
+        }
+
+        try {
+            mailSender.send(user.getEmail(), "PetCare - Mã OTP đặt lại mật khẩu",
+                    EmailTemplateUtil.buildPasswordResetOtpHtml(user.getFullName(), otp, RESET_TOKEN_VALID_MINUTES));
+        } catch (Exception mailError) {
+            LOGGER.log(Level.WARNING, "Không gửi được OTP đặt lại mật khẩu qua SMTP.", mailError);
+            String msg = mailError.getMessage();
+            if (msg != null && msg.contains("Chưa cấu hình Gmail SMTP")) {
+                throw new IllegalStateException(
+                        "Hệ thống chưa cấu hình Gmail SMTP trong application-local.properties nên chưa thể gửi mã OTP tới email. "
+                                + "Vui lòng cấu hình mail.smtp.username và mail.smtp.password.");
+            }
+            throw new IllegalStateException(
+                    "Không thể gửi email chứa mã OTP lúc này. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.");
+        }
+    }
+
+    /**
+     * Step 2 of the dedicated 3-step password reset flow: verifies and consumes the 6-digit OTP
+     * before revealing the new password form.
+     */
+    public Users verifyPasswordResetOtp(String email, String otp) throws SQLException {
+        String cleanOtp = otp == null ? "" : otp.trim();
+        if (email == null || email.isBlank() || !isValidOtp(cleanOtp)) {
+            throw new IllegalArgumentException(
+                    "Mã OTP không chính xác, đã hết hạn (15 phút) hoặc đã nhập sai quá 5 lần. Vui lòng kiểm tra lại hoặc yêu cầu mã mới.");
+        }
+        Users user = accountDAO.findByIdentifier(email.trim());
+        if (user == null || !user.isActive() || !passwordResetDAO.consumeOtp(
+                user.getUserId(), otpHash("reset", user.getUserId(), cleanOtp))) {
+            throw new IllegalArgumentException(
+                    "Mã OTP không chính xác, đã hết hạn (15 phút) hoặc đã nhập sai quá 5 lần. Vui lòng kiểm tra lại hoặc yêu cầu mã mới.");
+        }
+        return user;
+    }
+
+    /**
+     * Step 3 of the dedicated 3-step password reset flow: updates the password for the user
+     * whose OTP was already verified in the current session.
+     */
+    public void completeVerifiedPasswordReset(int userId, String newPassword) throws SQLException {
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new IllegalArgumentException("Mật khẩu mới phải có tối thiểu 8 ký tự.");
+        }
+        Users user = accountDAO.findById(userId);
+        if (user == null || !user.isActive()) {
+            throw new IllegalArgumentException("Tài khoản không tồn tại hoặc đã bị khóa.");
+        }
+        if (!accountDAO.updatePassword(userId, hashPassword(newPassword))) {
+            throw new SQLException("Không thể cập nhật mật khẩu tài khoản.");
+        }
+    }
+
     private static String generateOtp() {
         return String.format(java.util.Locale.ROOT, "%06d", OTP_RANDOM.nextInt(1_000_000));
     }

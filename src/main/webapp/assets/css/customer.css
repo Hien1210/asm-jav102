@@ -2479,3 +2479,119 @@ dialog.pc-dialog::backdrop {
         width: 100%;
     }
 }
+
+/* ==========================================================================
+   Review Edit/Delete & Interactive Notification Inbox Additions (v4)
+   ========================================================================== */
+.pc-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--pc-border);
+}
+
+.pc-notif-card.is-unread {
+    border-left: 4px solid var(--pc-primary);
+    background: linear-gradient(180deg, #f3fcf8 0%, #ffffff 100%);
+}
+
+.pc-notif-card.is-pinned {
+    border-color: #f59e0b;
+}
+
+.pc-unread-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--pc-primary);
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.pc-notif-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.pc-mini-action {
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--pc-border-strong);
+    background: #ffffff;
+    color: var(--pc-text-2);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pc-mini-action:hover {
+    border-color: var(--pc-primary);
+    color: var(--pc-primary);
+    background: var(--pc-primary-soft);
+}
+
+.pc-mini-action.is-danger:hover {
+    border-color: #fecaca;
+    color: var(--pc-danger);
+    background: var(--pc-danger-soft);
+}
+
+.pc-prefs-card {
+    background: var(--pc-surface);
+    border: 1px solid var(--pc-border);
+    border-radius: 18px;
+    box-shadow: var(--pc-shadow);
+    overflow: hidden;
+}
+
+.pc-prefs-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.pc-prefs-summary::-webkit-details-marker {
+    display: none;
+}
+
+.pc-prefs-form {
+    padding: 0 20px 18px;
+    border-top: 1px solid var(--pc-border);
+}
+
+.pc-prefs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.pc-pref-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--pc-border);
+    background: var(--pc-surface-alt);
+    font-size: 0.83rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pc-pref-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--pc-primary);
+}

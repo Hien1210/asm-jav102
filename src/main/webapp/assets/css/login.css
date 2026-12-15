@@ -534,3 +534,203 @@
         gap: 0;
     }
 }
+
+/* ==========================================================================
+   3-Step Email-OTP Password Reset & Email Verification Enhancements
+   ========================================================================== */
+.login-card.reset-card {
+    max-width: 540px;
+}
+
+.reset-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 8px;
+    background: #F1FBF7;
+    border: 1px solid #D6EFE4;
+    border-radius: 16px;
+}
+
+.reset-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    color: #607080;
+    font-size: 0.77rem;
+    font-weight: 700;
+    transition: all 0.2s ease;
+}
+
+.reset-step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #E2ECE8;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.reset-step.is-active {
+    background: #FFFFFF;
+    color: #075C45;
+    box-shadow: 0 4px 12px rgba(7, 92, 69, 0.12);
+}
+
+.reset-step.is-active .reset-step-num {
+    background: #075C45;
+    color: #FFFFFF;
+}
+
+.reset-step.is-done {
+    color: #047857;
+}
+
+.reset-step.is-done .reset-step-num {
+    background: #D9F7EC;
+    color: #075C45;
+}
+
+.reset-email-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #F1FBF7;
+    border: 1px solid #C5ECE0;
+    margin-bottom: 18px;
+    font-size: 0.84rem;
+    color: #102235;
+}
+
+.reset-email-chip-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    word-break: break-all;
+}
+
+.reset-email-chip-info svg {
+    color: #075C45;
+    flex-shrink: 0;
+}
+
+.reset-change-email-btn {
+    border: none;
+    background: transparent;
+    color: #075C45;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 8px;
+}
+
+.reset-change-email-btn:hover {
+    background: #D9F7EC;
+    text-decoration: underline;
+}
+
+.form-control.otp-input {
+    padding-left: 16px;
+    padding-right: 16px;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: 0.42em;
+    height: 54px;
+}
+
+.btn-secondary-outline {
+    width: 100%;
+    height: 44px;
+    margin-top: 10px;
+    border: 1.5px solid #C5ECE0;
+    border-radius: 12px;
+    background: #FFFFFF;
+    color: #075C45;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-secondary-outline:hover {
+    background: #F1FBF7;
+    border-color: #075C45;
+}
+
+.reset-pw-meter {
+    margin: 2px 0 18px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #F8FBFA;
+    border: 1px solid #E2ECE8;
+}
+
+.reset-pw-meter-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: #102235;
+}
+
+.reset-pw-bars {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.reset-pw-seg {
+    height: 5px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    transition: background 0.2s ease;
+}
+
+.reset-pw-rules {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    font-size: 0.75rem;
+    color: #607080;
+}
+
+.reset-pw-rule.is-met {
+    color: #075C45;
+    font-weight: 700;
+}
+
+@media (max-width: 540px) {
+    .reset-stepper {
+        grid-template-columns: 1fr;
+    }
+
+    .reset-pw-rules {
+        grid-template-columns: 1fr;
+    }
+}

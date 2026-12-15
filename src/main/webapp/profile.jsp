@@ -20,9 +20,10 @@
     <c:if test="${sessionScope.currentUser.role == 'STAFF'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff.css?v=workspace-20261128"></c:if>
     <c:if test="${sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=workspace-20261128"></c:if>
     <c:if test="${sessionScope.currentUser.role == 'STAFF' or sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"></c:if>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
-<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="profile" data-skeleton-entry>
 
     <c:choose>
         <c:when test="${sessionScope.currentUser.role == 'STAFF'}">
@@ -782,7 +783,7 @@
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                             </svg>
-                            <span>Đổi mật khẩu</span>
+                            <span>Reset mật khẩu</span>
                         </a>
                         <a href="#section-shortcuts" data-pf-nav="section-shortcuts">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -903,7 +904,7 @@
                         </form>
                     </section>
 
-                    <!-- PANEL 2: SECURITY & CHANGE PASSWORD -->
+                    <!-- PANEL 2: SECURITY & EMAIL-OTP RESET PASSWORD -->
                     <section id="section-security" class="pf-card pf-form-card">
                         <div class="pf-card-head pf-card-head-border">
                             <div class="pf-card-title-group">
@@ -914,159 +915,36 @@
                                     </svg>
                                 </span>
                                 <div>
-                                    <h2 class="pf-card-title">Bảo mật &amp; Đổi mật khẩu</h2>
+                                    <h2 class="pf-card-title">Bảo mật &amp; Reset mật khẩu</h2>
                                     <p class="pf-card-sub">
-                                        Cập nhật mật khẩu định kỳ để bảo vệ tài khoản và lịch sử chăm sóc thú cưng.
+                                        Đổi mật khẩu thông qua trang xác thực OTP riêng gửi về email đã đăng ký.
                                     </p>
                                 </div>
                             </div>
-                            <span class="pf-chip">BCrypt</span>
+                            <span class="pf-chip pf-chip-accent">Email OTP</span>
                         </div>
 
-                        <form action="${pageContext.request.contextPath}/profile" method="post" class="pf-form" id="profilePasswordForm">
-                            <input type="hidden" name="action" value="changePassword" />
-
-                            <div class="pf-field">
-                                <div class="pf-field-head">
-                                    <label for="currentPassword" class="pf-label">Mật khẩu hiện tại <span class="req">*</span></label>
-                                </div>
-                                <div class="input-wrapper">
-                                    <span class="input-icon-left" aria-hidden="true">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        <div class="pf-form">
+                            <div class="pf-trust-list" style="margin-bottom:16px;">
+                                <div class="pf-trust-row">
+                                    <span class="pf-trust-key">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                                            <polyline points="22,6 12,13 2,6"></polyline>
                                         </svg>
+                                        <span>Email nhận mã OTP</span>
                                     </span>
-                                    <input type="password" id="currentPassword" name="currentPassword"
-                                        class="form-control has-pw-toggle" placeholder="Nhập mật khẩu hiện tại" required />
-                                    <button type="button" class="pw-toggle-btn" aria-label="Hiện mật khẩu"
-                                        title="Hiện mật khẩu" aria-pressed="false">
-                                        <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                            <circle cx="12" cy="12" r="3" />
+                                    <span class="pf-trust-val">${fn:escapeXml(sessionScope.currentUser.email)}</span>
+                                </div>
+                                <div class="pf-trust-row">
+                                    <span class="pf-trust-key">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <circle cx="12" cy="12" r="10"></circle>
+                                            <polyline points="12 6 12 12 16 14"></polyline>
                                         </svg>
-                                        <svg class="icon-eye-off" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                            stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                            <line x1="1" y1="1" x2="23" y2="23" />
-                                        </svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div class="pf-form-row-2">
-                                <div class="pf-field">
-                                    <div class="pf-field-head">
-                                        <label for="newPassword" class="pf-label">Mật khẩu mới <span class="req">*</span></label>
-                                        <span class="pf-hint">Tối thiểu 8 ký tự</span>
-                                    </div>
-                                    <div class="input-wrapper">
-                                        <span class="input-icon-left" aria-hidden="true">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                                            </svg>
-                                        </span>
-                                        <input type="password" id="newPassword" name="newPassword" minlength="8"
-                                            class="form-control has-pw-toggle" placeholder="Nhập mật khẩu mới" required />
-                                        <button type="button" class="pw-toggle-btn" aria-label="Hiện mật khẩu"
-                                            title="Hiện mật khẩu" aria-pressed="false">
-                                            <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                stroke-linejoin="round" aria-hidden="true">
-                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                                <circle cx="12" cy="12" r="3" />
-                                            </svg>
-                                            <svg class="icon-eye-off" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                stroke-linejoin="round" aria-hidden="true">
-                                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                                <line x1="1" y1="1" x2="23" y2="23" />
-                                            </svg>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="pf-field">
-                                    <div class="pf-field-head">
-                                        <label for="confirmPassword" class="pf-label">Xác nhận mật khẩu <span class="req">*</span></label>
-                                        <span class="pf-hint" id="pwMatchLabel" aria-live="polite"></span>
-                                    </div>
-                                    <div class="input-wrapper">
-                                        <span class="input-icon-left" aria-hidden="true">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <polyline points="20 6 9 17 4 12"></polyline>
-                                            </svg>
-                                        </span>
-                                        <input type="password" id="confirmPassword" name="confirmPassword" minlength="8"
-                                            class="form-control has-pw-toggle" placeholder="Nhập lại mật khẩu mới" required />
-                                        <button type="button" class="pw-toggle-btn" aria-label="Hiện mật khẩu"
-                                            title="Hiện mật khẩu" aria-pressed="false">
-                                            <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                stroke-linejoin="round" aria-hidden="true">
-                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                                <circle cx="12" cy="12" r="3" />
-                                            </svg>
-                                            <svg class="icon-eye-off" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                                stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                stroke-linejoin="round" aria-hidden="true">
-                                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                                <line x1="1" y1="1" x2="23" y2="23" />
-                                            </svg>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- LIVE PASSWORD STRENGTH & REQUIREMENTS -->
-                            <div class="pf-pw-box" aria-live="polite">
-                                <div class="pf-pw-top">
-                                    <span class="pf-pw-title">Độ mạnh mật khẩu</span>
-                                    <span class="pf-pw-status" id="pwStrengthLabel">Chưa nhập mật khẩu mới</span>
-                                </div>
-                                <div class="pf-pw-bars">
-                                    <span class="profile-pw-seg" data-seg="1"></span>
-                                    <span class="profile-pw-seg" data-seg="2"></span>
-                                    <span class="profile-pw-seg" data-seg="3"></span>
-                                    <span class="profile-pw-seg" data-seg="4"></span>
-                                </div>
-                                <div class="pf-pw-rules">
-                                    <span class="pf-pw-rule" data-rule="len">
-                                        <span class="pf-pw-rule-dot" aria-hidden="true">
-                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
-                                                <polyline points="20 6 9 17 4 12"></polyline>
-                                            </svg>
-                                        </span>
-                                        <span>Từ 8 ký tự</span>
+                                        <span>Quy trình 3 bước</span>
                                     </span>
-                                    <span class="pf-pw-rule" data-rule="case">
-                                        <span class="pf-pw-rule-dot" aria-hidden="true">
-                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
-                                                <polyline points="20 6 9 17 4 12"></polyline>
-                                            </svg>
-                                        </span>
-                                        <span>Chữ hoa &amp; thường</span>
-                                    </span>
-                                    <span class="pf-pw-rule" data-rule="num">
-                                        <span class="pf-pw-rule-dot" aria-hidden="true">
-                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
-                                                <polyline points="20 6 9 17 4 12"></polyline>
-                                            </svg>
-                                        </span>
-                                        <span>Có chữ số</span>
-                                    </span>
-                                    <span class="pf-pw-rule" data-rule="sym">
-                                        <span class="pf-pw-rule-dot" aria-hidden="true">
-                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5">
-                                                <polyline points="20 6 9 17 4 12"></polyline>
-                                            </svg>
-                                        </span>
-                                        <span>Ký tự đặc biệt</span>
-                                    </span>
+                                    <span class="pf-trust-val">1. Nhập Email &rarr; 2. Nhập OTP &rarr; 3. Đặt mật khẩu mới</span>
                                 </div>
                             </div>
 
@@ -1076,19 +954,19 @@
                                         <rect x="3" y="11" width="18" height="11" rx="2"></rect>
                                         <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                                     </svg>
-                                    <span>Mật khẩu được băm một chiều an toàn, không lưu dạng thô.</span>
+                                    <span>Mã OTP 6 chữ số có hiệu lực 15 phút, đảm bảo an toàn tài khoản.</span>
                                 </span>
                                 <div class="pf-form-actions">
-                                    <button type="submit" class="pf-btn pf-btn-primary">
+                                    <a href="${pageContext.request.contextPath}/reset-mat-khau?step=email" class="pf-btn pf-btn-primary">
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                                             <polyline points="9 12 11 14 15 10"></polyline>
                                         </svg>
-                                        <span>Cập nhật mật khẩu</span>
-                                    </button>
+                                        <span>Reset mật khẩu</span>
+                                    </a>
                                 </div>
                             </div>
-                        </form>
+                        </div>
                     </section>
                 </div>
             </div>
@@ -1749,6 +1627,7 @@
     <script src="${pageContext.request.contextPath}/assets/js/profile-media-editor.js?v=2"></script>
     <script src="${pageContext.request.contextPath}/assets/js/pw-toggle.js?v=1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 
 </html>

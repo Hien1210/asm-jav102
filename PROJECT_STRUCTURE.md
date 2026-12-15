@@ -8,17 +8,17 @@
 - DangKyServlet.java
 - DangNhapServlet.java
 - DangXuatServlet.java
-- DanhGiaServlet.java (`/customer/danh-gia`) — xem lịch hoàn thành chờ đánh giá, gửi đánh giá 1-5 sao qua `dbo.SubmitReview`, xem lịch sử đánh giá.
+- DanhGiaServlet.java (`/customer/danh-gia`) — xem lịch hoàn thành chờ đánh giá, gửi đánh giá 1-5 sao qua `dbo.SubmitReview`, chỉnh sửa/xóa đánh giá qua `dbo.UpdateCustomerReview`/`dbo.DeleteCustomerReview`, xem lịch sử đánh giá.
 - DatLichServlet.java (`/customer/dat-lich`) — thêm thú cưng nhanh, đặt dịch vụ lẻ, đặt nhiều dịch vụ, đặt gói Combo (`dbo.BookServiceAppointment`) và đặt phòng lưu trú (`dbo.BookBoardingAppointment`), hiển thị giờ mở cửa & ca trực nhân viên.
 - HomeServlet.java (`/home`, `/trang-chu`, `/dat-lich`) — trang chủ, nạp đánh giá thật từ DB (fallback dữ liệu mẫu), chuyển `/dat-lich` về `/customer/dat-lich`.
 - LichHenKhachHangServlet.java (`/customer/lich-hen`) — danh sách lịch hẹn của khách hàng, lọc theo trạng thái/loại, chi tiết dịch vụ/lưu trú/thanh toán và hủy lịch (`dbo.SetAppointmentStatus`).
 - LichHenNhanVienServlet.java
 - LichLamViecServlet.java
 - LoginServlet.java
-- QuenMatKhauServlet.java (`/quen-mat-khau`) — yêu cầu mã OTP đặt lại mật khẩu qua Gmail SMTP, phản hồi chung chung chống dò định danh.
-- DatLaiMatKhauServlet.java (`/dat-lai-mat-khau`) — nhập OTP cùng mật khẩu mới.
+- QuenMatKhauServlet.java (`/quen-mat-khau`) — chuyển hướng/tiếp nhận yêu cầu đặt lại mật khẩu qua luồng Email OTP 3 bước.
+- DatLaiMatKhauServlet.java (`/dat-lai-mat-khau`, `/reset-mat-khau`, `/doi-mat-khau`) — trang riêng đặt lại mật khẩu 3 bước (1. Nhập Email -> 2. Nhận & xác thực OTP 6 chữ số -> 3. Đặt mật khẩu mới).
 - XacThucEmailServlet.java (`/xac-thuc-email`) — nhập/gửi lại OTP xác thực email khi đăng ký.
-- ProfileServlet.java (`/profile`, `/ho-so`) — hồ sơ cá nhân, đổi mật khẩu, nạp avatar/banner từ `UserMediaDAO` và thống kê tổng quan cho khách hàng (số thú cưng, lịch hẹn, công nợ, đánh giá, thông báo).
+- ProfileServlet.java (`/profile`, `/ho-so`) — hồ sơ cá nhân, nút chuyển sang trang Reset mật khẩu qua Email OTP (giữ tương thích POST `changePassword`), nạp avatar/banner từ `UserMediaDAO` và thống kê tổng quan cho khách hàng (số thú cưng, lịch hẹn, công nợ, đánh giá, thông báo).
 - ProfileMediaServlet.java (`/profile/media`) — nhận upload ảnh đã cắt (multipart `avatar`/`banner`), xác thực magic bytes, tải lên Cloudinary (`petcare/avatars`, `petcare/banners`), lưu URL vào `dbo.UserMedia`, xóa ảnh cũ best-effort và hỗ trợ khôi phục mặc định (`action=remove`).
 - QuanLyCaLamViecServlet.java
 - QuanLyComboServlet.java
@@ -30,7 +30,7 @@
 - ThanhToanServlet.java (`/customer/thanh-toan`) — xem hóa đơn còn nợ, khởi tạo thanh toán `CASH`/`ONLINE` idempotent (`dbo.RecordPayment`), xác nhận giao dịch `ONLINE` (`PAID`) hoặc hủy yêu cầu `PENDING` (`FAILED`) qua `dbo.SetPaymentStatus`, lịch sử giao dịch & hoàn tiền.
 - ThuCungKhachHangServlet.java (`/customer/thu-cung`) — giao diện và thao tác thêm/sửa/xóa thú cưng của khách hàng, kiểm tra dữ liệu và quyền sở hữu qua `PetService`.
 - ThuTienMatServlet.java (`/staff/thu-tien`) — tra khoản tiền mặt chờ thu theo mã lịch và xác nhận qua `dbo.ConfirmCounterCash` trong `database/petcare_counter_cash.sql`.
-- ThongBaoServlet.java (`/customer/thong-bao`) — lịch sử thông báo của khách hàng theo loại (`dbo.Notifications`).
+- ThongBaoServlet.java (`/customer/thong-bao`) — hộp thư thông báo tương tác của khách hàng: lọc theo loại & trạng thái (`ALL`/`UNREAD`/`PINNED`), đánh dấu đã đọc/chưa đọc, ghim, xóa, dọn đã đọc và tùy chỉnh cài đặt thông báo (`dbo.NotificationStates`, `dbo.UserNotificationPrefs`).
 - TrangChuServlet.java
 
 ## daos
@@ -39,12 +39,12 @@
 - AppointmentDAO.java / AppointmentDAOImpl.java — đặt dịch vụ đơn/đa dịch vụ/combo, đặt phòng lưu trú, tra cứu lịch hẹn kèm chi tiết, hủy lịch.
 - BusinessHoursDAO.java / BusinessHoursDAOImpl.java — tải khung giờ mở cửa `dbo.BusinessHours`.
 - ComboDAO.java / ComboDAOImpl.java — tải các gói combo đang hoạt động kèm danh sách dịch vụ thành phần.
-- NotificationDAO.java / NotificationDAOImpl.java — lưu và tra cứu `dbo.Notifications`.
-- PasswordResetDAO.java / PasswordResetDAOImpl.java — tạo/tiêu thụ OTP đặt lại mật khẩu (`dbo.PasswordResetTokens`, hash SHA-256, 15 phút, dùng 1 lần).
-- EmailVerificationDAO.java / EmailVerificationDAOImpl.java — tạo/tiêu thụ OTP xác thực email (`dbo.EmailVerificationTokens`); trạng thái chờ xác thực vẫn giữ khi mã hết hạn, cho phép gửi lại mã.
+- NotificationDAO.java / NotificationDAOImpl.java — lưu và tra cứu `dbo.Notifications` kèm trạng thái đọc/ghim/xóa (`dbo.NotificationStates`) và tùy chọn thông báo (`dbo.UserNotificationPrefs`).
+- PasswordResetDAO.java / PasswordResetDAOImpl.java — tạo/tiêu thụ OTP đặt lại mật khẩu (`dbo.PasswordResetTokens`, hash SHA-256, 15 phút, dùng 1 lần, hỗ trợ fallback SQL Server cục bộ).
+- EmailVerificationDAO.java / EmailVerificationDAOImpl.java — tạo/tiêu thụ OTP xác thực email (`dbo.EmailVerificationTokens`, hỗ trợ fallback SQL Server cục bộ); trạng thái chờ xác thực vẫn giữ khi mã hết hạn, cho phép gửi lại mã.
 - PaymentDAO.java / PaymentDAOImpl.java — hóa đơn cần thanh toán, lịch sử thanh toán khách hàng, `dbo.RecordPayment`, `dbo.SetPaymentStatus`.
 - PetDAO.java / PetDAOImpl.java — CRUD đầy đủ `dbo.Pets` (`CreatePet`, `UpdatePet`, `DeletePet` kèm fallback).
-- ReviewDAO.java / ReviewDAOImpl.java — `dbo.SubmitReview`, danh sách lịch hoàn thành chưa đánh giá, đánh giá của khách và đánh giá công khai mới nhất.
+- ReviewDAO.java / ReviewDAOImpl.java — `dbo.SubmitReview`, `dbo.UpdateCustomerReview`, `dbo.DeleteCustomerReview`, danh sách lịch hoàn thành chưa đánh giá, đánh giá của khách và đánh giá công khai mới nhất.
 - RoomDAO.java / RoomDAOImpl.java — danh sách phòng mở đặt và phòng trống theo khoảng ngày.
 - ServiceDAO.java / ServiceDAOImpl.java
 - StaffDAO.java / StaffDAOImpl.java — nhân viên có kỹ năng theo dịch vụ và ca trực sắp tới `dbo.Shifts`.
@@ -69,6 +69,7 @@
 - BusinessHours.java
 - Combos.java
 - ComboServices.java
+- NotificationPrefs.java
 - Notifications.java
 - Payments.java
 - Pets.java
@@ -114,20 +115,23 @@
 ## webapp (Customer UI)
 
 - `WEB-INF/includes/customerNav.jspf` — thanh điều hướng chung cổng Khách hàng (`/customer/*`): topbar xanh rừng + avatar chữ cái đầu + subnav 7 mục có icon SVG.
-- `assets/css/customer.css` — stylesheet cổng Khách hàng (`?v=2`) đồng bộ tông Botanical Atelier (`#075c45`/`#f5f7f6`) với trang `/profile`, gồm các thành phần đặt lịch `.bk-*`.
-- `assets/js/customer.js` — tương tác dùng chung của các trang khách hàng được bổ sung từ nhánh `bao` ngày 03/12/2026.
+- `assets/css/customer.css` — stylesheet cổng Khách hàng (`?v=4`) đồng bộ tông Botanical Atelier (`#075c45`/`#f5f7f6`) với trang `/profile`, gồm các thành phần đặt lịch `.bk-*`, hộp thư thông báo & sửa đánh giá.
+- `assets/js/customer.js` — tương tác dùng chung của các trang khách hàng (`?v=4`): tìm kiếm không dấu, modal hủy lịch/xóa thú cưng/sửa đánh giá, tính toán thanh toán.
+- `assets/css/loading.css` — stylesheet hệ thống Skeleton Loading (khung xương shimmer theo bố cục `customer`/`profile`/`workspace`/`home`, thanh tiến trình trên cùng) và Auth Loading overlay + spinner nút bấm.
+- `assets/js/loading.js` — controller tự động cho loading đăng nhập/đăng ký/OTP (`data-auth-loading`, chống bấm gửi đúp, khôi phục khi nhấn Back) và skeleton chuyển trang/tải trang (`data-skeleton-variant`, `data-skeleton-entry`, shimmer ảnh).
 - `assets/css/profile.css` — stylesheet giao diện hồ sơ người dùng (`/profile`, v2): kiến trúc `.pf-*` độc lập với tông màu theo vai trò (`CUSTOMER` xanh ngọc rừng, `STAFF` xanh navy, `ADMIN` xanh lá đậm), bố cục cover-avatar + 2 cột bất đối xứng và responsive 0px tràn ngang.
 - `profile.jsp` — trang hồ sơ tài khoản đồng bộ `home.css?v=16` & `profile.css?v=2`: thẻ định danh cover-avatar, bố cục 2 cột (cột trái: tổng quan 2x2 Bento, danh sách bé cưng nhanh hoặc lối tắt STAFF/ADMIN, trạng thái & bảo mật; cột phải: thanh chuyển nhanh, form cập nhật hồ sơ có phát hiện thay đổi & hoàn tác, form đổi mật khẩu kèm thanh đo độ mạnh + 4 tiêu chí trực tiếp) và khu tiện ích phân theo vai trò.
 - `customer/quanLyThuCung.jsp` — quản lý thú cưng (thêm/sửa/xóa, cân nặng, ngày sinh, ghi chú sức khỏe).
 - `customer/datLich.jsp` — trung tâm đặt lịch 4 chế độ (Dịch vụ lẻ, Nhiều dịch vụ, Gói Combo, Phòng lưu trú) với hero banner + thanh tiến trình 2 bước, thẻ chọn nhanh bé cưng, gợi ý loài nhanh, thẻ xem trước 4 chế độ khi chưa có thú cưng, 4 thẻ chọn chế độ đặt lịch, giờ mở cửa & ca trực nhân viên (hỗ trợ bấm chọn nhanh ca trực, gợi ý kiểm tra giờ tương lai/giờ mở cửa/ca trực theo thời gian thực và giữ nguyên dữ liệu đã nhập khi báo lỗi).
 - `customer/lichHenDanhSach.jsp` — danh sách lịch hẹn của tôi, lọc trạng thái/loại, chi tiết hóa đơn và hủy lịch kèm lý do.
 - `customer/thanhToan.jsp` — thanh toán hóa đơn `ONLINE` (hiển thị mã QR PayOS + thông tin chuyển khoản + đồng hồ đếm ngược 60 giây & tự động kiểm tra/hết hạn ngay trên trang) / `CASH`, kiểm tra trạng thái/hủy giao dịch đang chờ và lịch sử thanh toán.
-- `customer/danhGia.jsp` — gửi đánh giá 1-5 sao cho lịch hẹn `COMPLETED` và xem lại đánh giá đã gửi.
-- `customer/thongBao.jsp` — trung tâm thông báo lọc theo loại.
+- `customer/danhGia.jsp` — gửi đánh giá 1-5 sao cho lịch hẹn `COMPLETED`, chỉnh sửa/xóa đánh giá đã gửi và xem lại lịch sử đánh giá.
+- `customer/thongBao.jsp` — trung tâm thông báo tương tác lọc theo loại/trạng thái, đánh dấu đọc/chưa đọc, ghim, xóa và cài đặt thông báo.
 
 ## database
 
 - `database/petcare.sql` — schema v2 gốc + triggers toàn vẹn + stored procedures cốt lõi.
+- `database/petcare_sample_data.sql` — dữ liệu demo cho PetCare cục bộ. Chạy sau khi cài schema và các migration. Bổ sung danh mục dịch vụ, combo, phòng và dữ liệu lưu trú cho tài khoản `khach.demo@petcare.example`. Có thể chạy lại mà không tạo dữ liệu mẫu trùng.
 - `database/petcare_accounts.sql` — stored procedures quản lý tài khoản & role `petcare_admin_app`.
 - `database/petcare_booking_demo.sql` — thủ tục đặt lịch cơ bản & seed ban đầu.
 - `database/grant_auth_permissions.sql` — cấp quyền bổ sung & tài khoản mẫu ADMIN/STAFF.
@@ -136,6 +140,8 @@
 - `database/petcare_email_verification.sql` — bảng `dbo.EmailVerificationTokens` + `CreateEmailVerificationToken`/`ConsumeEmailVerificationToken` cho xác thực email khi đăng ký. Người dùng xác nhận xác thực email đã có trên DB ngày 22/11/2026; chưa kiểm tra độc lập procedure/quyền.
 - `database/petcare_email_otp.sql` — migration chuyển hai luồng sang OTP: đếm lần nhập sai, tối đa 5 lần/mã, giới hạn gửi lại 60 giây, procedure tiêu thụ OTP. Chạy bằng db_owner trước khi triển khai ứng dụng mới.
 - `database/petcare_user_media.sql` — bảng `dbo.UserMedia` (`user_id`, `avatar_url`, `banner_url`) + 3 stored procedure (`GetUserMedia`, `UpsertUserAvatar`, `UpsertUserBanner`). Đã áp dụng trên SQL Server cục bộ (`localhost\SQLEXPRESS`).
+- `database/petcare_14_tables.sql` — bước cuối sau khi cài schema và các script bổ sung. Chuyển media vào `Users`, thông tin lưu trú và đánh giá vào `Appointments`, hai loại token vào `UserTokens`. Năm tên cũ được dùng làm view để thủ tục và DAO hiện có tiếp tục truy cập dữ liệu. Đã áp dụng trên `PetCare` cục bộ ngày 10/12/2026. Với database đã chuyển đổi, chỉ chạy lại migration 14 bảng khi cần xác nhận trạng thái.
+- `database/petcare_customer_enhancements.sql` — migration tăng dần (idempotent) cho hộp thư thông báo tương tác (`dbo.NotificationStates`, `dbo.UserNotificationPrefs`), sửa/xóa đánh giá (`UpdateCustomerReview`, `DeleteCustomerReview`) và tự động bổ sung ca trực (`EnsureRollingStaffShifts`).
 
 ## Kiểm thử (cập nhật 2026-11-19)
 
