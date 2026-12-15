@@ -358,7 +358,7 @@ Theo yêu cầu người dùng "chạy tiếp toàn bộ", đã chạy thật qu
 7. Quên mật khẩu chưa rate-limit — **chưa kiểm lại trong lượt này**.
 8. Chưa có nút gửi lại email xác thực — **chưa kiểm lại trong lượt này**.
 9. Cache-bust CSS/JS tăng tay — không đổi, vẫn là quy trình vận hành hiện tại.
-10. Thanh toán & trạng thái lịch hẹn là 2 state độc lập, hủy lịch đã PAID không có hướng dẫn hoàn tiền — **còn đúng, đã xác nhận thật**: tạo lịch #29, thanh toán ONLINE đủ 150.000đ (PAID), sau đó hủy lịch thành công mà **không có bất kỳ thông báo/hướng dẫn hoàn tiền nào** xuất hiện ở đâu. Rủi ro "mất tiền oan"/hiểu nhầm cho khách vẫn còn nguyên.
+10. Thanh toán & trạng thái lịch hẹn là 2 state độc lập, hủy lịch đã PAID không có hướng dẫn hoàn tiền — ~~còn đúng~~ **ĐÍNH CHÍNH ở mục 18: thực ra ĐÃ CÓ cảnh báo** ngay trong form hủy lịch (`lichHenDanhSach.jsp` dòng 244-246, `<c:if test="${appt.paidAmount > 0}">`) — nhận định "không có bất kỳ thông báo nào" ở trên là **sai**, do lúc đó tôi chỉ kiểm tra trang SAU khi đã hủy xong (không còn thấy form hủy nữa) chứ chưa kiểm tra chính form hủy TRƯỚC khi bấm xác nhận. Xem mục 18 để biết chi tiết xác minh lại.
 11. Môi trường dev, không phải production — không đổi.
 
 ### Không kiểm được trong lượt này (giới hạn khách quan, không phải do bỏ sót)
@@ -385,3 +385,71 @@ Theo yêu cầu người dùng, đã vá ngay lỗ hổng CSRF phát hiện ở 
 - Kiểm tra thật sau khi vá: `curl POST` không kèm `csrfToken` tới `/customer/lich-hen` → **403** (trước đây là 302 thành công); lấy đúng token từ session rồi gửi lại → request đi qua bình thường. Test thêm với `/customer/thanh-toan` (thanh toán ONLINE thật, giao dịch #17) — không kèm token → 403, kèm đúng token → thành công. Xác nhận STAFF/ADMIN đăng nhập và thao tác bình thường sau khi restart, không bị ảnh hưởng (filter mới chỉ áp dụng vai trò CUSTOMER trên đường dẫn `/customer/*`).
 
 **Kết luận: SEC-02 đã PASS** — `/customer/*` giờ được bảo vệ CSRF tương đương `/staff/*` và `/admin/*`.
+
+## 18. Chạy tiếp các test case "an toàn" còn lại — 12/12/2026
+
+Theo yêu cầu người dùng, chạy tiếp toàn bộ nhóm test case có thể tự làm mà không cần quyền đặc biệt hoặc rủi ro cho dữ liệu thật (không đụng tới ADM-ACC-10, E2E-04/05, SEC-05 trong lượt này).
+
+### PASS (xác nhận thật qua request/response)
+
+**CUS-AUTH**: 05 (trùng email khi đăng ký bị chặn, "đã được đăng ký tài khoản.") · 07 (sai mật khẩu báo lỗi, đúng mật khẩu vào được) · 08 (quên mật khẩu với email không tồn tại trả thông báo **giống hệt** email tồn tại — chống dò email) · 12 (**xác nhận lại bất tiện #7 còn tồn tại**: gửi 5 request quên-mật-khẩu liên tiếp cho cùng email, cả 5 đều thành công, không có rate-limit) · 13 (logout rồi truy cập trang khách hàng → bị đẩy về `/login`).
+
+**CUS-PROFILE**: 01/03/10 (sửa hồ sơ, đổi mật khẩu đúng quy trình, XSS tên được escape an toàn ở mọi nơi hiển thị) · 04/05 (đổi mật khẩu sai mật khẩu hiện tại hoặc xác nhận không khớp đều bị chặn, mật khẩu cũ vẫn dùng được) · 07 (file giả mạo đuôi `.jpg` nhưng nội dung không phải ảnh bị chặn bởi kiểm tra magic bytes trước khi chạm Cloudinary, HTTP 400 rõ ràng) · 08 (file ảnh >8MB bị chặn — tuy thông báo lỗi hiển thị bị lệch sang "loại ảnh không hợp lệ" thay vì đúng thông báo "vượt quá 8MB", do Jakarta Servlet không đọc được `getParameter("type")` khi phần file vượt `maxFileSize` — **nhẹ, chỉ sai thông điệp lỗi, không ảnh hưởng tới việc chặn**).
+
+**CUS-BOOK**: 02/03 (đặt ngoài giờ mở cửa và ngoài ca trực đều bị chặn chung 1 thông báo "không nằm trong ca làm việc hoặc giờ mở cửa của cơ sở.") · 05 (lặp lại cùng 1 dịch vụ trong 1 lần đặt nhiều dịch vụ bị chặn: "trùng cùng một dịch vụ trong một lịch hẹn.") · 07 (xác nhận qua code: `BookingService.bookCombo` tự cộng dồn `cursor.plusMinutes(duration)` cho từng dịch vụ trong combo — đúng yêu cầu tự xếp nối tiếp; `combo_price_at_booking` ghi 1 lần từ `Combos.price` lúc đặt, không đổi theo giá combo sau này — **test live bị chặn bởi seed data**: combo duy nhất có ≥2 dịch vụ (`Combo Tắm Sấy & Vệ Sinh Toàn Diện`) có 1 dịch vụ thành phần chưa có nhân viên nào được gán kỹ năng (`StaffSkills`), không có admin UI nào quản lý bảng này để tự bổ sung) · 11 (quick-add thú cưng ngay trong luồng đặt lịch, thêm thành công và xuất hiện ngay trong danh sách để chọn đặt lịch) · 13 (xác nhận qua code: JSP có nhánh `<c:when test="${empty pets}">` hiện UI xem trước + mở sẵn form thêm thú cưng, không cho submit đặt lịch thật khi chưa có pet).
+
+**CUS-APPT**: 01 (lọc theo trạng thái đúng) · 02 (lọc theo loại đúng) · 03 (xác nhận qua code: `lichHenDanhSach.jsp` dùng `<c:forEach var="line" items="${appt.serviceLines}">` nên hỗ trợ hiển thị nhiều dòng dịch vụ — **test live bị chặn bởi cùng seed-data gap ở trên**, không tạo được lịch Combo thật có ≥2 dịch vụ để xem).
+
+**CUS-PAY**: 09 — **phát hiện: tính năng này KHÔNG TỒN TẠI**, không có trang/API nào hiển thị lịch sử đầy đủ các giao dịch CHARGE/REFUND cho khách hàng (chỉ có tổng `paidAmount` trên trang lịch hẹn) — đây là khoảng trống tính năng thật, không phải lỗi.
+
+**STF**: 08 (xem lịch làm việc 14 ngày, hiện đúng ca đã tạo) · 10 (nhập lại đúng SĐT khách cũ → tái sử dụng đúng tài khoản, cập nhật tên mới, giữ nguyên `user_id` — đã khôi phục lại tên thật của khách ngay sau khi test) · 11 (thêm thú cưng cho khách vãng lai thành công, gán đúng chủ) · 12 (chọn CASH tại quầy → tạo & xác nhận ngay, lịch chuyển "Đã xác nhận" tức thì) · 13 (chọn ONLINE không nhập mã giao dịch → bị chặn: "Vui lòng nhập mã giao dịch khi thu tiền Online.") · 18 (tài khoản `staff@petcare.vn` đăng nhập được, đúng là trống "0 lượt", không phải lỗi).
+
+**ADM-CAT**: 03 (sửa combo đổi dịch vụ thành phần: xóa liên kết cũ, thêm liên kết mới đúng — xác nhận qua dữ liệu QA tạo riêng, đã dọn sạch) · 07 (CRUD thú cưng ở trang admin: tạo thành công cho đúng khách được chọn, xóa pet không có lịch hẹn thành công).
+
+**ADM-OPS**: 01 (lọc lịch hẹn theo trạng thái/loại đúng) · 03 (hủy lịch không nhập lý do bị chặn, trạng thái không đổi) · 04/06 (xuất báo cáo HTML + CSV, số liệu khớp, UTF-8 BOM đọc được bằng Excel) · 07 (xác nhận qua schema: `Payments` tham chiếu `appointment_id` chứ không phải từng dòng `AppointmentServices`, nên về cấu trúc không thể nhân đôi tiền theo dịch vụ con của Combo) · 08 (xác nhận qua code: `AdminOperationsDAO` dòng tính doanh thu có `WHERE status='PAID'` tường minh — không tính PENDING/FAILED).
+
+**E2E**: 01 (đặt lịch #27 → admin xác nhận → nhân viên check-in→thực hiện→hoàn thành → khách đánh giá — toàn bộ chuỗi đã chạy thật và khớp) · 02 (CASH → quầy xác nhận → khách thấy cập nhật — đã xác nhận ở vòng trước, GD #9) · 03 (khách vãng lai #24 (SĐT ngẫu nhiên) tự đăng ký online bằng đúng SĐT đó → bị chặn đúng "đã được đăng ký tài khoản.", không tạo tài khoản trùng).
+
+### 🔴 Lỗ hổng CSRF còn sót ở `/profile` (mọi vai trò) — ĐÃ VÁ, PASS
+
+Trong lúc test CUS-PROFILE, phát hiện `/profile` (`ProfileServlet`, dùng chung cho CUSTOMER/STAFF/ADMIN) **không có kiểm tra CSRF nào** — không nằm trong `/customer/*` (nên `CustomerCsrfFilter` không che được), không nằm trong `/staff/*`, và không tự cài CSRF riêng như các servlet `/admin/*`. Xác nhận thật lúc phát hiện: `curl POST` không kèm token nào tới `action=updateProfile` đã đổi thành công tên/SĐT thật của khách `hungpgty00316@gmail.com` — đã khôi phục lại ngay sau khi xác nhận. Cùng lỗ hổng áp dụng cho `/profile/media` (upload/xóa avatar, banner).
+
+**Đã vá (12/12/2026)**, theo yêu cầu người dùng "Vá cả 2":
+- Tạo `src/main/java/com/petcare/filter/ProfileCsrfFilter.java` — `@WebFilter(urlPatterns={"/profile","/profile/*","/ho-so"})`, kiểm tra `SessionUtil.isLoggedIn()` (áp dụng cho MỌI vai trò đã đăng nhập, không giới hạn CUSTOMER như `CustomerCsrfFilter`), dùng session attribute `profileCsrfToken` — cùng khuôn mẫu `StaffCsrfFilter`/`CustomerCsrfFilter` đã có.
+- Thêm `<input type="hidden" name="csrfToken" .../>` vào 2 form POST trong `profile.jsp` (`profileInfoForm` action `updateProfile`, `profilePasswordForm` action `changePassword`).
+- Thêm `data-csrf-token` vào `<body>` của `profile.jsp`, và sửa `assets/js/profile-media-editor.js` để đọc attribute này và gắn `csrfToken` vào `FormData` của cả 2 request fetch (`action=upload`, `action=remove`) tới `/profile/media`.
+- Biên dịch bằng `javac` thẳng vào `target/classes` (không có Maven trong môi trường này), khởi động lại Tomcat, xác nhận thật bằng tài khoản QA mới đăng ký (`qa-csrf-profile-1212@petcare.test`, không dùng tài khoản thật vì không biết mật khẩu thật):
+  - `POST /profile` không kèm `csrfToken` → **403** đúng như mong đợi.
+  - `POST /profile` kèm `csrfToken` đúng → **302**, tên đổi thành công, xác nhận lại bằng GET.
+  - `POST /profile/media` (action=remove) không kèm token → **403**; kèm token đúng → **200**, `{"ok":true,...}`.
+- Hành vi cho STAFF/ADMIN không re-test live lại (phiên cũ bị mất do restart Tomcat, không có mật khẩu thật của các tài khoản này để đăng nhập lại — không đoán/brute-force mật khẩu người khác), nhưng xác nhận qua code: `SessionUtil.isLoggedIn()` không có nhánh theo vai trò, và `profile.jsp` dùng chung 2 form y hệt cho cả 3 vai trò, nên hành vi chắc chắn giống CUSTOMER.
+
+**Kết luận: lỗ hổng CSRF ở `/profile` và `/profile/media` đã PASS.**
+
+### ⚠️ RÚT LẠI — CUS-PROFILE-02 thực ra PASS, nhận định FAIL trước đó là lỗi của chính tôi khi test
+
+Nhận định "đổi SĐT trùng tài khoản khác không bị chặn" ở trên **SAI, do lỗi test của tôi, không phải lỗi app**: SĐT thật của tài khoản #18 là `03959240241` (**11 số**), nhưng khi tôi dùng `grep -oE "0[0-9]{9}"` (chỉ bắt đúng 10 số) để đọc lại SĐT từ trang admin, nó bị cắt mất số cuối thành `0395924024` (10 số) — tôi đã test `updateProfile` với SĐT 10-số này, là một SĐT **chưa hề tồn tại** trong hệ thống, nên việc hệ thống chấp nhận là hoàn toàn đúng, không phải bỏ sót kiểm tra trùng.
+
+**Đã test lại đúng cách (12/12/2026) và xác nhận CUS-PROFILE-02 PASS thật**:
+- Đổi SĐT khách `hungpgty00316@gmail.com` thành đúng `03959240241` (11 số, trùng thật với tài khoản #18) → bị **chặn đúng**, SĐT khách giữ nguyên `0985805445` như trước.
+- Đổi sang một SĐT ngẫu nhiên chưa ai dùng → **thành công** (kiểm chứng việc chặn không phải do lỗi khác làm mọi update đều fail).
+- Đã khôi phục lại đúng SĐT gốc `0985805445` ngay sau khi xác nhận.
+
+Kết luận: `AuthService.updateProfile` / `AccountDAOImpl.findByPhone` hoạt động đúng, không cần sửa gì ở đây.
+
+### Đính chính 1 phát hiện sai ở mục 16 (CUS-APPT-07 / bất tiện #10)
+
+Nhận định trước đó "hủy lịch đã thanh toán không có bất kỳ hướng dẫn hoàn tiền nào" là **sai do kiểm tra chưa đủ**: `lichHenDanhSach.jsp` dòng 244-246 có `<c:if test="${appt.paidAmount > 0}">` hiển thị rõ: "Lưu ý: Lịch hẹn này đã có khoản thanh toán X đ. Sau khi hủy, vui lòng liên hệ quầy PetCare để được hỗ trợ hoàn tiền." — đã xác nhận lại live, cảnh báo này **hiện đúng, đúng số tiền**, ngay trong form hủy trước khi khách bấm xác nhận. CUS-APPT-07 / bất tiện #10: **đã khắc phục một phần (có cảnh báo rõ ràng trước khi hủy)**, không còn là "không có bất kỳ hướng dẫn nào" như ghi nhận sai trước đó — tuy vẫn chưa có luồng hoàn tiền TỰ ĐỘNG (vẫn cần liên hệ quầy thủ công), nên mức độ bất tiện giảm nhưng không biến mất hoàn toàn.
+
+### Không kiểm được / chưa kiểm trong lượt này
+
+- **ADM-ACC-10, E2E-04/05, SEC-05**: cố tình bỏ qua theo đúng thỏa thuận (rủi ro không thể hoàn tác / ảnh hưởng người dùng khác trên DB chia sẻ).
+- **CUS-PROFILE-02/06/09**: 02 đã test (FAIL, xem trên); 06/09 vẫn cần Cloudinary thật để xác nhận upload/dọn ảnh thành công.
+- **CUS-BOOK-06**: thử nghiệm bị trùng với luật "trùng dịch vụ" (CUS-BOOK-05) do seed data chỉ có 1 dịch vụ khả dụng cho nhân viên đang có ca — về bản chất dùng chung 1 ràng buộc SQL (lỗi 51010) với CUS-BOOK-04 đã PASS trước đó, nên tin cậy cao dù chưa cô lập test hoàn toàn sạch.
+- **CUS-REV-05**: chỉ xác nhận qua schema (`comment NVARCHAR(1000)`), chưa test live do cần tạo thêm 1 chu trình lịch hẹn hoàn chỉnh mới.
+- **ADM-CAT-08/09/10**: cần thao tác trình duyệt thật (Esc/backdrop, lỗi server giữ form, responsive 320px) — chưa làm trong lượt này do giới hạn thời gian.
+- **STF-06/07/19, ADM-ACC-12**: đã xác nhận lại ở các mục trước (15/16), không lặp lại.
+
+### Dữ liệu QA mới phát sinh (giữ lại, đặt tên rõ ràng)
+
+Khách vãng lai `QA Walkin Test` (#24, SĐT ngẫu nhiên theo giờ chạy), thú cưng `QA Walkin Pet` (#13), lịch hẹn #37 (đã thanh toán CASH tại quầy, CONFIRMED).

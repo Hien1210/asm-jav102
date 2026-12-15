@@ -894,3 +894,68 @@ Mục 2.4 gồm sơ đồ đặt lịch có sẵn và bảy sơ đồ mới về
 - Máy này không có `mvn` hay IDE build tool nào khả dụng cho Claude Code — biên dịch file filter mới trực tiếp bằng `javac` (JDK tại `C:\Program Files\Java\jdk-26.0.2`, classpath gồm `target/classes` + `servlet-api.jar` của Tomcat) ra thẳng `target/classes`, sau đó tự restart Tomcat (đã có quyền từ trước) để nạp `@WebFilter` mới.
 - Verify lại thật bằng `curl`: POST không kèm `csrfToken` tới `/customer/lich-hen` và `/customer/thanh-toan` đều bị chặn **403** (trước đây đi qua trót lọt); gửi kèm đúng token lấy từ session thì vẫn hoạt động bình thường — test thật một giao dịch thanh toán ONLINE (GD #17) và một lượt đặt lịch (lịch #32) để xác nhận không bị gãy chức năng. Xác nhận STAFF/ADMIN không bị ảnh hưởng.
 - Chi tiết đầy đủ ở mục 17 `docs/TEST_PLAN.md`. **Lỗ hổng SEC-02 đã được vá và xác nhận PASS.**
+
+## Chạy tiếp các test case "an toàn" còn lại — 12/12/2026
+
+- Theo yêu cầu người dùng, chạy tiếp các nhóm test case tự làm được mà không cần quyền đặc biệt (CUS-AUTH/PROFILE/BOOK/APPT/PAY, STF, ADM-CAT/OPS, E2E-01/02/03) — không đụng tới ADM-ACC-10, E2E-04/05, SEC-05 (rủi ro/không thể hoàn tác, đã nói rõ với người dùng trước khi bắt đầu).
+- Kết quả đầy đủ (PASS/FAIL/không kiểm được + lý do) nằm ở mục 18 `docs/TEST_PLAN.md`.
+- **Phát hiện bảo mật mới: `/profile` (dùng chung cho cả 3 vai trò, gồm cả upload avatar `/profile/media`) cũng KHÔNG có bảo vệ CSRF** — cùng họ lỗ hổng với `/customer/*` đã vá ở mục 17, nhưng filter mới không che được route này vì nó không nằm trong `/customer/*`. Xác nhận thật bằng `curl POST` không token đã đổi được tên thật của khách (đã khôi phục ngay).
+- **Phát hiện lỗi "CUS-PROFILE-02 FAIL" ban đầu — SAU ĐÓ TỰ RÚT LẠI, là lỗi test của chính tôi**: lúc đầu tưởng đổi SĐT trùng tài khoản khác không bị chặn, nhưng nguyên nhân là tôi dùng regex `0[0-9]{9}` (bắt đúng 10 số) đọc nhầm SĐT 11-số thật của tài khoản #18 (`03959240241`) thành 10 số (`0395924024`) — một SĐT chưa ai dùng, nên hệ thống chấp nhận là đúng. Test lại với đúng 11 số thì bị chặn chính xác. **Không có lỗi thật ở đây, đã sửa lại kết luận trong `docs/TEST_PLAN.md`.**
+- **Đính chính 1 phát hiện sai trước đó**: nhận định "hủy lịch đã thanh toán không có hướng dẫn hoàn tiền nào" (mục 16) là sai — thực ra form hủy CÓ cảnh báo rõ ràng kèm đúng số tiền khi lịch đã thanh toán, chỉ là tôi kiểm tra sau khi đã hủy xong nên không còn thấy form nữa. Đã sửa lại trong `docs/TEST_PLAN.md`.
+- Phát hiện seed-data: không có admin UI nào quản lý `StaffSkills`, và chỉ có đúng 1 nhân viên (staff.demo) có 1 kỹ năng (Grooming) đang hoạt động — khiến không thể live-test Combo nhiều dịch vụ (CUS-BOOK-07, CUS-APPT-03); đã xác nhận logic liên quan qua đọc code thay vì test trực tiếp.
+
+## Vá lỗ hổng CSRF còn sót ở `/profile` (mọi vai trò) — 12/12/2026
+
+- Theo yêu cầu người dùng "Vá cả 2" (gồm cả phát hiện CUS-PROFILE-02 ở trên, nhưng phát hiện đó hóa ra là lỗi test, không cần vá gì).
+- Tạo filter mới `src/main/java/com/petcare/filter/ProfileCsrfFilter.java`, cùng khuôn mẫu `StaffCsrfFilter`/`CustomerCsrfFilter`: `@WebFilter(urlPatterns={"/profile","/profile/*","/ho-so"})`, kiểm tra `SessionUtil.isLoggedIn()` (áp dụng mọi vai trò, không giới hạn CUSTOMER), session attribute `profileCsrfToken`.
+- Thêm `csrfToken` hidden field vào 2 form POST trong `profile.jsp` (`updateProfile`, `changePassword`); thêm `data-csrf-token` vào `<body>`; sửa `assets/js/profile-media-editor.js` để gắn `csrfToken` vào `FormData` của cả 2 request upload/remove ảnh tới `/profile/media`.
+- Biên dịch bằng `javac` thẳng vào `target/classes` (không có Maven), khởi động lại Tomcat, verify thật bằng 1 tài khoản QA mới đăng ký (không dùng tài khoản thật vì không biết mật khẩu): POST không token → 403 (cả `/profile` và `/profile/media`); POST có token đúng → thành công, đổi tên/xóa ảnh đại diện hoạt động bình thường.
+- STAFF/ADMIN không re-test live (mất phiên do restart Tomcat, không biết mật khẩu thật, không đoán/brute-force) nhưng xác nhận qua code: `isLoggedIn()` không phân biệt vai trò, `profile.jsp` dùng chung form cho cả 3 vai trò → hành vi chắc chắn giống nhau.
+- Chi tiết đầy đủ ở mục 18 `docs/TEST_PLAN.md`. **Lỗ hổng CSRF ở `/profile` và `/profile/media` đã được vá và xác nhận PASS.**
+
+### Giải phóng cổng SmartTomcat — 12/12/2026
+- Tomcat nền của PetCare (PID 23856) giữ 8005 và 8080. Đã dừng bằng `catalina.bat stop` với `CATALINA_BASE=F:\asm-jav102` và xác nhận cả hai cổng đều trống. Chạy lại từ IntelliJ để tránh mở hai bản cùng lúc.
+
+### Kịch bản demo PetCare 5 phút — 12/12/2026
+- [Kịch bản và lời thoại](docs/DEMO_5_PHUT.md) theo luồng E2E-01, có bước quản trị viên xác nhận, chuẩn bị dữ liệu và phương án dự phòng.
+- Bổ sung phần xem chi tiết hóa đơn ngay trong Lịch hẹn (3:25–4:00), giữ 20 giây đánh giá và tổng thời lượng 5 phút.
+
+### Chi tiết hóa đơn khách hàng — 12/12/2026
+- Từ Lịch hẹn hoặc Thanh toán, chọn **Chi tiết hóa đơn** để mở `/customer/lich-hen?invoiceId=<mã lịch>`. Servlet kiểm tra chủ lịch theo tài khoản đăng nhập và loại lịch nháp trước khi đọc giao dịch.
+- `WEB-INF/views/customer/hoaDon.jsp` dùng chung `WEB-INF/includes/appointmentItems.jspf` với danh sách lịch. Hiển thị dịch vụ hoặc phòng, số tiền đã thu, chờ, hoàn và lịch sử giao dịch. Có thể in và chuyển sang thanh toán nếu còn được phép thu.
+- Đã biên dịch servlet bằng javac và chạy thử ba JSP với dữ liệu mẫu trên Tomcat tạm. Cả ba trả HTTP 200, kiểm tra được hai liên kết và dòng giao dịch. Chưa thử với phiên khách hàng và SQL Server thật.
+
+### Tìm kiếm nâng cao lịch hẹn và hóa đơn — 12/12/2026
+- Trong Lịch hẹn của tôi, nhập mã lịch (ví dụ #123), tên thú cưng, dịch vụ, combo, nhân viên hoặc phòng. Hỗ trợ tiếng Việt không dấu và kết hợp trạng thái lịch, loại lịch, thanh toán, ngày tạo lịch và tổng tiền (đồng). Khoảng lọc gồm cả hai đầu.
+- `AppointmentSearch` lọc danh sách của khách đang đăng nhập, dùng lại dữ liệu đã tải cho thống kê. Hiển thị số kết quả và nút xóa bộ lọc. Mở hóa đơn từ lịch tìm được.
+- Đã chạy trực tiếp 3 phương thức kiểm thử trong `AppointmentSearchTest` và thử hiển thị 3 JSP trên Tomcat tạm bằng dữ liệu mẫu. Chưa kiểm thử với tài khoản thực và SQL Server.
+
+### Thống kê nâng cao cho quản trị viên — 12/12/2026
+- Tại `/admin/bao-cao`, chọn khoảng ngày để so sánh thu, hoàn, thực thu, lịch tạo, lịch hoàn thành, khách và thú cưng mới với kỳ liền trước cùng số ngày. Chênh lệch bằng kỳ này trừ kỳ trước.
+- Bình quân thực thu tính cả ngày không giao dịch. Tỷ lệ hoàn thành và hủy/vắng tính trên lịch tạo trong kỳ trừ nháp, hiện dấu gạch khi không có mẫu. Ngày cao điểm dựa trên số lịch tạo, lấy ngày đầu nếu bằng nhau.
+- Biểu đồ bao quát toàn kỳ theo ngày đến 31 ngày, kỳ dài hơn gộp theo tháng trong phạm vi đã chọn. CSV giữ dữ liệu từng ngày.
+- Đã biên dịch Java 17, chạy trực tiếp cả 4 phương thức AdminReportTest đạt và thử JSP với dữ liệu mẫu rỗng, 20 ngày và 40 ngày trên Tomcat tạm (HTTP 200). Chưa kiểm thử truy vấn với SQL Server thật.
+
+### Tải hóa đơn PDF và báo cáo Excel — 12/12/2026
+- Khách hàng mở Chi tiết hóa đơn → Tải PDF. `/customer/lich-hen?invoiceId=42&format=pdf` dùng cùng kiểm tra chủ lịch và loại lịch nháp như trang chi tiết. `InvoicePdf` dùng iText 5.5.13.3 (AGPL hoặc giấy phép thương mại), logo PetCare, nhúng phông Arial trên Windows hoặc DejaVu Sans trên Linux. Có thể chỉ định đường dẫn TTF hỗ trợ tiếng Việt qua `-Dpetcare.pdf.font=...`.
+- Admin mở Báo cáo hệ thống → Áp dụng khoảng ngày → Xuất Excel. `/admin/bao-cao?from=2026-12-01&to=2026-12-12&format=xlsx` dùng Apache POI 5.2.5. Bốn trang tính gồm Tổng quan (so sánh kỳ trước, biểu đồ thực thu ngày), Theo ngày, Trạng thái và Top dịch vụ. Vẫn hỗ trợ CSV.
+- Đã khai báo Maven trong pom.xml và bổ sung JAR vào lib cục bộ cho SmartTomcat. Khi dùng IDE, đồng bộ Maven và khởi động lại Tomcat. POI có thể báo thiếu Log4j implementation và dùng SimpleLogger khi chạy trực tiếp.
+- Đã biên dịch với --release 17, chạy 2 phương thức ExportTest đọc lại PDF nhiều trang và XLSX. Tomcat tạm trả HTTP 200 cho cả hai JSP, kiểm tra URL tải đúng mã lịch và ngày. Chưa thử tải qua phiên đăng nhập kết nối SQL Server.
+
+### Đối soát hóa đơn trong Excel quản trị — 12/12/2026
+- Xuất Excel tại /admin/bao-cao có 6 trang tính. Hai trang mới là Danh sách hóa đơn và Chi tiết hóa đơn, có liên kết hai chiều theo mã HD + mã lịch, lọc cột, màu trạng thái và SUBTOTAL theo bộ lọc.
+- AdminOperationsDAO.invoices truy vấn theo ngày tạo lịch trong kỳ, loại nháp. Tiền thu, chờ, hoàn là số liệu tại lúc xuất. Lịch hủy/vắng vẫn giữ giá đặt và không tính phải trả thêm. Tổng quan vẫn tính dòng tiền theo ngày xác nhận.
+- Combo tính một lần, dòng thành phần để trống giá. Lưu trú tính theo đêm. Điều chỉnh là dòng riêng.
+- Kiểm tra SQL Server cục bộ năm 2026 bằng truy vấn đọc, tạo và đọc lại workbook trong bộ nhớ. Đủ 18/18 hóa đơn, 0 sai lệch tổng chi tiết. Cả 3 phương thức ExportTest đạt. Chưa kiểm tra thao tác trong Excel desktop.
+
+### Mở rộng dữ liệu mẫu cho lịch hẹn và hóa đơn — 12/12/2026
+
+Bổ sung 56 lịch vào `database/petcare_sample_data.sql`, nâng tổng khi cài mới lên 58 lịch/hóa đơn, 52 giao dịch (8 khoản hoàn), 13 đánh giá và 29 thông báo. Dữ liệu gồm dịch vụ lẻ, nhiều dịch vụ, combo và lưu trú, với các ca thanh toán đủ, một phần, thất bại, chờ và hoàn tiền. Đã cập nhật tóm tắt và tài khoản demo ở đầu file.
+
+Đã cài schema và chạy script mẫu hai lần trên cùng database thử nghiệm SQL Server Express. Hai lần cho cùng số bản ghi và vượt qua kiểm tra toàn vẹn SQL. Chưa nạp phần mở rộng vào PetCare đang dùng.
+
+### Bổ sung minh chứng báo cáo PetCare — 15/12/2026
+
+- Thêm bảng vấn đề, chức năng và giá trị ở mục 2.1.1; sơ đồ trạng thái lịch hẹn ở mục 3.9; hướng dẫn chạy thử theo vai trò ở mục 5.3; và bảng KT-09 đến KT-12 ở mục 6.2.1. Kết quả lấy từ nhật ký và báo cáo kiểm thử hiện có. Ca đồng thời và xác nhận lặp chưa được chạy. Đã cập nhật mục lục. Phân công nhóm chờ xác nhận.
+
+- Bổ sung chức vụ và phương án phân công đề xuất cho sáu thành viên ở mục 1.1 báo cáo PetCare. Đã rà bảng và cập nhật mục lục.

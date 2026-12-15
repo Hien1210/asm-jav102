@@ -22,7 +22,7 @@
     <c:if test="${sessionScope.currentUser.role == 'STAFF' or sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"></c:if>
 </head>
 
-<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-csrf-token="${fn:escapeXml(sessionScope.profileCsrfToken)}">
 
     <c:choose>
         <c:when test="${sessionScope.currentUser.role == 'STAFF'}">
@@ -817,6 +817,7 @@
 
                         <form action="${pageContext.request.contextPath}/profile" method="post" class="pf-form" id="profileInfoForm">
                             <input type="hidden" name="action" value="updateProfile" />
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.profileCsrfToken)}" />
 
                             <div class="pf-field">
                                 <div class="pf-field-head">
@@ -925,6 +926,7 @@
 
                         <form action="${pageContext.request.contextPath}/profile" method="post" class="pf-form" id="profilePasswordForm">
                             <input type="hidden" name="action" value="changePassword" />
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.profileCsrfToken)}" />
 
                             <div class="pf-field">
                                 <div class="pf-field-head">

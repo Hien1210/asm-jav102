@@ -67,6 +67,7 @@
                 <p class="balance-row"><span>Còn phải thanh toán</span>
                     <strong>${appt.formattedRemainingAmount}</strong></p>
 
+                <a class="pc-btn pc-btn-outline pc-btn-sm" href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}">Chi tiết hóa đơn</a>
                 <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan">
                     <input type="hidden" name="appointmentId" value="${appt.appointmentId}" />
                     <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />

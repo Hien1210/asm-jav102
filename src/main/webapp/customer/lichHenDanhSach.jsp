@@ -12,6 +12,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=2" />
+    <style>
+        .appt-search {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+        .appt-search label {display:grid;gap:6px;font-size:13px;font-weight:600;min-width:0}
+        .appt-search input,.appt-search select {min-width:0;width:100%;box-sizing:border-box}
+        .appt-search .wide {grid-column:1/-1}
+        .appt-search .actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+        .appt-search output {margin-left:auto;color:var(--pc-muted);font-size:14px}
+    </style>
 </head>
 <body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
@@ -54,9 +62,13 @@
 
         <!-- Bộ lọc -->
         <div class="pc-card" style="padding:14px 18px;">
-            <form method="get" action="${pageContext.request.contextPath}/customer/lich-hen" class="pc-filter-bar" style="margin:0;">
-                <label style="font-size:13px;font-weight:700;color:var(--pc-muted);">Lọc trạng thái:</label>
-                <select name="status" class="pc-select" style="width:auto;min-width:170px;" onchange="this.form.submit()">
+            <form method="get" action="${pageContext.request.contextPath}/customer/lich-hen" class="appt-search" role="search">
+                <label class="wide">Tìm lịch hẹn và hóa đơn
+                    <input class="pc-input" type="search" name="q" maxlength="100" value="${fn:escapeXml(param.q)}"
+                           placeholder="Mã lịch, thú cưng, dịch vụ, combo, nhân viên hoặc phòng" />
+                </label>
+                <label>Trạng thái lịch
+                <select name="status" class="pc-select">
                     <option value="ALL" ${statusFilter == 'ALL' ? 'selected' : ''}>Tất cả trạng thái</option>
                     <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>Chờ xác nhận</option>
                     <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>Đã xác nhận</option>
@@ -65,23 +77,43 @@
                     <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>Hoàn thành</option>
                     <option value="CANCELLED" ${statusFilter == 'CANCELLED' ? 'selected' : ''}>Đã hủy</option>
                     <option value="NO_SHOW" ${statusFilter == 'NO_SHOW' ? 'selected' : ''}>Vắng mặt</option>
-                </select>
-
-                <label style="font-size:13px;font-weight:700;color:var(--pc-muted);margin-left:8px;">Loại:</label>
-                <select name="type" class="pc-select" style="width:auto;min-width:160px;" onchange="this.form.submit()">
+                </select></label>
+                <label>Loại lịch
+                <select name="type" class="pc-select">
                     <option value="ALL" ${typeFilter == 'ALL' ? 'selected' : ''}>Tất cả loại</option>
                     <option value="SERVICE" ${typeFilter == 'SERVICE' ? 'selected' : ''}>Dịch vụ / Combo</option>
                     <option value="BOARDING" ${typeFilter == 'BOARDING' ? 'selected' : ''}>Lưu trú khách sạn</option>
-                </select>
-
-                <c:if test="${statusFilter != 'ALL' || typeFilter != 'ALL'}">
-                    <a href="${pageContext.request.contextPath}/customer/lich-hen" class="pc-btn pc-btn-ghost pc-btn-sm">Xóa bộ lọc</a>
-                </c:if>
+                </select></label>
+                <label>Thanh toán
+                    <select name="payment" class="pc-select">
+                        <option value="ALL">Tất cả hóa đơn</option>
+                        <option value="DUE" ${param.payment == 'DUE' ? 'selected' : ''}>Còn phải trả</option>
+                        <option value="PENDING" ${param.payment == 'PENDING' ? 'selected' : ''}>Có khoản đang chờ</option>
+                        <option value="PAID" ${param.payment == 'PAID' ? 'selected' : ''}>Đã trả đủ</option>
+                        <option value="REFUND" ${param.payment == 'REFUND' ? 'selected' : ''}>Có hoàn tiền</option>
+                    </select>
+                </label>
+                <label>Ngày tạo lịch từ<input class="pc-input" type="date" name="from" value="${fn:escapeXml(param.from)}"></label>
+                <label>Đến hết ngày<input class="pc-input" type="date" name="to" value="${fn:escapeXml(param.to)}"></label>
+                <label>Tổng tiền từ (đ)<input class="pc-input" type="number" min="0" name="min" placeholder="0" value="${fn:escapeXml(param.min)}"></label>
+                <label>Tổng tiền đến (đ)<input class="pc-input" type="number" min="0" name="max" placeholder="Không giới hạn" value="${fn:escapeXml(param.max)}"></label>
+                <div class="wide actions">
+                    <button type="submit" class="pc-btn pc-btn-primary">Tìm kiếm</button>
+                    <a href="${pageContext.request.contextPath}/customer/lich-hen" class="pc-btn pc-btn-ghost">Xóa bộ lọc</a>
+                    <c:if test="${appointments != null}"><output>${fn:length(appointments)} / ${totalCount} lịch hẹn</output></c:if>
+                </div>
             </form>
         </div>
 
         <!-- Danh sách lịch hẹn -->
         <c:choose>
+            <c:when test="${appointments == null and not empty errorMessage}"></c:when>
+            <c:when test="${empty appointments and totalCount gt 0}">
+                <div class="pc-card pc-empty">
+                    <h3>Không tìm thấy lịch hẹn phù hợp</h3>
+                    <a class="pc-btn pc-btn-outline" href="${pageContext.request.contextPath}/customer/lich-hen">Xem tất cả lịch hẹn</a>
+                </div>
+            </c:when>
             <c:when test="${empty appointments}">
                 <div class="pc-card pc-empty">
                     <h3>Chưa có lịch hẹn nào</h3>
@@ -109,6 +141,7 @@
                             </div>
 
                             <div class="pc-btn-group">
+                                <a class="pc-btn pc-btn-outline pc-btn-sm" href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}">Chi tiết hóa đơn</a>
                                 <c:if test="${appt.payable}">
                                     <a href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${appt.appointmentId}"
                                        class="pc-btn pc-btn-primary pc-btn-sm">Thanh toán (${appt.formattedRemainingAmount})</a>
@@ -120,66 +153,7 @@
                             </div>
                         </div>
 
-                        <!-- Chi tiết dịch vụ hoặc lưu trú -->
-                        <c:if test="${appt.appointmentType == 'SERVICE' && not empty appt.serviceLines}">
-                            <div class="pc-table-wrap" style="margin-bottom:12px;">
-                                <table class="pc-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Dịch vụ</th>
-                                            <th>Nhân viên</th>
-                                            <th>Thời gian</th>
-                                            <th>Đơn giá lúc đặt</th>
-                                            <th>Trạng thái</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <c:forEach var="line" items="${appt.serviceLines}">
-                                            <tr>
-                                                <td><strong>${fn:escapeXml(line.serviceName)}</strong></td>
-                                                <td>${fn:escapeXml(line.staffName)}</td>
-                                                <td>${line.formattedStart} &ndash; ${line.formattedEndTime}</td>
-                                                <td>${line.formattedPrice}</td>
-                                                <td><span class="pc-badge pc-badge-${fn:toLowerCase(line.lineStatus)}">${line.lineStatusLabel}</span></td>
-                                            </tr>
-                                        </c:forEach>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </c:if>
-
-                        <c:if test="${appt.appointmentType == 'BOARDING' && not empty appt.boardingDetail}">
-                            <div class="pc-meta-grid">
-                                <div class="pc-meta-item">
-                                    <span>Phòng lưu trú</span>
-                                    <strong>${fn:escapeXml(appt.boardingDetail.roomCode)} &mdash; ${fn:escapeXml(appt.boardingDetail.roomType)}</strong>
-                                </div>
-                                <div class="pc-meta-item">
-                                    <span>Nhận phòng (Check-in)</span>
-                                    <strong>${appt.boardingDetail.formattedCheckInDate}</strong>
-                                </div>
-                                <div class="pc-meta-item">
-                                    <span>Trả phòng (Check-out)</span>
-                                    <strong>${appt.boardingDetail.formattedCheckOutDate} (${appt.boardingDetail.nights} đêm)</strong>
-                                </div>
-                                <div class="pc-meta-item">
-                                    <span>Giá phòng / đêm</span>
-                                    <strong>${appt.boardingDetail.formattedDailyRate}</strong>
-                                </div>
-                                <c:if test="${not empty appt.boardingDetail.actualCheckIn}">
-                                    <div class="pc-meta-item">
-                                        <span>Check-in thực tế</span>
-                                        <strong>${appt.boardingDetail.formattedActualCheckIn}</strong>
-                                    </div>
-                                </c:if>
-                                <c:if test="${not empty appt.boardingDetail.actualCheckOut}">
-                                    <div class="pc-meta-item">
-                                        <span>Check-out thực tế</span>
-                                        <strong>${appt.boardingDetail.formattedActualCheckOut}</strong>
-                                    </div>
-                                </c:if>
-                            </div>
-                        </c:if>
+                        <%@ include file="/WEB-INF/includes/appointmentItems.jspf" %>
 
                         <!-- Tóm tắt tài chính -->
                         <div class="pc-meta-grid">
