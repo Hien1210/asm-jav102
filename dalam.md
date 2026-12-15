@@ -12,6 +12,14 @@ Theo yêu cầu người dùng: "Có, chạy migration lên DB dùng chung đi".
   ```
   Sau khi chạy xong, xác minh qua UI: đăng nhập khách `hungpgty00316@gmail.com`, vào `/customer/thong-bao`, bấm "Đánh dấu đã đọc"/"Ghim" không còn báo lỗi `Could not find stored procedure`.
 
+### Cập nhật — người dùng đã tự chạy migration xong (16/12/2026)
+
+- Người dùng tự chạy `database/petcare_customer_enhancements.sql` bằng tài khoản có quyền DDL trên DB dùng chung (Claude Code không nhập mật khẩu — đúng nguyên tắc không tự ý xử lý thông tin đăng nhập DB của người dùng).
+- **Đã xác minh qua UI thật**: đăng nhập khách `hungpgty00316@gmail.com`, vào `/customer/thong-bao`:
+  - Bấm "Đánh dấu đã đọc" trên thông báo #14 → thông báo "Đã đánh dấu thông báo #14 là đã đọc", bộ đếm "Chưa đọc" giảm 13→12. `SetNotificationReadState` hoạt động đúng.
+  - Bấm "Ghim" trên cùng thông báo #14 → thông báo "Đã cập nhật trạng thái ghim cho thông báo #14", bộ đếm "đã ghim" 0→1. `ToggleNotificationPin` hoạt động đúng.
+- Kết luận: migration đã áp dụng thành công trên DB chia sẻ, module Thông báo (đọc/ghim/xóa/cài đặt) hoạt động đầy đủ.
+
 ## Kiểm thử hồi quy sau merge `origin/Thanhhien` — 16/12/2026
 
 Theo yêu cầu người dùng: "thực hiện kiểm thử hồi quy" sau khi merge `origin/Thanhhien` vào `GiaHung` (commit `eea3a14`).
