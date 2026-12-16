@@ -7,6 +7,21 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface RoomDAO {
+    record Stay(int id, String pet, String room, LocalDate arrival, LocalDate departure, String status) {
+        public String message() {
+            var format = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            String state = switch (status) {
+                case "PENDING" -> "chờ xác nhận";
+                case "CONFIRMED" -> "đã xác nhận";
+                default -> "đang lưu trú";
+            };
+            return "Bé " + pet + " đã có lịch #" + id + " (" + state + ") tại phòng " + room
+                    + " từ " + arrival.format(format) + " đến " + departure.format(format)
+                    + ". Đổi phòng vẫn trùng lịch của bé. Hãy chọn ngày khác hoặc kiểm tra lịch đã đặt.";
+        }
+    }
+
+    Stay overlappingStay(int owner, int pet, LocalDate in, LocalDate out) throws SQLException;
 
     /** Non-maintenance rooms that can be booked for boarding. */
     List<Rooms> findBookableRooms() throws SQLException;

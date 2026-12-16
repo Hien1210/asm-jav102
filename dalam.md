@@ -1,5 +1,13 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Thông báo phân biệt trùng bé và trùng phòng
+
+Tra cứu lịch theo tài khoản và thú cưng, hiển thị lịch trùng đầu tiên với tên bé, mã lịch, trạng thái, phòng, ngày nhận/trả và liên kết xem lịch. Nếu chỉ phòng bận thì gợi ý phòng khác. Đã khởi động lại Tomcat và kiểm tra phản hồi thật cho lịch #54, Chrome thử liên kết và đổi ngày với dữ liệu mẫu. Maven đạt 153, bỏ qua 3. Không tạo hay hủy lịch.
+
+## Thử BC-DEMO ngày 18–19/12/2026 trên web
+
+Đăng nhập tài khoản khách thử của dự án, chỉ có bé h (#7). Trang đặt phòng trả PET_BUSY ở bước kiểm tra trước khi gửi. SQL xác nhận lịch #54 đang chờ tại STD-01 cùng ngày, tiếp sau #51 và #53. Không tạo, hủy hoặc thanh toán lịch. Chưa kiểm tra được bé Lucky trong ảnh.
+
 ## Kiểm tra lại cảnh báo trùng ngày lưu trú 16/12/2026
 
 Khi đổi ngày, phòng hoặc bé, bỏ cảnh báo của lần đặt phòng trước và cập nhật phòng trống. Nếu ngày trả không còn sau ngày nhận, tự chuyển sang ngày kế tiếp. Trong lúc tra cứu khóa chọn phòng và nút xác nhận. Truy vấn thật ghi nhận BC-DEMO bận 17–18/12 và trống 18–19/12. Chrome trên trang JSP thử với phản hồi mô phỏng xác nhận đổi ngày, bỏ thông báo cũ, chọn lại được phòng và mở nút xác nhận. Không tạo hoặc hủy lịch.

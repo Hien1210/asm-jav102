@@ -78,7 +78,7 @@
             flex-shrink: 0;
         }
     </style>
-<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/service-slots.css">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/service-slots.css?v=3">
 </head>
 <body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-today="${todayIso}" data-tomorrow="${tomorrowIso}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
@@ -1409,6 +1409,6 @@
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/service-slots.js" data-url="${pageContext.request.contextPath}/customer/gio-trong"></script>
-<script src="${pageContext.request.contextPath}/assets/js/booking-availability.js?v=boarding2" data-base="${pageContext.request.contextPath}/customer/"></script>
+<script src="${pageContext.request.contextPath}/assets/js/booking-availability.js?v=boarding3" data-base="${pageContext.request.contextPath}/customer/"></script>
 </body>
 </html>

@@ -28,8 +28,9 @@ public class AvailabilityServlet extends HttpServlet {
                     resp.sendError(400);
                     return;
                 }
-                if (rooms.hasStay(owner, pet, in, out)) {
-                    resp.getWriter().print("PET_BUSY");
+                var stay = rooms.overlappingStay(owner, pet, in, out);
+                if (stay != null) {
+                    resp.getWriter().print("PET_BUSY:" + stay.id() + ":" + stay.message());
                     return;
                 }
                 resp.getWriter().print(rooms.findAvailableRoomsForDates(in,out).stream()

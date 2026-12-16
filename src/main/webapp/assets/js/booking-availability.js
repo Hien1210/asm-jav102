@@ -26,6 +26,8 @@
             select.after(note);
         }
         note.textContent = text;
+        note.classList.remove('stay-conflict');
+        return note;
     }
 
     function filter(select, options, unavailable, prompt) {
@@ -91,18 +93,30 @@
         try {
             const result = await query('phong-trong',{in:start,out:end,pet:form.elements.petId.value},signal);
             if (signal.aborted) return;
-            const busy = result === 'PET_BUSY';
+            const conflict = /^PET_BUSY:(\d+):([\s\S]+)$/.exec(result);
+            const busy = !!conflict || result === 'PET_BUSY';
             const ids = new Set(result.split(',').filter(Boolean));
             const options = [...rooms.querySelectorAll('option[data-rate]')];
             const previous = rooms.selectedOptions[0]?.textContent.trim().split(' — ')[0];
             const lost = filter(rooms,options,o => busy || !ids.has(o.value),'Chọn phòng còn trống');
             const count = options.filter(o => !o.disabled).length;
             rooms.disabled = submit.disabled = count === 0;
-            hint(rooms, busy ? 'Bé đã có lịch lưu trú trùng ngày. Hãy đổi ngày hoặc xem Lịch hẹn của tôi.'
-                : !count ? 'Không còn phòng trống trong khoảng này. Hãy đổi ngày nhận hoặc trả phòng.'
+            if (busy) {
+                const note = hint(rooms, conflict ? conflict[2] : 'Bé đã có lịch lưu trú trùng ngày. Hãy đổi ngày hoặc kiểm tra lịch đã đặt.');
+                note.classList.add('stay-conflict');
+                const link = document.createElement('a');
+                link.href = base + 'lich-hen' + (conflict ? '?highlight=' + conflict[1] + '#appt-' + conflict[1] : '');
+                link.textContent = conflict ? 'Xem lịch #' + conflict[1] : 'Xem lịch hẹn của tôi';
+                note.append(' ', link);
+                return;
+            }
+            const alternatives = options.filter(o => !o.disabled).slice(0,3)
+                .map(o => o.textContent.trim().split(' — ')[0]).join(', ');
+            const note = hint(rooms, !count ? 'Không còn phòng trống trong khoảng này. Hãy đổi ngày nhận hoặc trả phòng.'
                 : (lost ? 'Phòng ' + previous + ' đang bận. ' : '') + 'Còn ' + count + ' phòng phù hợp từ '
                     + start.split('-').reverse().join('/') + ' đến ' + end.split('-').reverse().join('/')
-                    + (rooms.value ? '.' : '. Hãy chọn phòng để xem tổng tiền.'));
+                    + (rooms.value ? '.' : '. Bạn có thể chọn ' + alternatives + '.'));
+            if (lost || !count) note.classList.add('stay-conflict');
         } catch {
             if (!signal.aborted) {
                 hint(rooms,'Chưa kiểm tra được phòng. Thử lại hoặc đổi ngày.');

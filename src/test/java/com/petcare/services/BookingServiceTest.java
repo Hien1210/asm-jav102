@@ -111,6 +111,35 @@ class BookingServiceTest {
     }
 
     @Test
+    void boardingDistinguishesOwnStayFromRoomConflict() {
+        var day = DateUtil.todayVn().plusDays(1);
+        var room = new Rooms();
+        room.setRoomId(6);
+        room.setRoomCode("BC-DEMO");
+        var loader = getClass().getClassLoader();
+        PetDAO pets = (PetDAO) Proxy.newProxyInstance(loader, new Class[]{PetDAO.class},
+                (p,m,a) -> ownedPet(7,3));
+        com.petcare.daos.AppointmentDAO bookings = (com.petcare.daos.AppointmentDAO) Proxy.newProxyInstance(
+                loader, new Class[]{com.petcare.daos.AppointmentDAO.class},
+                (p,m,a) -> { throw new java.sql.SQLException("conflict","S0001",51012); });
+        for (boolean petBusy : new boolean[]{true,false}) {
+            RoomDAO rooms = (RoomDAO) Proxy.newProxyInstance(loader,new Class[]{RoomDAO.class},
+                    (p,m,a) -> switch (m.getName()) {
+                        case "findById" -> room;
+                        case "overlappingStay" -> petBusy ? new RoomDAO.Stay(54,"h","STD-01",day,day.plusDays(1),"PENDING") : null;
+                        case "findAvailableRoomsForDates" -> List.of();
+                        default -> throw new AssertionError(m.getName());
+                    });
+            var service = new BookingService(pets,null,null,rooms,bookings);
+            String message = assertThrows(IllegalArgumentException.class,
+                    () -> service.bookBoarding(7,3,6,day,day.plusDays(1))).getMessage();
+            assertEquals(petBusy, message.contains("#54"));
+            assertEquals(petBusy, message.contains("STD-01"));
+            assertEquals(!petBusy, message.contains("BC-DEMO"));
+        }
+    }
+
+    @Test
     void boardingRejectsMaintenanceRoomAndInvalidDates() {
         Rooms maint = new Rooms();
         maint.setRoomId(5);
