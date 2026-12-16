@@ -1,8 +1,20 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Hoàn tất chỉnh sửa giao diện nhỏ — 16/12/2026
+
+- Người dùng xác nhận đã hoàn tất 5 thay đổi UI: giới hạn selector CSS của nút chọn kiểu đặt lịch để không áp dụng lên icon, giới hạn selector mô tả bước trên trang chủ, tăng version URL của hai CSS để trình duyệt lấy bản mới, và đổi chữ "Tiệt Trùng Tia UV-C" thành "Diệt Trùng Tia UV-C" trên trang dịch vụ.
+- Đã đối chiếu selector với cấu trúc HTML/JSP và kiểm tra `git diff --check` sạch. Đây là chỉnh sửa giao diện và nội dung; người dùng đã xác nhận hoàn thành, chưa chạy kiểm thử trình duyệt độc lập trong lượt commit này.
+
+## Đưa phần đồng bộ SQL và Java từ GiaHung vào Thanhhien — 16/12/2026
+
+- Lấy các tệp SQL, Java, kiểm thử và fixture liên quan đến commit `fd8980f` từ đầu nhánh `origin/GiaHung`, nơi đã giải quyết xung đột với `Thanhhien`. Cập nhật thêm `database/petcare_customer_enhancements.sql` để dùng tên bảng/cột mới. Không lấy log Tomcat, JSP sinh tự động, thay đổi giao diện và không xóa các script SQL cũ của nhánh hiện tại.
+- Có script cài mới `petcare.sql`, nâng cấp `petcare_upgrade_vi.sql`, đổi tên bảng/cột, dữ liệu mẫu và kịch bản vận hành. Java tiếp tục dùng tên class/model tiếng Anh; câu SQL trong các DAO dùng 14 tên bảng lõi tiếng Việt. Các bảng bổ trợ của chức năng thông báo vẫn có tên tiếng Anh.
+- Kiểm tra `rg` không còn tham chiếu `dbo.<tên bảng lõi cũ>` trong `src/main/java`; `git diff --check` sạch. Chạy `D:\netbeans\java\maven\bin\mvn.cmd -Dmaven.repo.local=C:\Users\ADMIN\.m2\repository -q test` bằng JDK 17: 147 test, 144 đạt, 3 tích hợp bỏ qua, 0 lỗi. Chưa tự chạy migration hoặc kiểm thử toàn bộ SQL trên database dùng chung.
+- Sau lượt đồng bộ, người dùng xác nhận đã thanh toán Online bằng PayOS thành công trên website. Đây là kết quả kiểm thử thủ công do người dùng cung cấp; không phải giao dịch do lượt kiểm thử Maven thực hiện.
+
 ## Quyền petcare_backend trên PetCare dùng chung ngày 16/12/2026
 
-Đăng nhập qua `bunnny.tail1f20d2.ts.net,1433` trả về `DESKTOP-VO3JCGJ\SQLEXPRESS`, trùng tên instance local. Tài khoản thuộc petcare_admin_app, có EXECUTE trên cả 10 thủ tục AdminSave/AdminDelete và AdminSetComboServices. AdminSaveCaLamViec không trả về object_id. Có SELECT trên CaLamViec và TaiKhoan, không có INSERT/UPDATE/DELETE trực tiếp trên hai bảng, không có CREATE PROCEDURE hay db_owner. Chỉ đọc metadata, không thực thi ghi hoặc đổi quyền.
+Đăng nhập qua `bunnny.tail1f20d2.ts.net,1433` trả về `DESKTOP-VO3JCGJ\\SQLEXPRESS`, trùng tên instance local. Tài khoản thuộc petcare_admin_app, có EXECUTE trên cả 10 thủ tục AdminSave/AdminDelete và AdminSetComboServices. AdminSaveCaLamViec không trả về object_id. Có SELECT trên CaLamViec và TaiKhoan, không có INSERT/UPDATE/DELETE trực tiếp trên hai bảng, không có CREATE PROCEDURE hay db_owner. Chỉ đọc metadata, không thực thi ghi hoặc đổi quyền.
 
 ## Sửa lỗi 2812 khi thêm ca ngày 16/12/2026
 
@@ -18,7 +30,7 @@ Ngoài `PetCare`, SQLEXPRESS có 5 bản `PetCare_ViQa_*` tạo tối 15/12, 2 b
 
 ## Kiểm tra lỗi kết nối SQL Server 26 — 16/12/2026
 
-- Kết nối thành công tới PetCare trên `localhost\SQLEXPRESS` bằng Windows Authentication. Máy chủ dùng chung `bunnny.tail1f20d2.ts.net,1433` phản hồi TCP. Ảnh lỗi không hiển thị tên máy chủ đã nhập.
+- Kết nối thành công tới PetCare trên `localhost\\SQLEXPRESS` bằng Windows Authentication. Máy chủ dùng chung `bunnny.tail1f20d2.ts.net,1433` phản hồi TCP. Ảnh lỗi không hiển thị tên máy chủ đã nhập.
 
 ## Thử chạy migration `petcare_customer_enhancements.sql` lên DB dùng chung — 16/12/2026
 
@@ -28,7 +40,7 @@ Theo yêu cầu người dùng: "Có, chạy migration lên DB dùng chung đi".
 - Đúng với tiền lệ đã ghi nhận nhiều lần trong file này (`petcare_password_reset.sql`, `petcare_email_verification.sql`...): tài khoản ứng dụng `petcare_backend` không có quyền DDL (`CREATE TABLE`/`CREATE PROCEDURE`) trên DB dùng chung — chỉ có quyền `EXECUTE`/`SELECT` qua các procedure đã cấp sẵn.
 - **Chưa tự thử tài khoản khác hay xin thêm quyền** — theo đúng nguyên tắc đã áp dụng xuyên suốt dự án. **Việc cần làm (cần người có quyền `db_owner`/`sysadmin` trên `bunnny.tail1f20d2.ts.net`):** tự đăng nhập SSMS hoặc chạy:
   ```
-  sqlcmd -S "bunnny.tail1f20d2.ts.net,1433" -d PetCare -U <tai_khoan_db_owner> -P "<mat_khau>" -N -C -b -f 65001 -i database\petcare_customer_enhancements.sql
+  sqlcmd -S "bunnny.tail1f20d2.ts.net,1433" -d PetCare -U <tai_khoan_db_owner> -P "<mat_khau>" -N -C -b -f 65001 -i database\\petcare_customer_enhancements.sql
   ```
   Sau khi chạy xong, xác minh qua UI: đăng nhập khách `hungpgty00316@gmail.com`, vào `/customer/thong-bao`, bấm "Đánh dấu đã đọc"/"Ghim" không còn báo lỗi `Could not find stored procedure`.
 
@@ -145,14 +157,14 @@ Người dùng phản hồi muốn biểu đồ cột dọc (column chart) hoặ
 - `mvn compile` (Maven bundled IntelliJ) sạch cho cả 2 thay đổi.
 
 **Chưa làm trong lượt này**:
-- **Chưa restart được Tomcat** để nạp class/servlet mới — hệ thống phân loại hành động tự động của Claude Code chặn lệnh `shutdown.bat` vì coi là hành động có thể phá hoại tiến trình đang chạy (đúng vì đây là Tomcat chạy nền lâu dài qua cấu hình "Smart Tomcat" của IntelliJ — `catalinaBase=F:\asm-jav102`, Tomcat home `F:\apache-tomcat-10.1.54-windows-x64\apache-tomcat-10.1.54`, đọc từ `.idea/workspace.xml`). Cần người dùng tự bấm Restart trong IntelliJ (nút Smart Tomcat) hoặc xác nhận rõ cho phép chạy `shutdown.bat`/`startup.bat` để tự restart và xác minh lại qua trình duyệt.
+- **Chưa restart được Tomcat** để nạp class/servlet mới — hệ thống phân loại hành động tự động của Claude Code chặn lệnh `shutdown.bat` vì coi là hành động có thể phá hoại tiến trình đang chạy (đúng vì đây là Tomcat chạy nền lâu dài qua cấu hình "Smart Tomcat" của IntelliJ — `catalinaBase=F:\\asm-jav102`, Tomcat home `F:\\apache-tomcat-10.1.54-windows-x64\\apache-tomcat-10.1.54`, đọc từ `.idea/workspace.xml`). Cần người dùng tự bấm Restart trong IntelliJ (nút Smart Tomcat) hoặc xác nhận rõ cho phép chạy `shutdown.bat`/`startup.bat` để tự restart và xác minh lại qua trình duyệt.
 - Chưa test lại qua trình duyệt sau khi sửa (phải chờ restart Tomcat trước).
 - Chưa xử lý vấn đề #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) — cần chạy lại seed cho khoảng ngày hiện tại, ngoài phạm vi "sửa lỗi code" lần này.
 - Chưa commit/push các thay đổi.
 
 ## Xác minh 2 lỗi đã sửa — lộ ra lỗi THẬT nằm ở DB chia sẻ, không phải code — 12/12/2026
 
-- Được phép tự restart Tomcat (`shutdown.bat`/`startup.bat` qua `JAVA_HOME`/`CATALINA_HOME=F:\apache-tomcat-10.1.54-windows-x64\apache-tomcat-10.1.54`/`CATALINA_BASE=F:\asm-jav102`), đã restart thành công 2 lần trong lượt làm trước (10/12) và 1 lần nữa hôm nay (12/12, vì Tomcat đã bị tắt giữa 2 lượt làm — không rõ do ai/vì sao, không phải do phiên này).
+- Được phép tự restart Tomcat (`shutdown.bat`/`startup.bat` qua `JAVA_HOME`/`CATALINA_HOME=F:\\apache-tomcat-10.1.54-windows-x64\\apache-tomcat-10.1.54`/`CATALINA_BASE=F:\\asm-jav102`), đã restart thành công 2 lần trong lượt làm trước (10/12) và 1 lần nữa hôm nay (12/12, vì Tomcat đã bị tắt giữa 2 lượt làm — không rõ do ai/vì sao, không phải do phiên này).
 - Lưu ý: giữa 2 lượt làm, có 1 commit `x` (12/12 10:23, tác giả `hungpgty00316`) đã tự gộp toàn bộ thay đổi của phiên trước (`ThuCungServlet.java`, `PaymentDAOImpl.java`, `dalam.md`, `docs/TEST_PLAN.md`) + vài file sinh ra (JSP compiled `.java` trong `work/`, access log) — không phải do Claude Code commit.
 
 **`/customer/thu-cung` (lỗi #1) — xác minh qua trình duyệt với khách `hungpgty00316@gmail.com`:**
@@ -169,12 +181,11 @@ Người dùng phản hồi muốn biểu đồ cột dọc (column chart) hoặ
 - Cả 2 trường hợp trên đều fail ở tầng DB, không phải tầng Java: `ConfirmCounterCash` không tồn tại trên DB chia sẻ (xác nhận trực tiếp); `UpdatePet`/`DeletePet` nhiều khả năng cùng tình trạng (không tồn tại hoặc thiếu `GRANT EXECUTE`) — chỉ `CreatePet` chạy được.
 - Đã đọc `database/petcare.sql`: cả 3 thủ tục (`ConfirmCounterCash` dòng ~1727, `UpdatePet`/`CreatePet`/`DeletePet` dòng ~1220) và phần cấp quyền tương ứng (dòng 1336-1380, vòng lặp `GRANT EXECUTE ... TO petcare_booking_app/petcare_payment_app/petcare_admin_app/petcare_backend`) **đã có đầy đủ trong file script**, tự ghi chú "Incremental migration: safe to re-run on the existing live PetCare database... Run with a db_owner / sysadmin account." → script đúng, nhưng rất có khả năng **chưa từng được chạy đầy đủ trên DB chia sẻ thật** (hoặc chạy từ bản cũ trước khi các thủ tục này được thêm vào) — khớp với việc các file `grant_auth_permissions.sql`/`admin_catalog.sql`/`petcare_customer_features.sql` từng bị xóa khỏi repo (ghi nhận ở git status đầu phiên) có thể đã được gộp vào `petcare.sql` nhưng không ai chạy lại bản gộp này trên DB chia sẻ.
 - **Việc cần làm (không tự làm, cần người có quyền `db_owner`/`sysadmin` trên DB chia sẻ `bunnny.tail1f20d2.ts.net`):** chạy lại `database/petcare.sql` (hoặc tối thiểu đoạn `CREATE OR ALTER PROCEDURE dbo.ConfirmCounterCash/UpdatePet/DeletePet` + đoạn `GRANT` dòng 1336-1380) bằng SSMS/sqlcmd với tài khoản có quyền DDL. Claude Code không có và không tự ý xin thêm quyền DB admin để tự chạy DDL trên DB chia sẻ.
-- Code 2 lỗi (`ThuCungServlet.java`, `PaymentDAOImpl.java`) **đã đúng và sẵn sàng** — sẽ tự hết lỗi ngay khi DB chia sẻ được vá, không cần sửa thêm gì ở tầng Java.
 
 ### Cập nhật — người dùng đã tự chạy lại `database/petcare.sql` trên DB chia sẻ qua SSMS (12/12/2026, ~10:37)
 
 - Người dùng tự đăng nhập SSMS với quyền admin và tự chạy toàn bộ `database/petcare.sql` (Claude Code không nhập mật khẩu/đăng nhập SQL — đúng nguyên tắc không tự ý xử lý mật khẩu của người dùng).
-- Kết quả chạy: nhiều lỗi "already exists" (Msg 2714/15023) ở phần đầu file — đây là phần cài đặt cho DB trống (`Msg 51000 'Install only into an empty database.'`), DB chia sẻ đã có dữ liệu nên các `CREATE TABLE`/`CREATE PROCEDURE` (không có `OR ALTER`) ở đoạn này báo trùng tên, **không ảnh hưởng** tới phần cần sửa. Không có lỗi nào ở các đoạn `CreatePet`/`UpdatePet`/`DeletePet`/`ConfirmCounterCash`/đoạn `GRANT` dòng 1336-1380 (dùng `CREATE OR ALTER`) — các đoạn này chạy sạch. Script kết thúc đúng ở guard "PetCare already has 14 application tables." như thiết kế.
+- Kết quả chạy: nhiều lỗi "already exists" (Msg 2714/15023) ở phần đầu file — đây là phần cài đặt cho DB trống (`Msg 51000 'Install only into an empty database.'`), DB chia sẻ đã có dữ liệu nên các `CREATE TABLE`/`CREATE PROCEDURE` (không có `OR ALTER`) ở đoạnนี้ báo trùng tên, **không ảnh hưởng** tới phần cần sửa. Không có lỗi nào ở các đoạn `CreatePet`/`UpdatePet`/`DeletePet`/`ConfirmCounterCash`/đoạn `GRANT` dòng 1336-1380 (dùng `CREATE OR ALTER`) — các đoạn này chạy sạch. Script kết thúc đúng ở guard "PetCare already has 14 application tables." như thiết kế.
 - **Verify lại ngay qua trình duyệt, cả 3 thao tác đều PASS thật trên DB chia sẻ:**
   - Sửa thú cưng (UpdatePet): đổi cân nặng pet QA #11 → "Đã cập nhật thú cưng" thành công.
   - Xóa thú cưng (DeletePet): xóa pet QA #11 → "Đã xóa thú cưng." thành công, dọn sạch dữ liệu test (danh sách khách `hungpgty00316@gmail.com` về lại đúng 1 pet gốc #7).
@@ -1324,3 +1335,9 @@ Bổ sung 56 lịch vào `database/petcare_sample_data.sql`, nâng tổng khi c�
 - Chưa chạy lại toàn bộ Maven test suite sau thay đổi này vì không đụng code Java, chỉ sửa schema DB dùng chung.
 
 - Thay ba cụm ảnh bị mờ hoặc thiếu nội dung ở mục 3.8.10 báo cáo PetCare. Chụp lại trang chủ, cơ sở Quận 3 và các màn hình xác thực từ bản chạy cục bộ; dùng bản xem trước JSP cho bước tạo mật khẩu mới. Xác nhận ba ảnh mới đúng vị trí trong Google Docs.
+
+## Sửa xung đột CSS selector tại `/home` (4 bước) và `/customer/dat-lich` (4 hình thức đặt lịch) — 16/12/2026
+
+- Trên trang chủ (`/home`), selector `.p4b-step span` trong `src/main/webapp/assets/css/home.css` đè lên `.p4b-num`, khiến 4 ô số `01`–`04` mất `display: inline-flex` và bị đổi từ chữ trắng sang màu xám `#607080` trên nền xanh `#075C45`.
+- Trên trang đặt lịch (`/customer/dat-lich`), selector `.bk-mode-btn span` trong `src/main/webapp/assets/css/customer.css` đè lên `.bk-mode-ico`, khiến 4 ô icon (`Dịch vụ lẻ`, `Nhiều dịch vụ`, `Gói Combo`, `Phòng lưu trú`) mất căn giữa flex (SVG bị lệch góc trên bên trái) và các thẻ chưa chọn bị đổi màu icon sang xám mờ.
+- Đã sửa thành `.p4b-step > div span` (`home.css`), `.bk-mode-btn > span:not(.bk-mode-ico)` và `.bk-mode-btn.active > span:not(.bk-mode-ico)` (`customer.css`), đồng thời nâng `home.css?v=17` ở `src/main/webapp/index.jsp` và `customer.css?v=5` ở `src/main/webapp/customer/datLich.jsp`. Đã chạy `mvn -q war:exploded` thành công (chưa chụp trình duyệt lại trên Tomcat đang chạy).
