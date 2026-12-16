@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff.css?v=figma-20261128">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/service-slots.css">
 </head>
 <body data-skeleton-variant="workspace" data-skeleton-entry>
     <c:set var="staffPage" value="counter"/>
@@ -87,7 +88,7 @@
                             </c:forEach>
                         </select>
 
-                        <label for="counter-staffChoice">Dịch vụ &amp; nhân viên thực hiện</label>
+                        <label for="counter-staffChoice">Chọn dịch vụ và nhân viên</label>
                         <c:choose>
                             <c:when test="${empty staffByService}">
                                 <p class="empty-note">Hiện chưa có dịch vụ nào mở để đặt lịch.</p>
@@ -100,7 +101,7 @@
                                                 <c:set var="staffChoiceValue" value="${entry.key.serviceId}_${staff.staffId}"/><option value="${staffChoiceValue}" data-price="${entry.key.price}" data-service="${fn:escapeXml(entry.key.name)}" data-staff="${fn:escapeXml(staff.fullName)}" ${param.staffChoice == staffChoiceValue ? 'selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
                                             </c:forEach>
                                             <c:if test="${empty entry.value}">
-                                                <option disabled>Chưa có nhân viên nhận dịch vụ này</option>
+                                                <option disabled value="">Tạm ngừng nhận lịch · chưa có nhân viên</option>
                                             </c:if>
                                         </optgroup>
                                     </c:forEach>
@@ -121,11 +122,11 @@
                             <div>
                                 <label for="counter-method">Phương thức thu tiền</label><select id="counter-method" name="method" required>
                                     <option value="CASH" ${param.method != 'ONLINE' ? 'selected' : ''}>Tiền mặt</option>
-                                    <option value="ONLINE" ${param.method == 'ONLINE' ? 'selected' : ''}>Chuyển khoản / Online</option>
+                                    <option value="ONLINE" ${param.method == 'ONLINE' ? 'selected' : ''}>Quét QR PayOS</option>
                                 </select>
                             </div>
                             <div>
-                                <label for="counter-transactionRef">Mã giao dịch (bắt buộc nếu chọn Online)</label><input id="counter-transactionRef" type="text" name="transactionRef" value="${fn:escapeXml(param.transactionRef)}" maxlength="100" />
+                                <p id="counter-help">Chọn QR PayOS để khách quét mã bằng ứng dụng ngân hàng.</p>
                             </div>
                         </div>
 
@@ -134,11 +135,12 @@
                 </div>
             </c:if>
         </c:if>
-        </section><aside class="workspace-rail counter-summary" aria-label="Tóm tắt đơn tại quầy"><div class="rail-card"><h2>Tóm tắt đơn tại quầy</h2><dl class="order-summary"><dt>Khách hàng</dt><dd><c:out value="${empty customer ? 'Chưa chọn khách' : customer.fullName}"/></dd><dt>Thú cưng</dt><dd data-summary-pet>Chưa chọn</dd><dt>Ngày hẹn</dt><dd data-summary-date>Chưa chọn</dd><dt>Giờ hẹn</dt><dd data-summary-time>Chưa chọn</dd><dt>Phụ trách</dt><dd data-summary-staff>Chưa chọn</dd><dt>Dịch vụ</dt><dd data-summary-service>Chưa chọn</dd></dl><div class="order-total"><span>Tổng tiền dự kiến</span><strong data-summary-price>—</strong></div><p class="support-note">Giá hiển thị theo dịch vụ đã chọn. Hệ thống kiểm tra lại khi xác nhận.</p><c:if test="${not empty pets}"><a class="btn btn-primary" href="#counter-confirm">Kiểm tra &amp; hoàn tất đơn</a></c:if></div><div class="rail-card accent"><h2>Trước khi hoàn tất</h2><p>Chỉ xác nhận thu tiền khi đã nhận tiền mặt hoặc kiểm tra giao dịch chuyển khoản. Với Online, hãy nhập mã giao dịch để đối soát.</p><p>Tại quầy hiện hỗ trợ một dịch vụ cho mỗi lần đặt.</p></div></aside></div>
+        </section><aside class="workspace-rail counter-summary" aria-label="Tóm tắt đơn tại quầy"><div class="rail-card"><h2>Tóm tắt đơn tại quầy</h2><dl class="order-summary"><dt>Khách hàng</dt><dd><c:out value="${empty customer ? 'Chưa chọn khách' : customer.fullName}"/></dd><dt>Thú cưng</dt><dd data-summary-pet>Chưa chọn</dd><dt>Ngày hẹn</dt><dd data-summary-date>Chưa chọn</dd><dt>Giờ hẹn</dt><dd data-summary-time>Chưa chọn</dd><dt>Phụ trách</dt><dd data-summary-staff>Chưa chọn</dd><dt>Dịch vụ</dt><dd data-summary-service>Chưa chọn</dd></dl><div class="order-total"><span>Tổng tiền dự kiến</span><strong data-summary-price>—</strong></div><p class="support-note">Giá hiển thị theo dịch vụ đã chọn. Hệ thống kiểm tra lại khi xác nhận.</p><c:if test="${not empty pets}"><a class="btn btn-primary" href="#counter-confirm">Kiểm tra &amp; hoàn tất đơn</a></c:if></div><div class="rail-card accent"><h2>Trước khi hoàn tất</h2><p>Chỉ xác nhận tiền mặt khi đã nhận tiền. Với QR PayOS, giữ màn hình mở đến khi hệ thống xác nhận đã nhận tiền.</p><p>Tại quầy hiện hỗ trợ một dịch vụ cho mỗi lần đặt.</p></div></aside></div>
         <footer class="page-footer"><span>PetCare · Không gian nhân viên</span><span>Đúng thông tin, trọn trải nghiệm.</span></footer>
     </main>
-    <script src="${pageContext.request.contextPath}/assets/js/staff.js?v=figma-20261128" defer></script>
+    <script src="${pageContext.request.contextPath}/assets/js/staff.js?v=slots1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/workspace-dialog.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/service-slots.js" data-url="${pageContext.request.contextPath}/staff/gio-trong"></script>
 </body>
 </html>

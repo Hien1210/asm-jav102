@@ -22,10 +22,14 @@ public final class PayOSClient implements PayOSGateway {
     private static final Logger LOGGER = LoggerFactory.getLogger(PayOSClient.class);
     public static final long DEFAULT_LINK_TIMEOUT_SECONDS = 60L;
 
-    private final PayOS payOS;
+    private PayOS payOS;
 
-    public PayOSClient() {
-        this.payOS = buildFromConfig();
+    // Counter bookings and cash payments do not require online credentials.
+    private synchronized PayOS client() {
+        if (payOS == null) {
+            payOS = buildFromConfig();
+        }
+        return payOS;
     }
 
     public static long resolveLinkTimeoutSeconds() {
@@ -55,6 +59,12 @@ public final class PayOSClient implements PayOSGateway {
                 .build();
     }
 
+    public static boolean isConfigured() {
+        return !isMissing(ConfigUtil.get("payos.client.id", "PAYOS_CLIENT_ID", "").trim())
+                && !isMissing(ConfigUtil.get("payos.api.key", "PAYOS_API_KEY", "").trim())
+                && !isMissing(ConfigUtil.get("payos.checksum.key", "PAYOS_CHECKSUM_KEY", "").trim());
+    }
+
     private static PayOS buildFromConfig() {
         String clientId = ConfigUtil.get("payos.client.id", "PAYOS_CLIENT_ID", "").trim();
         String apiKey = ConfigUtil.get("payos.api.key", "PAYOS_API_KEY", "").trim();
@@ -78,7 +88,7 @@ public final class PayOSClient implements PayOSGateway {
             long expiredAt = Instant.now().getEpochSecond() + resolveLinkTimeoutSeconds();
             CreatePaymentLinkRequest request = buildCreatePaymentLinkRequest(
                     orderCode, amount, description, returnUrl, cancelUrl, expiredAt);
-            CreatePaymentLinkResponse result = payOS.paymentRequests().create(request);
+            CreatePaymentLinkResponse result = client().paymentRequests().create(request);
             long effectiveExpiredAt = result.getExpiredAt() != null && result.getExpiredAt() > 0
                     ? result.getExpiredAt()
                     : expiredAt;
@@ -103,7 +113,7 @@ public final class PayOSClient implements PayOSGateway {
     @Override
     public String getPaymentStatus(long orderCode) throws IOException {
         try {
-            PaymentLink info = payOS.paymentRequests().get(orderCode);
+            PaymentLink info = client().paymentRequests().get(orderCode);
             return info.getStatus().getValue();
         } catch (Exception e) {
             LOGGER.warn("PayOS getPaymentStatus thất bại orderCode={}: {}", orderCode, e.getMessage());
@@ -119,7 +129,7 @@ public final class PayOSClient implements PayOSGateway {
     @Override
     public void cancel(long orderCode) {
         try {
-            payOS.paymentRequests().cancel(orderCode);
+            client().paymentRequests().cancel(orderCode);
         } catch (Exception e) {
             LOGGER.warn("PayOS cancel thất bại orderCode={}: {}", orderCode, e.getMessage());
         }

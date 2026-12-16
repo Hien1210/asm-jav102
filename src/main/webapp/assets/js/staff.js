@@ -1,11 +1,11 @@
 const paymentMethod = document.querySelector('#counter-method');
-const transactionReference = document.querySelector('#counter-transactionRef');
-if (paymentMethod && transactionReference) {
-    const updateRequirement = () => {
-        transactionReference.required = paymentMethod.value === 'ONLINE';
+if (paymentMethod) {
+    const updateButton = () => {
+        document.getElementById("counter-confirm").textContent = paymentMethod.value === "ONLINE"
+            ? "Đặt lịch và tạo QR PayOS" : "Đặt lịch và xác nhận đã nhận tiền mặt";
     };
-    paymentMethod.addEventListener('change', updateRequirement);
-    updateRequirement();
+    paymentMethod.addEventListener("change", updateButton);
+    updateButton();
 }
 
 // Appointment filters apply only to the staff member's server-authorized daily list.
@@ -59,6 +59,9 @@ const updateOrderSummary = () => {
 };
 for (const control of [petSelect, serviceSelect, bookingDate, bookingTime]) control?.addEventListener('change', updateOrderSummary);
 for (const chip of document.querySelectorAll('[data-select-pet]')) chip.addEventListener('click', () => {
-    if (petSelect) { petSelect.value = chip.dataset.selectPet; updateOrderSummary(); }
+    if (petSelect) {
+        petSelect.value = chip.dataset.selectPet;
+        petSelect.dispatchEvent(new Event('change', {bubbles:true}));
+    }
 });
 updateOrderSummary();

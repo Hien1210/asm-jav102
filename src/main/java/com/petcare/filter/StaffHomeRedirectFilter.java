@@ -27,6 +27,10 @@ public class StaffHomeRedirectFilter implements Filter {
             resp.sendRedirect(req.getContextPath() + "/staff/lich-hen");
             return;
         }
+        if (SessionUtil.hasRole(req, Users.ROLE_CUSTOMER)) {
+            resp.sendRedirect(req.getContextPath() + "/customer/dat-lich");
+            return;
+        }
         chain.doFilter(request, response);
     }
 }

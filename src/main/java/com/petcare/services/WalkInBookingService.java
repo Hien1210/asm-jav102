@@ -113,10 +113,10 @@ public class WalkInBookingService {
 
     /**
      * Đặt lịch, xác nhận ngay (CONFIRMED, vì nhân viên đã xác nhận trực tiếp trước mặt khách) rồi
-     * thu đủ tiền tại quầy. Trả về appointment_id vừa tạo.
+     * trả về mã lịch trước khi thu tiền.
      */
-    public int bookAndSettleAtCounter(int customerId, int petId, int serviceId, int staffId,
-                                       LocalDateTime start, String method, String transactionRef)
+    public int bookAtCounter(int customerId, int petId, int serviceId, int staffId,
+                                       LocalDateTime start)
             throws SQLException {
         int appointmentId = bookingService.bookService(customerId, petId, serviceId, staffId, start);
 
@@ -128,19 +128,14 @@ public class WalkInBookingService {
                     e.getSQLState(), e);
         }
 
-        BigDecimal amount = findRemaining(customerId, appointmentId);
-        try {
-            paymentService.settleAtCounter(customerId, appointmentId, amount, method, transactionRef);
-        } catch (IllegalArgumentException e) {
-            throw new SQLException("Đặt lịch #" + appointmentId
-                    + " thành công nhưng chưa thu được tiền (" + e.getMessage()
-                    + "). Vào lại trang này, chọn đúng phương thức và thử thu tiền lại cho lịch hẹn #"
-                    + appointmentId + ".");
-        }
         return appointmentId;
     }
 
-    private BigDecimal findRemaining(int customerId, int appointmentId) throws SQLException {
+    public void collectCash(int customerId, int appointmentId) throws SQLException {
+        paymentService.settleCashAtCounter(customerId, appointmentId, findRemaining(customerId, appointmentId));
+    }
+
+    public BigDecimal findRemaining(int customerId, int appointmentId) throws SQLException {
         for (AppointmentBalance balance : paymentService.getPayableAppointments(customerId)) {
             if (balance.getAppointmentId() == appointmentId) {
                 return balance.getRemainingAmount();

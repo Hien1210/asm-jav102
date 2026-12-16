@@ -1,5 +1,34 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Phân công dịch vụ và chọn giờ ngày 16/12/2026
+
+- Quản trị viên vào Phân công dịch vụ để gán hoặc gỡ nhân viên. Khóa ngoại giữ phân công đã gắn với lịch sử. Nhân viên chỉ nhận dịch vụ cho chính mình trong Dịch vụ của tôi. Ca làm được xếp riêng.
+- Đã cài `database/petcare_service_staff.sql` trên PetCare. Thử phân công và nhận trùng trong transaction rồi rollback, không giữ phân công thử. Test và test2 chưa được gán người thực hiện.
+- Trang khách đặt lẻ, từng dòng nhiều dịch vụ và đặt tại quầy có gợi ý 7 ngày từ ngày chọn, cách 15 phút, theo thời lượng, giờ mở cửa, ca và lịch bận của bé hoặc nhân viên. Khi lưu vẫn kiểm tra lại, kể cả xung đột giữa các dòng mới. Combo và lưu trú giữ luồng riêng.
+- Maven đạt 152, bỏ qua 3. Tomcat thử nghiệm trả HTTP 200 trên 5 JSP. Đã kiểm tra SQL với ca có giờ trống và ca không đủ thời lượng, Chrome chọn ngày giờ bằng dữ liệu mẫu. Chưa đặt lịch thật.
+
+## Cập nhật cấu hình PayOS ngày 16/12/2026
+
+Đã bổ sung ba khóa trong application-local.properties được Git bỏ qua. JVM mới kiểm tra qua ConfigUtil đọc đủ ba giá trị đúng định dạng. Cần khởi động lại Tomcat để nạp cấu hình. Chưa gọi PayOS hoặc thay đổi giao dịch.
+
+## Thanh toán khách hàng ngày 16/12/2026
+
+Thiếu cả ba khóa PayOS trong cấu hình local và môi trường kiểm tra. ThanhToanServlet kiểm tra cấu hình trước khi tạo giao dịch ONLINE để tránh ghi thêm giao dịch chờ. Không thay đổi giao dịch cũ. Chưa xác minh được trạng thái thực tế của giao dịch #21 tại PayOS.
+
+## QR PayOS tại quầy ngày 16/12/2026
+
+Ở bước 3 chọn Quét QR PayOS thay cho nhập mã chuyển khoản thủ công. Tiền mặt vẫn xác nhận trực tiếp. Cần khai báo `payos.client.id`, `payos.api.key`, `payos.checksum.key` trong application-local.properties và khởi động lại Tomcat. Thiếu khóa sẽ dừng trước khi đặt lịch QR.
+
+Lịch đã xác nhận vẫn được giữ nếu QR hết hạn. Giữ màn hình mở để kiểm tra mỗi 4 giây, khi lỗi mạng kiểm tra lại sau 8 giây. Chỉ tạo mã mới khi giao dịch trước đã đóng. Đây là kiểm tra theo phiên, chưa có webhook chạy nền khi đóng trang. Không cần migration. Maven có 148 kiểm thử đạt và 3 bỏ qua. Chrome headless kiểm tra hiển thị, ẩn QR và báo thành công với phản hồi giả lập. Chưa thử PayOS thật.
+
+## Sửa lỗi 404 tại quầy ngày 16/12/2026
+
+Log Tomcat ghi nhận DatLichTaiQuayServlet và ProfileServlet không khởi tạo được khi thiếu cấu hình PayOS. PayOSClient chỉ tạo SDK ở lần gọi thanh toán trực tuyến đầu tiên. Đã thêm kiểm thử khởi tạo cả hai servlet. Maven chạy 149 kiểm thử, 146 đạt và 3 bỏ qua. Cần khởi động lại Tomcat để nạp servlet. Chưa thử đặt lịch thật.
+
+## Trang chủ khách hàng ngày 16/12/2026
+
+Sau đăng nhập, logo và nút Trang chủ của khách hàng dẫn tới `/customer/dat-lich`. StaffHomeRedirectFilter chuyển phiên CUSTOMER khỏi trang chủ công khai. index.jsp tải lại khi được khôi phục từ bộ nhớ lịch sử để kiểm tra phiên. LoginServletTest và AuthFilterTest đạt 5/5. Chưa thử trực tiếp trên trình duyệt.
+
 ## Quyền petcare_backend trên PetCare dùng chung ngày 16/12/2026
 
 Đăng nhập qua `bunnny.tail1f20d2.ts.net,1433` trả về `DESKTOP-VO3JCGJ\SQLEXPRESS`, trùng tên instance local. Tài khoản thuộc petcare_admin_app, có EXECUTE trên cả 10 thủ tục AdminSave/AdminDelete và AdminSetComboServices. AdminSaveCaLamViec không trả về object_id. Có SELECT trên CaLamViec và TaiKhoan, không có INSERT/UPDATE/DELETE trực tiếp trên hai bảng, không có CREATE PROCEDURE hay db_owner. Chỉ đọc metadata, không thực thi ghi hoặc đổi quyền.
@@ -1324,3 +1353,9 @@ Bổ sung 56 lịch vào `database/petcare_sample_data.sql`, nâng tổng khi c�
 - Chưa chạy lại toàn bộ Maven test suite sau thay đổi này vì không đụng code Java, chỉ sửa schema DB dùng chung.
 
 - Thay ba cụm ảnh bị mờ hoặc thiếu nội dung ở mục 3.8.10 báo cáo PetCare. Chụp lại trang chủ, cơ sở Quận 3 và các màn hình xác thực từ bản chạy cục bộ; dùng bản xem trước JSP cho bước tạo mật khẩu mới. Xác nhận ba ảnh mới đúng vị trí trong Google Docs.
+
+## Rà lại bộ ảnh báo cáo PetCare mục 3.8.10 — 16/12/2026
+
+- Rà 27 màn hình và dàn lại từ 7 cụm ảnh sang 4 cụm hai cột, bỏ phần đệm trắng và canh giữa các cụm trong Google Docs.
+- Chụp lại các màn hình xác thực, cơ sở Quận 3, hồ sơ theo vai trò và thanh toán. Dùng dữ liệu minh họa có chú thích cho hồ sơ và thanh toán.
+- Mở Google Docs để xác nhận tiêu đề, đoạn giới thiệu và cụm ảnh đầu hiển thị liền nhau.

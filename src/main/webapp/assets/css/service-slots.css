@@ -1,0 +1,7 @@
+.service-slots { margin:12px 0 18px; padding:16px; border:1px solid #b9dfd2; background:#f3fbf8; border-radius:14px; color:#153e35; font-size:14px; line-height:1.5; }
+.service-slots p { margin:6px 0; color:#435c57; }
+.service-slots div { display:flex; gap:8px; flex-wrap:wrap; }
+.service-slots div:last-child { max-height:210px; overflow:auto; margin-top:10px; }
+.service-slots button { margin:0; font:inherit; font-weight:600; cursor:pointer; padding:9px 12px; border-radius:10px; border:1px solid #a5cec3; background:white; color:#095945; }
+.service-slots button:hover,.service-slots button:focus-visible { outline:2px solid #08765c; outline-offset:-2px; }
+.service-slots button[aria-pressed=true] { background:#076049; color:white; }

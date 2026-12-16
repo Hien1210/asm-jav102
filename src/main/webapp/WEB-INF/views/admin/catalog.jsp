@@ -19,6 +19,7 @@
 <body data-skeleton-variant="workspace" data-skeleton-entry>
 <%@ include file="shell-start.jspf" %>
 <main id="main-content">
+    <c:if test="${module.path == 'dich-vu'}"><p class="sub">Sau khi thêm dịch vụ, hãy <a href="${pageContext.request.contextPath}/admin/phan-cong">phân công nhân viên</a> và <a href="${pageContext.request.contextPath}/admin/ca-lam-viec">xếp ca làm việc</a> để khách đặt lịch.</p></c:if>
     <div class="page-heading">
         <div><p class="eyebrow">KHÔNG GIAN QUẢN TRỊ</p><h1><c:out value="${module.title}"/></h1><p class="sub"><c:choose><c:when test="${module.path == 'thu-cung'}">Hồ sơ thú cưng của khách hàng, dùng để đặt lịch dịch vụ và lưu trú.</c:when><c:otherwise>Quản lý thông tin <c:out value="${fn:toLowerCase(module.title)}"/> và cập nhật dữ liệu tại một nơi.</c:otherwise></c:choose></p></div>
         <a class="button" href="${pageContext.request.contextPath}/admin/${module.path}#editor"><span aria-hidden="true">＋</span> Thêm mới</a>

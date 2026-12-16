@@ -171,6 +171,10 @@ public class ThanhToanServlet extends HttpServlet {
                 "Vui lòng chọn lịch hẹn cần thanh toán.");
         BigDecimal amount = parseDecimalRequired(request.getParameter("amount"));
         String method = trim(request.getParameter("method")).toUpperCase();
+        if (Payments.METHOD_ONLINE.equals(method) && !PayOSClient.isConfigured()) {
+            throw new IllegalArgumentException("PayOS chưa được cấu hình. Chưa tạo giao dịch mới. "
+                    + "Bạn có thể chọn tiền mặt tại quầy hoặc liên hệ nhân viên.");
+        }
         UUID paymentKey = resolvePaymentKey(request, session);
 
         int paymentId = paymentService.initiatePayment(customerId, appointmentId, amount, method, paymentKey);

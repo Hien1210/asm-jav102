@@ -5,6 +5,9 @@
 
 ## controllers
 
+- ServiceStaffServlet.java — `/admin/phan-cong` và `/staff/dich-vu` dùng `WEB-INF/views/serviceStaff.jsp` và ServiceStaffDAO để quản lý KyNangNhanVien.
+- ServiceSlotsServlet.java — `/customer/gio-trong` và `/staff/gio-trong` cung cấp giờ gợi ý cho `assets/js/service-slots.js`. Khi cài mới, chạy `database/petcare_service_staff.sql` sau `database/petcare.sql` để tạo SetServiceStaff và ListServiceSlots.
+
 - DangKyServlet.java
 - DangNhapServlet.java
 - DangXuatServlet.java
@@ -30,6 +33,7 @@
 - ThanhToanServlet.java (`/customer/thanh-toan`) — xem hóa đơn còn nợ, khởi tạo thanh toán `CASH`/`ONLINE` idempotent (`dbo.RecordPayment`), xác nhận giao dịch `ONLINE` (`PAID`) hoặc hủy yêu cầu `PENDING` (`FAILED`) qua `dbo.SetPaymentStatus`, lịch sử giao dịch & hoàn tiền.
 - ThuCungKhachHangServlet.java (`/customer/thu-cung`) — giao diện và thao tác thêm/sửa/xóa thú cưng của khách hàng, kiểm tra dữ liệu và quyền sở hữu qua `PetService`.
 - ThuTienMatServlet.java (`/staff/thu-tien`) — tra khoản tiền mặt chờ thu theo mã lịch và xác nhận qua `dbo.ConfirmCounterCash` trong `database/petcare.sql`.
+- CounterQrServlet.java (`/staff/qr-tai-quay`), `WEB-INF/views/staff/counterQr.jsp`, `assets/js/counter-qr.js` — nhận lịch từ DatLichTaiQuayServlet qua phiên nhân viên, tạo QR PayOS và kiểm tra trạng thái bằng PaymentService. POST dùng staffCsrfToken.
 - ThongBaoServlet.java (`/customer/thong-bao`) — hộp thư thông báo tương tác của khách hàng: lọc theo loại & trạng thái (`ALL`/`UNREAD`/`PINNED`), đánh dấu đã đọc/chưa đọc, ghim, xóa, dọn đã đọc và tùy chỉnh cài đặt thông báo (`dbo.ThongBao`, `dbo.NotificationStates`, `dbo.UserNotificationPrefs`).
 - TrangChuServlet.java
 
@@ -55,7 +59,7 @@
 - AuthFilter.java — xác minh trạng thái/vai trò hiện tại từ DB trước khi truy cập khu vực bảo vệ.
 - CustomerCsrfFilter.java — bảo vệ CSRF cho mọi POST `/customer/*` (kiểm tra `customerCsrfToken` qua form field hoặc header `X-CSRF-Token`).
 - ProfileCsrfFilter.java — bảo vệ CSRF cho mọi POST `/profile`, `/profile/*`, `/ho-so` gồm cả upload/xóa ảnh `/profile/media` (`profileCsrfToken`).
-- StaffHomeRedirectFilter.java — chuyển phiên STAFF từ `/home`, `/trang-chu`, `/index.jsp` về `/staff/lich-hen`.
+- StaffHomeRedirectFilter.java — từ `/home` (trang mặc định của `/`), `/trang-chu`, `/index.jsp`, chuyển CUSTOMER về `/customer/dat-lich` và STAFF về `/staff/lich-hen`.
 - package-info.java
 
 ## listener
