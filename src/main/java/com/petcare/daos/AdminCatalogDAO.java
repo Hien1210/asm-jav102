@@ -45,7 +45,7 @@ public class AdminCatalogDAO {
                     }
                 }
                 String placeholders=java.util.stream.IntStream.range(0,values.size()+2).mapToObj(i->"?").collect(Collectors.joining(","));
-                try (CallableStatement ps=c.prepareCall("{call dbo.AdminSave"+m.getTable()+"("+placeholders+")}")) {
+                try (CallableStatement ps=c.prepareCall("{call dbo.AdminSave"+m.getProcedureSuffix()+"("+placeholders+")}")) {
                     if(id==null) ps.setNull(1,Types.INTEGER); else ps.setInt(1,id);
                     int index=2;
                     for(Object value:values.values()) ps.setObject(index++,value);
@@ -68,7 +68,7 @@ public class AdminCatalogDAO {
         try (Connection c=DBUtil.getConnection()) {
             c.setAutoCommit(false);
             try {
-                try(CallableStatement ps=c.prepareCall("{call dbo.AdminDelete"+m.getTable()+"(?)}")) {
+                try(CallableStatement ps=c.prepareCall("{call dbo.AdminDelete"+m.getProcedureSuffix()+"(?)}")) {
                     ps.setInt(1,id); ps.execute();
                 }
                 c.commit();
