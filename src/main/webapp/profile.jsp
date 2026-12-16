@@ -530,6 +530,20 @@
                                     </a>
                                 </div>
 
+                                <details style="margin:16px 0;padding:14px;border:1px solid #dce8e3;border-radius:14px">
+                                    <summary style="cursor:pointer;font-weight:700">Thùng rác thú cưng (${fn:length(trashPets)})</summary>
+                                    <c:if test="${trashUnavailable}"><p>Chưa tải được thùng rác.</p></c:if>
+                                    <c:if test="${empty trashPets && !trashUnavailable}"><p>Thùng rác đang trống.</p></c:if>
+                                    <c:forEach var="removed" items="${trashPets}">
+                                        <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung" style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px;flex-wrap:wrap">
+                                            <input type="hidden" name="csrfToken" value="${sessionScope.customerCsrfToken}">
+                                            <input type="hidden" name="action" value="restore">
+                                            <input type="hidden" name="petId" value="${removed.petId}">
+                                            <span><c:out value="${removed.name}"/> · <c:out value="${removed.species}"/> #${removed.petId}</span>
+                                            <button class="pf-btn pf-btn-primary" type="submit">Khôi phục</button>
+                                        </form>
+                                    </c:forEach>
+                                </details>
                                 <c:choose>
                                     <c:when test="${empty profilePets}">
                                         <div class="pf-pets-empty">

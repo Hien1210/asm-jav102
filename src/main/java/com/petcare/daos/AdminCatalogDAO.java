@@ -10,12 +10,12 @@ import java.util.stream.Collectors;
 public class AdminCatalogDAO {
     public List<Map<String,Object>> list(AdminModule module) throws SQLException {
         try (Connection c=DBUtil.getConnection()) {
-            return query(c,"SELECT * FROM dbo."+module.getTable()+" ORDER BY "+module.getId()+" DESC");
+            return query(c,"SELECT * FROM dbo."+module.getTable()+(module==AdminModule.PETS ? " WHERE xoa_luc IS NULL" : "")+" ORDER BY "+module.getId()+" DESC");
         }
     }
     public Map<String,Object> find(AdminModule module, int id) throws SQLException {
         try (Connection c=DBUtil.getConnection()) {
-            List<Map<String,Object>> rows=query(c,"SELECT * FROM dbo."+module.getTable()+" WHERE "+module.getId()+"=?",id);
+            List<Map<String,Object>> rows=query(c,"SELECT * FROM dbo."+module.getTable()+" WHERE "+module.getId()+"=?"+(module==AdminModule.PETS ? " AND xoa_luc IS NULL" : ""),id);
             return rows.isEmpty()?null:rows.get(0);
         }
     }

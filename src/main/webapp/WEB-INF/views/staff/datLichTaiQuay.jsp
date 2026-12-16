@@ -96,7 +96,7 @@
                             <c:otherwise>
                                 <select id="counter-staffChoice" name="staffChoice" required>
                                     <c:forEach var="entry" items="${staffByService}">
-                                        <fmt:formatNumber var="counterServicePrice" value="${entry.key.price}" maxFractionDigits="2"/><optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${counterServicePrice} đ)">
+                                        <fmt:formatNumber var="counterServicePrice" value="${entry.key.price}" maxFractionDigits="2"/><optgroup data-duration="${entry.key.durationMinutes}" label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${counterServicePrice} đ)">
                                             <c:forEach var="staff" items="${entry.value}">
                                                 <c:set var="staffChoiceValue" value="${entry.key.serviceId}_${staff.staffId}"/><option value="${staffChoiceValue}" data-price="${entry.key.price}" data-service="${fn:escapeXml(entry.key.name)}" data-staff="${fn:escapeXml(staff.fullName)}" ${param.staffChoice == staffChoiceValue ? 'selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
                                             </c:forEach>
@@ -142,5 +142,6 @@
 <script src="${pageContext.request.contextPath}/assets/js/workspace-dialog.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/service-slots.js" data-url="${pageContext.request.contextPath}/staff/gio-trong"></script>
+<script src="${pageContext.request.contextPath}/assets/js/booking-availability.js" data-base="${pageContext.request.contextPath}/staff/"></script>
 </body>
 </html>

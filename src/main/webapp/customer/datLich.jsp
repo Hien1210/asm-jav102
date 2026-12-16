@@ -540,7 +540,7 @@
                                                             <label>Dịch vụ &amp; nhân viên #${mst.count} <span class="pc-req">*</span></label>
                                                             <select class="pc-select" name="multiStaffChoice" required>
                                                                 <c:forEach var="entry" items="${staffByService}">
-                                                                    <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
+                                                                    <optgroup data-duration="${entry.key.durationMinutes}" label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
                                                                         <c:forEach var="staff" items="${entry.value}">
                                                                             <c:set var="multiChoiceKey" value="${entry.key.serviceId}_${staff.staffId}" />
                                                                             <option value="${entry.key.serviceId}_${staff.staffId}"${selMultiChoice == multiChoiceKey ? ' selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
@@ -571,7 +571,7 @@
                                                         <label>Dịch vụ &amp; nhân viên #1 <span class="pc-req">*</span></label>
                                                         <select class="pc-select" name="multiStaffChoice" required>
                                                             <c:forEach var="entry" items="${staffByService}">
-                                                                <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
+                                                                <optgroup data-duration="${entry.key.durationMinutes}" label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
                                                                     <c:forEach var="staff" items="${entry.value}">
                                                                         <option value="${entry.key.serviceId}_${staff.staffId}">${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
                                                                     </c:forEach>
@@ -721,18 +721,7 @@
                                                 </select>
                                             </div>
 
-                                            <div class="pc-form-group">
-                                                <label>Chọn phòng lưu trú <span class="pc-req">*</span></label>
-                                                <select class="pc-select" name="roomId" id="boardingRoomSelect" required>
-                                                    <c:forEach var="room" items="${rooms}">
-                                                        <option value="${room.roomId}" data-rate="${room.dailyRate}"
-                                                                ${effectiveRoomId == room.roomId.toString() ? 'selected' : ''}>
-                                                            ${fn:escapeXml(room.roomCode)} — ${fn:escapeXml(room.roomType)} (${room.formattedDailyRate}/đêm)
-                                                        </option>
-                                                    </c:forEach>
-                                                </select>
-                                            </div>
-
+                                            <p class="pc-hint">Chọn ngày nhận và trả phòng để xem các phòng còn trống cho bé.</p>
                                             <div class="pc-form-row">
                                                 <div class="pc-form-group">
                                                     <label>Ngày nhận phòng (Check-in) <span class="pc-req">*</span></label>
@@ -744,6 +733,18 @@
                                                     <input class="pc-input" type="date" name="checkOutDate" id="checkOutDate"
                                                            min="${tomorrowIso}" value="${hasBookingError && param.action == 'bookBoarding' && not empty param.checkOutDate ? fn:escapeXml(param.checkOutDate) : dayAfterTomorrowIso}" required />
                                                 </div>
+                                            </div>
+
+                                            <div class="pc-form-group">
+                                                <label for="boardingRoomSelect">Chọn phòng lưu trú <span class="pc-req">*</span></label>
+                                                <select class="pc-select" name="roomId" id="boardingRoomSelect" required>
+                                                    <c:forEach var="room" items="${rooms}">
+                                                        <option value="${room.roomId}" data-rate="${room.dailyRate}"
+                                                                ${effectiveRoomId == room.roomId.toString() ? 'selected' : ''}>
+                                                            ${fn:escapeXml(room.roomCode)} — ${fn:escapeXml(room.roomType)} (${room.formattedDailyRate}/đêm)
+                                                        </option>
+                                                    </c:forEach>
+                                                </select>
                                             </div>
 
                                             <div class="bk-estimate-box" id="boardingEstimateBox">
@@ -1316,6 +1317,7 @@
                         }
                     }
                     updateComboHint();
+                    comboDateEl.dispatchEvent(new Event("change", {bubbles:true}));
                     comboDateEl.scrollIntoView({ behavior: "smooth", block: "center" });
                     return;
                 }
@@ -1384,6 +1386,7 @@
             function updateBoardingEstimate() {
                 if (!roomSel || !inEl || !outEl || !estText) return;
                 var opt = roomSel.options[roomSel.selectedIndex];
+                if (!opt || !opt.value) { estText.textContent = "Chọn phòng để xem giá"; return; }
                 var rate = opt ? parseFloat(opt.getAttribute("data-rate") || "0") : 0;
                 var d1 = new Date(inEl.value);
                 var d2 = new Date(outEl.value);
@@ -1406,5 +1409,6 @@
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/service-slots.js" data-url="${pageContext.request.contextPath}/customer/gio-trong"></script>
+<script src="${pageContext.request.contextPath}/assets/js/booking-availability.js" data-base="${pageContext.request.contextPath}/customer/"></script>
 </body>
 </html>

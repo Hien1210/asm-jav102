@@ -1,5 +1,21 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Khởi động và kiểm tra QR tại quầy 16/12/2026
+
+Tomcat đã dừng trước khi kiểm tra. Khởi động nền trên cổng 8080 với CATALINA_BASE của dự án, trang đăng nhập trả 200. Tài khoản mẫu bị từ chối nên chưa xác minh trong phiên nhân viên thật. Tomcat thử riêng và Chrome hiển thị đúng nút Đặt lịch và tạo QR PayOS, không còn nhập mã. 19 kiểm thử đạt, kiểm tra phản hồi PAID giả lập và cấu hình 600 giây. Không tạo lịch hay thu tiền thật.
+
+## Kiểm tra màn hình thu tiền cũ tại quầy
+
+JSP đã biên dịch trong work và bản đóng gói cũ còn ô mã giao dịch thủ công. Đã đóng gói lại target/petcare.war và xác minh có CounterQrServlet, lựa chọn Quét QR PayOS và không còn ô counter-transactionRef. Chưa khởi động lại Tomcat đang dùng.
+
+## Rà soát 7 mục trong 1.docx ngày 16/12/2026
+
+- Tài khoản STAFF hoạt động có liên kết Phân công dịch vụ theo mã nhân viên. Giữ luồng nhân viên tự nhận, quản trị xếp ca và chọn giờ theo lịch trống. Không tự gán dịch vụ.
+- Khách chọn ngày lưu trú trước khi chọn phòng. Lọc phòng có lịch giao nhau và chặn riêng trường hợp bé đã có lịch. Khi chọn giờ dịch vụ, lọc nhân viên bận theo khoảng thực hiện, kiểm tra lại mỗi 30 giây khi trang mở. Hôm nay chưa chọn giờ thì xét thời điểm hiện tại. Cơ sở dữ liệu vẫn kiểm tra lần cuối khi lưu.
+- Thời hạn mặc định QR mới cho khách và quầy là 600 giây. Không tạo giao dịch PayOS thật.
+- Đã chạy database/petcare_pet_trash.sql trên PetCare. Khách xóa hồ sơ chưa có lịch hẹn sau xác nhận, khôi phục trong Hồ sơ & Mật khẩu. Giữ mã cũ. Không phục hồi được dữ liệu đã xóa vĩnh viễn trước thay đổi này.
+- Maven 152 đạt, 3 bỏ qua. Tomcat thử 9 JSP trả 200. Đọc lịch thật xác nhận phòng và nhân viên bận. Chrome kiểm tra hộp thoại và mô phỏng lọc phòng, nhân viên, trùng lịch. Thử xóa và khôi phục trong giao dịch SQL hoàn tác.
+
 ## Phân công dịch vụ và chọn giờ ngày 16/12/2026
 
 - Quản trị viên vào Phân công dịch vụ để gán hoặc gỡ nhân viên. Khóa ngoại giữ phân công đã gắn với lịch sử. Nhân viên chỉ nhận dịch vụ cho chính mình trong Dịch vụ của tôi. Ca làm được xếp riêng.

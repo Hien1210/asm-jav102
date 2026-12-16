@@ -30,7 +30,12 @@ public class ServiceStaffServlet extends HttpServlet {
         req.setAttribute("notice",session.getAttribute("assignmentNotice"));
         session.removeAttribute("assignmentNotice");
         try {
-            req.setAttribute("rows",dao.list(admin ? 0 : actor.getUserId()));
+            int staff = admin ? 0 : actor.getUserId();
+            if (admin && req.getParameter("staff") != null) staff = Integer.parseInt(req.getParameter("staff"));
+            req.setAttribute("rows",dao.list(staff));
+        } catch (NumberFormatException e) {
+            resp.sendError(400);
+            return;
         } catch (SQLException e) {
             log("Loading staff assignments",e);
             req.setAttribute("notice","Không tải được phân công. Vui lòng thử lại.");

@@ -20,7 +20,7 @@ import java.time.Instant;
 public final class PayOSClient implements PayOSGateway {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PayOSClient.class);
-    public static final long DEFAULT_LINK_TIMEOUT_SECONDS = 60L;
+    public static final long DEFAULT_LINK_TIMEOUT_SECONDS = 600L;
 
     private PayOS payOS;
 

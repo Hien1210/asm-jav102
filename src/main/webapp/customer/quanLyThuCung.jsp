@@ -363,13 +363,6 @@
                                                         data-pet-name="${fn:escapeXml(pet.name)}">
                                                     Xóa
                                                 </button>
-                                                <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung" style="display:inline;">
-                                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
-                                                    <input type="hidden" name="action" value="delete" />
-                                                    <input type="hidden" name="petId" value="${pet.petId}" />
-                                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
-                                                    <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">Xóa</button>
-                                                </form>
                                             </c:when>
                                             <c:otherwise>
                                                 <span class="pc-badge pc-badge-neutral" title="Thú cưng đã có lịch hẹn nên được bảo vệ không thể xóa">
@@ -441,7 +434,7 @@
 
             <div class="pc-dialog-body">
                 <p style="margin:0;font-size:0.88rem;color:var(--pc-text-2);line-height:1.55;">
-                    Bạn có chắc chắn muốn xóa hồ sơ của bé <strong id="pcDeletePetName" style="color:var(--pc-danger);"></strong> khỏi tài khoản không? Thao tác này không thể hoàn tác.
+                    Bạn có chắc chắn muốn xóa hồ sơ của bé <strong id="pcDeletePetName" style="color:var(--pc-danger);"></strong> khỏi tài khoản không? Bạn có thể khôi phục trong Thùng rác ở Hồ sơ &amp; Mật khẩu.
                 </p>
             </div>
 
@@ -452,7 +445,7 @@
         </form>
     </dialog>
 
-    <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=3"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=4"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>

@@ -1,3 +1,5 @@
+.availability-note:empty { display:none; }
+.availability-note { font-size:14px; line-height:1.55; color:#37574c; margin:8px 0; }
 .service-slots { margin:12px 0 18px; padding:16px; border:1px solid #b9dfd2; background:#f3fbf8; border-radius:14px; color:#153e35; font-size:14px; line-height:1.5; }
 .service-slots p { margin:6px 0; color:#435c57; }
 .service-slots div { display:flex; gap:8px; flex-wrap:wrap; }

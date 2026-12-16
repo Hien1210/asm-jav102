@@ -138,10 +138,6 @@
 
         document.querySelectorAll("[data-open-delete-pet]").forEach(function (btn) {
             btn.hidden = false;
-            var inlineForm = btn.nextElementSibling;
-            if (inlineForm && inlineForm.tagName === "FORM") {
-                inlineForm.hidden = true;
-            }
             btn.addEventListener("click", function () {
                 if (delPetIdInput) delPetIdInput.value = btn.getAttribute("data-pet-id") || "";
                 if (delPetNameEl) delPetNameEl.textContent = btn.getAttribute("data-pet-name") || "";

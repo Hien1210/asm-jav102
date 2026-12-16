@@ -84,8 +84,10 @@
         if (field.matches(selector)) {
             const row = field.closest('.pc-multi-row') || field.form;
             const time = row.querySelector('input[type=time]');
-            time.value = '';
-            time.dispatchEvent(new Event('change',{bubbles:true}));
+            if (field.value && !field.querySelector('[data-placeholder]')) {
+                time.value = '';
+                time.dispatchEvent(new Event('change',{bubbles:true}));
+            }
             load(field);
         }
         else if (field.name === 'petId') document.querySelectorAll(selector).forEach(load);

@@ -29,6 +29,7 @@
 <c:if test="${!adminMode}"><%@ include file="/WEB-INF/includes/staffHeader.jspf" %></c:if>
 <main id="${adminMode ? 'main-content' : 'staff-main'}">
 <h1>${adminTitle}</h1>
+<c:if test="${adminMode && not empty param.staff}"><a href="${pageContext.request.contextPath}/admin/phan-cong">Xem tất cả nhân viên</a></c:if>
 <p>${adminMode ? 'Chọn người phụ trách từng dịch vụ, sau đó xếp ca để khách có giờ đặt.' : 'Nhận dịch vụ bạn đủ chuyên môn thực hiện. Liên hệ quản trị viên để đổi phân công hoặc thêm ca.'}</p>
 <a href="${pageContext.request.contextPath}${adminMode ? '/admin/ca-lam-viec' : '/staff/lich-lam-viec'}">${adminMode ? 'Xếp ca làm việc' : 'Xem lịch làm việc'} →</a>
 <c:if test="${not empty notice}"><p role="status"><c:out value="${notice}"/></p></c:if>
@@ -37,7 +38,7 @@
 <c:forEach items="${rows}" var="r" varStatus="i">
     <c:if test="${i.first || rows[i.index-1].serviceId != r.serviceId}">
         <section><h2><c:out value="${r.service}"/></h2>
-        <c:if test="${adminMode && r.count == 0}"><p>Chưa có nhân viên phụ trách. Khách chưa thể đặt dịch vụ này.</p></c:if>
+        <c:if test="${adminMode && empty param.staff && r.count == 0}"><p>Chưa có nhân viên phụ trách. Khách chưa thể đặt dịch vụ này.</p></c:if>
     </c:if>
     <form method="post">
         <input type="hidden" name="token" value="${sessionScope.assignmentToken}">

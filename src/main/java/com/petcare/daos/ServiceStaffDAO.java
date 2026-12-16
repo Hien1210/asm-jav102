@@ -6,6 +6,24 @@ import java.time.LocalDate;
 import java.util.*;
 
 public class ServiceStaffDAO {
+    public List<String> busy(java.time.LocalDateTime start, java.time.LocalDateTime end) throws SQLException {
+        String sql = """
+            SELECT DISTINCT x.ma_nhan_vien
+            FROM dbo.ChiTietLichHen x JOIN dbo.LichHen a ON a.ma_lich_hen=x.ma_lich_hen
+            WHERE a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+              AND x.trang_thai_chi_tiet NOT IN ('CANCELLED','COMPLETED')
+              AND x.bat_dau_du_kien < ? AND x.ket_thuc_du_kien > ?
+            """;
+        List<String> ids = new ArrayList<>();
+        try (Connection c=DBUtil.getConnection(); PreparedStatement s=c.prepareStatement(sql)) {
+            s.setTimestamp(1,Timestamp.valueOf(end));
+            s.setTimestamp(2,Timestamp.valueOf(start));
+            try (ResultSet r=s.executeQuery()) {
+                while (r.next()) ids.add(r.getString(1));
+            }
+        }
+        return ids;
+    }
     public List<Map<String,Object>> list(int staffId) throws SQLException {
         String sql = """
             SELECT d.ma_dich_vu, d.ten, u.ma_tai_khoan, u.ho_ten, k.ma_nhan_vien,

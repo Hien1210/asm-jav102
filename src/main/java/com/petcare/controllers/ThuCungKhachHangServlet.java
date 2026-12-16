@@ -147,7 +147,10 @@ public class ThuCungKhachHangServlet extends HttpServlet {
             } else if ("delete".equals(action)) {
                 int petId = parseIntRequired(request.getParameter("petId"), "Mã thú cưng không hợp lệ.");
                 petService.deletePet(customerId, petId);
-                session.setAttribute("petSuccess", "Đã xóa hồ sơ thú cưng khỏi danh sách.");
+                session.setAttribute("petSuccess", "Đã chuyển hồ sơ vào Thùng rác trong Hồ sơ & Mật khẩu.");
+            } else if ("restore".equals(action)) {
+                petService.restore(customerId, parseIntRequired(request.getParameter("petId"), "Mã thú cưng không hợp lệ."));
+                session.setAttribute("petSuccess", "Đã khôi phục hồ sơ thú cưng.");
             } else {
                 throw new IllegalArgumentException("Hành động không hợp lệ.");
             }
