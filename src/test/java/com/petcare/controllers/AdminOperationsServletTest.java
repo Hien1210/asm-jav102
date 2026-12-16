@@ -53,7 +53,7 @@ class AdminOperationsServletTest {
     @Test void missingCsrfCannotWrite() throws Exception { run(true); assertEquals(403,status); assertEquals(0,writes); }
     @Test void validPostRedirectsAndWritesOnce() throws Exception {
         session.put("adminCsrfToken","token"); params.putAll(Map.of("csrfToken","token","action","status","appointmentId","1","expectedStatus","PENDING","status","CONFIRMED"));
-        run(true); assertEquals(1,writes); assertTrue(redirect.contains("?id=1"));
+        run(true); assertEquals(1,writes); assertTrue(redirect.contains("?id=" + com.petcare.utils.PublicIds.code("appointment",1) + "#"));
     }
     @Test void invalidTransitionNeverReachesDao() throws Exception {
         session.put("adminCsrfToken","token"); params.putAll(Map.of("csrfToken","token","action","status","appointmentId","1","expectedStatus","PENDING","status","COMPLETED"));

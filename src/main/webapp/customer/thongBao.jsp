@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -14,7 +15,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=4" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -219,7 +220,7 @@
                         </span>
                         <input type="search" class="pc-search-input" data-pc-search
                                aria-label="Tìm nội dung thông báo"
-                               placeholder="Tìm theo mã lịch hẹn #ID, nội dung..." />
+                               placeholder="Tìm theo mã lịch hẹn, nội dung..." />
                         <button type="button" class="pc-search-clear" data-pc-search-clear hidden aria-label="Xóa từ khóa">&times;</button>
                     </div>
                 </div>
@@ -348,21 +349,21 @@
                                             </c:if>
                                             <span class="pc-badge pc-badge-neutral">${fn:escapeXml(n.channel)}</span>
                                             <c:if test="${not empty n.appointmentId}">
-                                                <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${n.appointmentId}#appt-${n.appointmentId}"
+                                                <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${PublicIds.code('appointment',n.appointmentId)}#appt-${PublicIds.code('appointment',n.appointmentId)}"
                                                    class="bk-link-pill" style="padding:3px 10px;font-size:0.75rem;">
-                                                    <span>Xem lịch hẹn #${n.appointmentId}</span>
+                                                    <span>Xem lịch hẹn #${PublicIds.code('appointment',n.appointmentId)}</span>
                                                     <span>&rarr;</span>
                                                 </a>
                                             </c:if>
                                         </div>
                                         <span style="font-size:0.78rem;color:var(--pc-muted);font-variant-numeric:tabular-nums;">${n.formattedCreatedAt}</span>
                                     </div>
-                                    <p style="margin:0;font-size:0.88rem;color:var(--pc-text);line-height:1.52;">${fn:escapeXml(n.content)}</p>
+                                    <p style="margin:0;font-size:0.88rem;color:var(--pc-text);line-height:1.52;">${fn:escapeXml(PublicIds.notification(n.content))}</p>
 
                                     <div class="pc-notif-actions">
                                         <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
                                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
-                                            <input type="hidden" name="notificationId" value="${n.notificationId}" />
+                                            <input type="hidden" name="notificationId" value="${PublicIds.code('notification',n.notificationId)}" />
                                             <input type="hidden" name="action" value="${n.read ? 'markUnread' : 'markRead'}" />
                                             <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
                                             <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
@@ -370,7 +371,7 @@
                                         </form>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
                                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
-                                            <input type="hidden" name="notificationId" value="${n.notificationId}" />
+                                            <input type="hidden" name="notificationId" value="${PublicIds.code('notification',n.notificationId)}" />
                                             <input type="hidden" name="action" value="togglePin" />
                                             <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
                                             <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
@@ -378,7 +379,7 @@
                                         </form>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
                                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
-                                            <input type="hidden" name="notificationId" value="${n.notificationId}" />
+                                            <input type="hidden" name="notificationId" value="${PublicIds.code('notification',n.notificationId)}" />
                                             <input type="hidden" name="action" value="dismiss" />
                                             <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
                                             <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
@@ -395,7 +396,7 @@
     </main>
 
     <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=4"></script>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

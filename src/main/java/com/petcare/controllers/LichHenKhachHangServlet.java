@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.AppointmentDAOImpl;
 import com.petcare.daos.PaymentDAOImpl;
 import com.petcare.models.Appointments;
@@ -129,7 +131,7 @@ public class LichHenKhachHangServlet extends HttpServlet {
                 byte[] pdf = InvoicePdf.create(appt, customer.getFullName(), payments,
                         getServletContext().getResource("/assets/images/logo.png"));
                 response.setContentType("application/pdf");
-                response.setHeader("Content-Disposition", "attachment; filename=petcare-hoa-don-" + id + ".pdf");
+                response.setHeader("Content-Disposition", "attachment; filename=petcare-hoa-don-" + PublicIds.code("appointment",id) + ".pdf");
                 response.setContentLength(pdf.length);
                 response.getOutputStream().write(pdf);
                 return;
@@ -173,19 +175,19 @@ public class LichHenKhachHangServlet extends HttpServlet {
                 String reason = request.getParameter("cancelReason");
                 bookingService.cancelByCustomer(customerId, appointmentId, reason);
 
-                session.setAttribute("apptSuccess", "Đã hủy lịch hẹn #" + appointmentId + " thành công.");
+                session.setAttribute("apptSuccess", "Đã hủy lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " thành công.");
                 notificationService.notifyCustomer(
                         customerId,
                         appointmentId,
                         Notifications.TYPE_CANCELLATION,
                         "booking_cancelled",
                         "Đã hủy lịch hẹn",
-                        "Lịch hẹn #" + appointmentId + " của bạn đã được hủy. Lý do: " + reason.trim());
+                        "Lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " của bạn đã được hủy. Lý do: " + reason.trim());
                 NotificationEndpoint.notifyRoles(
                         new String[]{Users.ROLE_ADMIN, Users.ROLE_STAFF},
                         "booking_cancelled",
                         "Khách hàng hủy lịch",
-                        customerName + " vừa hủy lịch hẹn #" + appointmentId + ".");
+                        customerName + " vừa hủy lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
             } else {
                 throw new IllegalArgumentException("Hành động không hợp lệ.");
             }

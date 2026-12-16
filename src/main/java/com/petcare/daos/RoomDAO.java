@@ -1,5 +1,7 @@
 package com.petcare.daos;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.Rooms;
 
 import java.sql.SQLException;
@@ -15,7 +17,7 @@ public interface RoomDAO {
                 case "CONFIRMED" -> "đã xác nhận";
                 default -> "đang lưu trú";
             };
-            return "Bé " + pet + " đã có lịch #" + id + " (" + state + ") tại phòng " + room
+            return "Bé " + pet + " đã có lịch #" + PublicIds.code("appointment",id) + " (" + state + ") tại phòng " + room
                     + " từ " + arrival.format(format) + " đến " + departure.format(format)
                     + ". Đổi phòng vẫn trùng lịch của bé. Hãy chọn ngày khác hoặc kiểm tra lịch đã đặt.";
         }

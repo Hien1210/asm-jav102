@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.Appointments;
 import com.petcare.models.Users;
 import com.petcare.services.StaffScheduleService;
@@ -106,6 +108,6 @@ public class LichHenNhanVienServlet extends HttpServlet {
             case Appointments.STATUS_COMPLETED -> "hoàn thành";
             default -> "cập nhật";
         };
-        request.setAttribute("successMessage", "Đã " + label + " lịch hẹn #" + appointmentId + ".");
+        request.setAttribute("successMessage", "Đã " + label + " lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
     }
 }

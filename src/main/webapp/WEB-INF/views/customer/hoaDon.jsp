@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -27,21 +28,21 @@
         }
     </style>
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main invoice">
         <div class="pc-btn-group invoice-actions">
             <a class="pc-btn pc-btn-outline" href="${pageContext.request.contextPath}/customer/lich-hen">← Lịch hẹn của tôi</a>
-            <a class="pc-btn pc-btn-outline" data-no-skeleton href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}&amp;format=pdf">Tải PDF</a>
+            <a class="pc-btn pc-btn-outline" data-no-skeleton href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${PublicIds.code('appointment',appt.appointmentId)}&amp;format=pdf">Tải PDF</a>
             <button class="pc-btn pc-btn-outline" type="button" onclick="window.print()">In hóa đơn</button>
             <c:if test="${appt.payable}">
-                <a class="pc-btn pc-btn-primary" href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${appt.appointmentId}">Thanh toán</a>
+                <a class="pc-btn pc-btn-primary" href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${PublicIds.code('appointment',appt.appointmentId)}">Thanh toán</a>
             </c:if>
         </div>
         <article class="pc-card">
             <div class="pc-card-head">
-                <h1>Hóa đơn lịch hẹn #${appt.appointmentId}</h1>
+                <h1>Hóa đơn lịch hẹn #${PublicIds.code('appointment',appt.appointmentId)}</h1>
                 <span class="pc-badge pc-badge-primary">${appt.statusLabel}</span>
             </div>
             <p>Khách hàng <strong><c:out value="${customerName}"/></strong> · Thú cưng <strong><c:out value="${appt.petName}"/></strong></p>
@@ -73,7 +74,7 @@
                         <tbody>
                             <c:forEach var="tx" items="${payments}">
                                 <tr>
-                                    <td>#${tx.paymentId} · <c:out value="${tx.paymentTypeLabel}"/></td>
+                                    <td>#${PublicIds.code('payment',tx.paymentId)} · <c:out value="${tx.paymentTypeLabel}"/></td>
                                     <td>${empty tx.paidAt ? '—' : tx.formattedPaidAt}</td>
                                     <td><c:out value="${tx.methodLabel}"/></td>
                                     <td><c:out value="${tx.statusLabel}"/></td>
@@ -86,7 +87,7 @@
             </c:if>
         </article>
     </main>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

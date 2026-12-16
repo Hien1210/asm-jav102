@@ -116,12 +116,12 @@ public class ThongBaoServlet extends HttpServlet {
                 case "markRead" -> {
                     int id = parseId(request.getParameter("notificationId"));
                     notificationService.setReadState(customerId, id, true);
-                    session.setAttribute("notifSuccess", "Đã đánh dấu thông báo #" + id + " là đã đọc.");
+                    session.setAttribute("notifSuccess", "Đã đánh dấu thông báo là đã đọc.");
                 }
                 case "markUnread" -> {
                     int id = parseId(request.getParameter("notificationId"));
                     notificationService.setReadState(customerId, id, false);
-                    session.setAttribute("notifSuccess", "Đã chuyển thông báo #" + id + " về chưa đọc.");
+                    session.setAttribute("notifSuccess", "Đã chuyển thông báo về chưa đọc.");
                 }
                 case "markAllRead" -> {
                     notificationService.markAllRead(customerId);
@@ -130,12 +130,12 @@ public class ThongBaoServlet extends HttpServlet {
                 case "togglePin" -> {
                     int id = parseId(request.getParameter("notificationId"));
                     notificationService.togglePin(customerId, id);
-                    session.setAttribute("notifSuccess", "Đã cập nhật trạng thái ghim cho thông báo #" + id + ".");
+                    session.setAttribute("notifSuccess", "Đã cập nhật trạng thái ghim cho thông báo.");
                 }
                 case "dismiss" -> {
                     int id = parseId(request.getParameter("notificationId"));
                     notificationService.dismiss(customerId, id);
-                    session.setAttribute("notifSuccess", "Đã xóa thông báo #" + id + " khỏi hộp thư.");
+                    session.setAttribute("notifSuccess", "Đã xóa thông báo khỏi hộp thư.");
                 }
                 case "clearRead" -> {
                     notificationService.clearRead(customerId);

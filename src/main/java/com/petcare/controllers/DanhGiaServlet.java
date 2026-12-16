@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.Notifications;
 import com.petcare.models.Users;
 import com.petcare.services.NotificationService;
@@ -97,7 +99,7 @@ public class DanhGiaServlet extends HttpServlet {
 
                 reviewService.submitReview(customerId, appointmentId, rating, comment);
                 session.setAttribute("reviewSuccess",
-                        "Cảm ơn bạn đã gửi đánh giá " + rating + " sao cho lịch hẹn #" + appointmentId + "!");
+                        "Cảm ơn bạn đã gửi đánh giá " + rating + " sao cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + "!");
 
                 notificationService.notifyCustomer(
                         customerId,
@@ -105,12 +107,12 @@ public class DanhGiaServlet extends HttpServlet {
                         Notifications.TYPE_OTHER,
                         "review_submitted",
                         "Đã ghi nhận đánh giá",
-                        "Cảm ơn bạn đã đánh giá " + rating + "/5 sao cho lịch hẹn #" + appointmentId + ".");
+                        "Cảm ơn bạn đã đánh giá " + rating + "/5 sao cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
                 NotificationEndpoint.notifyRoles(
                         new String[]{Users.ROLE_ADMIN, Users.ROLE_STAFF},
                         "new_review",
                         "Đánh giá mới từ khách hàng",
-                        customerName + " vừa đánh giá " + rating + "/5 sao cho lịch hẹn #" + appointmentId + ".");
+                        customerName + " vừa đánh giá " + rating + "/5 sao cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
             } else if ("update".equals(action)) {
                 int reviewId;
                 int rating;
@@ -123,7 +125,7 @@ public class DanhGiaServlet extends HttpServlet {
                 String comment = request.getParameter("comment");
                 reviewService.updateReview(customerId, reviewId, rating, comment);
                 session.setAttribute("reviewSuccess",
-                        "Đã cập nhật đánh giá (#" + reviewId + ") thành " + rating + " sao.");
+                        "Đã cập nhật đánh giá thành " + rating + " sao.");
             } else if ("delete".equals(action)) {
                 int reviewId;
                 try {
@@ -132,7 +134,7 @@ public class DanhGiaServlet extends HttpServlet {
                     throw new IllegalArgumentException("Mã đánh giá không hợp lệ.");
                 }
                 reviewService.deleteReview(customerId, reviewId);
-                session.setAttribute("reviewSuccess", "Đã xóa đánh giá #" + reviewId + ".");
+                session.setAttribute("reviewSuccess", "Đã xóa đánh giá.");
             } else {
                 throw new IllegalArgumentException("Hành động không hợp lệ.");
             }

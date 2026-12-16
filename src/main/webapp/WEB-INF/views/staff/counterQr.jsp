@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <!doctype html>
 <html lang="vi">
@@ -11,7 +12,7 @@
 <body>
 <main class="card" style="max-width:520px;margin:5vh auto;text-align:center;padding:28px">
     <p class="eyebrow">PetCare · Thu tiền tại quầy</p>
-    <h1>Lịch hẹn #${appointmentId}</h1>
+    <h1>Lịch hẹn #${PublicIds.code('appointment',appointmentId)}</h1>
     <h2 id="amount"></h2>
     <img id="qr" hidden alt="Mã QR PayOS để quét bằng ứng dụng ngân hàng" style="max-width:100%">
     <p id="timer"></p>

@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -14,7 +15,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=4" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -163,9 +164,9 @@
                                 <label for="reviewAppt">Chọn lịch hẹn đã hoàn thành <span class="pc-req">*</span></label>
                                 <select id="reviewAppt" class="pc-select" name="appointmentId" required>
                                     <c:forEach var="appt" items="${reviewableAppointments}">
-                                        <option value="${appt.appointmentId}"
+                                        <option value="${PublicIds.code('appointment',appt.appointmentId)}"
                                                 ${selectedAppointmentId == appt.appointmentId.toString() ? 'selected' : ''}>
-                                            #${appt.appointmentId} — Bé ${fn:escapeXml(appt.petName)} (${appt.typeLabel} &bull; ${appt.formattedTotalAmount})
+                                            #${PublicIds.code('appointment',appt.appointmentId)} — Bé ${fn:escapeXml(appt.petName)} (${appt.typeLabel} &bull; ${appt.formattedTotalAmount})
                                         </option>
                                     </c:forEach>
                                 </select>
@@ -283,8 +284,8 @@
                             <article class="pc-pet-card" data-pc-item data-pc-category="${starGroup}">
                                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                                     <div class="pc-appt-title-row">
-                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${rev.appointmentId}#appt-${rev.appointmentId}" style="font-weight:800;">
-                                            Lịch hẹn #${rev.appointmentId}
+                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${PublicIds.code('appointment',rev.appointmentId)}#appt-${PublicIds.code('appointment',rev.appointmentId)}" style="font-weight:800;">
+                                            Lịch hẹn #${PublicIds.code('appointment',rev.appointmentId)}
                                         </a>
                                         <span>&bull; Bé <strong>${fn:escapeXml(rev.petName)}</strong> (${fn:escapeXml(rev.petSpecies)})</span>
                                         <span class="pc-badge pc-badge-primary">${fn:escapeXml(rev.summaryLabel)}</span>
@@ -313,8 +314,8 @@
                                             class="pc-btn pc-btn-outline pc-btn-sm"
                                             hidden
                                             data-open-edit-review
-                                            data-review-id="${rev.reviewId}"
-                                            data-appt-id="${rev.appointmentId}"
+                                            data-review-id="${PublicIds.code('review',rev.reviewId)}"
+                                            data-appt-id="${PublicIds.code('appointment',rev.appointmentId)}"
                                             data-pet-name="${fn:escapeXml(rev.petName)}"
                                             data-rating="${rev.rating}"
                                             data-comment="${fn:escapeXml(rev.comment)}">
@@ -326,10 +327,10 @@
                                               style="margin-top:10px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
                                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                             <input type="hidden" name="action" value="update" />
-                                            <input type="hidden" name="reviewId" value="${rev.reviewId}" />
+                                            <input type="hidden" name="reviewId" value="${PublicIds.code('review',rev.reviewId)}" />
                                             <div class="pc-form-group" style="margin-bottom:10px;">
-                                                <label for="editRatingFallback_${rev.reviewId}">Số sao (1–5)</label>
-                                                <select id="editRatingFallback_${rev.reviewId}" name="rating" class="pc-select">
+                                                <label for="editRatingFallback_${PublicIds.code('review',rev.reviewId)}">Số sao (1–5)</label>
+                                                <select id="editRatingFallback_${PublicIds.code('review',rev.reviewId)}" name="rating" class="pc-select">
                                                     <option value="5" ${rev.rating == 5 ? 'selected' : ''}>5 sao — Tuyệt vời</option>
                                                     <option value="4" ${rev.rating == 4 ? 'selected' : ''}>4 sao — Hài lòng</option>
                                                     <option value="3" ${rev.rating == 3 ? 'selected' : ''}>3 sao — Bình thường</option>
@@ -338,8 +339,8 @@
                                                 </select>
                                             </div>
                                             <div class="pc-form-group" style="margin-bottom:10px;">
-                                                <label for="editCommentFallback_${rev.reviewId}">Nhận xét</label>
-                                                <textarea id="editCommentFallback_${rev.reviewId}" name="comment" class="pc-textarea" maxlength="1000">${fn:escapeXml(rev.comment)}</textarea>
+                                                <label for="editCommentFallback_${PublicIds.code('review',rev.reviewId)}">Nhận xét</label>
+                                                <textarea id="editCommentFallback_${PublicIds.code('review',rev.reviewId)}" name="comment" class="pc-textarea" maxlength="1000">${fn:escapeXml(rev.comment)}</textarea>
                                             </div>
                                             <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">Lưu thay đổi</button>
                                         </form>
@@ -347,10 +348,10 @@
 
                                     <form method="post" action="${pageContext.request.contextPath}/customer/danh-gia"
                                           style="margin:0;"
-                                          onsubmit="return confirm('Bạn chắc chắn muốn xóa đánh giá #' + '${rev.reviewId}' + '?');">
+                                          onsubmit="return confirm('Bạn có chắc muốn xóa đánh giá này không?');">
                                         <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                         <input type="hidden" name="action" value="delete" />
-                                        <input type="hidden" name="reviewId" value="${rev.reviewId}" />
+                                        <input type="hidden" name="reviewId" value="${PublicIds.code('review',rev.reviewId)}" />
                                         <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">Xóa</button>
                                     </form>
                                 </div>
@@ -412,7 +413,7 @@
     </dialog>
 
     <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=4"></script>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

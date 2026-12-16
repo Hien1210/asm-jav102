@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.PaymentDAOImpl;
 import com.petcare.daos.StaffWorkspaceDAO;
 import com.petcare.utils.DateUtil;
@@ -69,7 +71,7 @@ public class ThuTienMatServlet extends HttpServlet {
             int appointmentId = positiveId(request.getParameter("appointmentId"));
             payments.confirmCounterCash(paymentId, SessionUtil.getCurrentUser(request).getUserId(), appointmentId);
             request.getSession(false).setAttribute("cashReceipt", paymentId);
-            response.sendRedirect(request.getContextPath() + "/staff/thu-tien?appointmentId=" + appointmentId);
+            response.sendRedirect(request.getContextPath() + "/staff/thu-tien?appointmentId=" + PublicIds.code("appointment", appointmentId));
         } catch (IllegalArgumentException e) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Mã giao dịch hoặc lịch hẹn không hợp lệ.");
         } catch (SQLException e) {

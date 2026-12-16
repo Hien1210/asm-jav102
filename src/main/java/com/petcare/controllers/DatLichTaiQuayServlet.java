@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.ServiceDAO;
 import com.petcare.daos.ServiceDAOImpl;
 import com.petcare.daos.StaffDAO;
@@ -188,9 +190,9 @@ public class DatLichTaiQuayServlet extends HttpServlet {
         try {
             walkInService.collectCash(customerId, appointmentId);
         } catch (SQLException | IllegalArgumentException e) {
-            throw new IllegalArgumentException("Đã tạo lịch #" + appointmentId + ". Hãy kiểm tra khoản thu trước khi thử lại.", e);
+            throw new IllegalArgumentException("Đã tạo lịch #" + PublicIds.code("appointment", appointmentId) + ". Hãy kiểm tra khoản thu trước khi thử lại.", e);
         }
-        request.setAttribute("successMessage", "Đã tạo và thu tiền lịch hẹn #" + appointmentId
+        request.setAttribute("successMessage", "Đã tạo và thu tiền lịch hẹn #" + PublicIds.code("appointment", appointmentId)
                 + " cho khách " + customer.getFullName() + " (" + customer.getPhone() + ").");
         return null;
     }

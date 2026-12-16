@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.AdminOperationsDAO;
 import com.petcare.models.AdminReport;
 import com.petcare.models.Users;
@@ -99,10 +101,10 @@ public class AdminOperationsServlet extends HttpServlet {
             String next=req.getParameter("status"),expected=req.getParameter("expectedStatus"),reason=req.getParameter("cancelReason");
             AdminOperationsPolicy.checkTransition(expected,next,reason);
             dao.changeStatus(SessionUtil.getCurrentUser(req).getUserId(),id,expected,next,reason);
-            req.getSession().setAttribute("adminOperationsFlash","Đã cập nhật lịch hẹn #"+id+" thành "+AdminOperationsPolicy.STATUS_LABELS.get(next)+".");
+            req.getSession().setAttribute("adminOperationsFlash","Đã cập nhật lịch hẹn #"+PublicIds.code("appointment",id)+" thành "+AdminOperationsPolicy.STATUS_LABELS.get(next)+".");
         } catch(IllegalArgumentException e) { req.getSession().setAttribute("adminOperationsError",e.getMessage()); }
         catch(SQLException e) { req.getSession().setAttribute("adminOperationsError",sqlMessage(e)); }
-        resp.sendRedirect(req.getContextPath()+"/admin/lich-hen"+(id>0?"?id="+id+"#appointment-detail":""));
+        resp.sendRedirect(req.getContextPath()+"/admin/lich-hen"+(id>0?"?id="+PublicIds.code("appointment",id)+"#appointment-detail":""));
     }
     private static int positiveInt(String value) {
         try { int id=Integer.parseInt(value); if(id>0) return id; } catch(NumberFormatException ignored) { }

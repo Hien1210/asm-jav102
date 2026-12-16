@@ -133,7 +133,7 @@ class BookingServiceTest {
             var service = new BookingService(pets,null,null,rooms,bookings);
             String message = assertThrows(IllegalArgumentException.class,
                     () -> service.bookBoarding(7,3,6,day,day.plusDays(1))).getMessage();
-            assertEquals(petBusy, message.contains("#54"));
+            assertEquals(petBusy, message.contains("#" + com.petcare.utils.PublicIds.code("appointment",54)));
             assertEquals(petBusy, message.contains("STD-01"));
             assertEquals(!petBusy, message.contains("BC-DEMO"));
         }

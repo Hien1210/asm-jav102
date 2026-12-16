@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -14,7 +15,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -146,7 +147,7 @@
                         <div>
                             <h2>
                                 <c:choose>
-                                    <c:when test="${not empty editingPet}">Cập nhật bé ${fn:escapeXml(editingPet.name)} (#${editingPet.petId})</c:when>
+                                    <c:when test="${not empty editingPet}">Cập nhật bé ${fn:escapeXml(editingPet.name)}</c:when>
                                     <c:otherwise>Thêm hồ sơ bé cưng</c:otherwise>
                                 </c:choose>
                             </h2>
@@ -168,7 +169,7 @@
                     <c:choose>
                         <c:when test="${not empty editingPet}">
                             <input type="hidden" name="action" value="update" />
-                            <input type="hidden" name="petId" value="${editingPet.petId}" />
+                            <input type="hidden" name="petId" value="${PublicIds.code('pet',editingPet.petId)}" />
                         </c:when>
                         <c:otherwise>
                             <input type="hidden" name="action" value="create" />
@@ -341,17 +342,16 @@
                                                     <span class="pc-badge pc-badge-neutral">${pet.ageDisplay}</span>
                                                 </c:if>
                                             </div>
-                                            <div style="font-size:0.8rem;color:var(--pc-muted);margin-top:3px;">
-                                                Mã bé #${pet.petId}
-                                                <c:if test="${not empty pet.breed}"> &bull; Giống: <strong>${fn:escapeXml(pet.breed)}</strong></c:if>
-                                            </div>
+                                            <c:if test="${not empty pet.breed}">
+                                                <div style="font-size:0.8rem;color:var(--pc-muted);margin-top:3px;">Giống: <strong>${fn:escapeXml(pet.breed)}</strong></div>
+                                            </c:if>
                                         </div>
                                     </div>
 
                                     <div class="pc-btn-group">
-                                        <a href="${pageContext.request.contextPath}/customer/dat-lich?petId=${pet.petId}"
+                                        <a href="${pageContext.request.contextPath}/customer/dat-lich?petId=${PublicIds.code('pet',pet.petId)}"
                                            class="pc-btn pc-btn-primary pc-btn-sm">Đặt lịch</a>
-                                        <a href="${pageContext.request.contextPath}/customer/thu-cung?editId=${pet.petId}#petFormCard"
+                                        <a href="${pageContext.request.contextPath}/customer/thu-cung?editId=${PublicIds.code('pet',pet.petId)}#petFormCard"
                                            class="pc-btn pc-btn-outline pc-btn-sm">Chỉnh sửa</a>
                                         <c:choose>
                                             <c:when test="${pet.appointmentCount == 0}">
@@ -359,7 +359,7 @@
                                                         class="pc-btn pc-btn-danger-outline pc-btn-sm"
                                                         hidden
                                                         data-open-delete-pet
-                                                        data-pet-id="${pet.petId}"
+                                                        data-pet-id="${PublicIds.code('pet',pet.petId)}"
                                                         data-pet-name="${fn:escapeXml(pet.name)}">
                                                     Xóa
                                                 </button>
@@ -446,7 +446,7 @@
     </dialog>
 
     <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=4"></script>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 package com.petcare.services;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.AccountDAO;
 import com.petcare.daos.AccountDAOImpl;
 import com.petcare.daos.AppointmentDAO;
@@ -123,7 +125,7 @@ public class WalkInBookingService {
         try {
             appointmentDAO.setStatus(appointmentId, "CONFIRMED", null);
         } catch (SQLException e) {
-            throw new SQLException("Đặt lịch thành công (#" + appointmentId
+            throw new SQLException("Đặt lịch thành công (#" + PublicIds.code("appointment", appointmentId)
                     + ") nhưng xác nhận lịch hẹn thất bại. Vui lòng xác nhận lại thủ công.",
                     e.getSQLState(), e);
         }
@@ -141,6 +143,6 @@ public class WalkInBookingService {
                 return balance.getRemainingAmount();
             }
         }
-        throw new SQLException("Không xác định được số tiền cần thu cho lịch hẹn #" + appointmentId + ".");
+        throw new SQLException("Không xác định được số tiền cần thu cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
     }
 }

@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -43,9 +44,9 @@
     <form method="post">
         <input type="hidden" name="token" value="${sessionScope.assignmentToken}">
         <input type="hidden" name="csrfToken" value="${sessionScope.staffCsrfToken}">
-        <input type="hidden" name="service" value="${r.serviceId}">
-        <input type="hidden" name="staff" value="${r.staffId}">
-        <strong><c:out value="${r.staff}"/> · #${r.staffId}<small>Ca gần nhất · ${r.shift}</small></strong>
+        <input type="hidden" name="service" value="${PublicIds.code('service',r.serviceId)}">
+        <input type="hidden" name="staff" value="${PublicIds.code('account',r.staffId)}">
+        <strong><c:out value="${r.staff}"/><small>Ca gần nhất · ${r.shift}</small></strong>
         <c:if test="${r.assigned}"><span class="assigned">Đang phụ trách</span></c:if>
         <c:if test="${!r.assigned}"><button name="action" value="assign">${adminMode ? 'Phân công' : 'Nhận dịch vụ'}</button></c:if>
         <c:if test="${adminMode && r.assigned}"><button name="action" value="remove">Gỡ phân công</button></c:if>

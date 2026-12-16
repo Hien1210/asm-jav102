@@ -74,7 +74,7 @@ class PaymentServiceTest {
         int pid = service.initiatePayment(1, 10, new BigDecimal("150000"), "ONLINE", UUID.randomUUID());
         assertEquals(77, pid);
         assertNotNull(capturedRef.get());
-        assertTrue(capturedRef.get().startsWith("PC-ONL-10-"));
+        assertTrue(capturedRef.get().startsWith("PC-ONL-" + com.petcare.utils.PublicIds.code("appointment",10) + "-"));
 
         Payments confirmed = service.confirmOnlinePayment(1, 77);
         assertEquals(Payments.STATUS_PAID, confirmed.getStatus());

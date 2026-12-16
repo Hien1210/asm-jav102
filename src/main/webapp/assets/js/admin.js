@@ -18,14 +18,22 @@
             option.textContent = label;
             filter.append(option);
         });
-        const indexedRows = rows.map(row => ({ row, text: normalize(row.textContent) }));
+        const indexedRows = rows.map(row => ({ row, text: normalize(Array.from(row.cells).filter(cell => !cell.hasAttribute('data-stt')).map(cell => cell.textContent).join(' ')) }));
         const applyFilters = () => {
             const query = normalize(search.value.trim());
             let visible = 0;
             indexedRows.forEach(({ row, text }) => {
                 const match = text.includes(query) && (!filter.value || row.dataset.filter === filter.value);
                 row.hidden = !match;
-                if (match) visible++;
+                if (!match) return;
+                visible++;
+                const number = row.querySelector('[data-stt]');
+                if (number) {
+                    number.textContent = visible;
+                    row.querySelectorAll('[aria-label*=" dòng "]').forEach(action => {
+                        action.setAttribute('aria-label', action.textContent.trim() + ' dòng ' + visible);
+                    });
+                }
             });
             const message = `${visible} / ${rows.length} bản ghi`;
             document.querySelector('.visible-count').textContent = message;

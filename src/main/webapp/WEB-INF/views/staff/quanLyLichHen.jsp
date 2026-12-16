@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -39,7 +40,7 @@
             <div class="card appointment-card" data-staff-appointment data-status="${fn:escapeXml(line.appointmentStatus)}">
                 <div class="appointment-time"><strong>${fn:substringBefore(line.formattedStart, ' ')}</strong><small>đến ${line.formattedEndTime}</small><span>${fn:substringAfter(line.formattedStart, ' ')}</span></div>
                 <div class="info">
-                    <div class="appointment-heading"><span class="appointment-id">LỊCH HẸN #${line.appointmentId}</span>
+                    <div class="appointment-heading"><span class="appointment-id">LỊCH HẸN #${PublicIds.code('appointment',line.appointmentId)}</span>
                     <c:choose>
                         <c:when test="${line.appointmentStatus == 'PENDING'}">
                             <span class="badge badge-pending">${line.appointmentStatusLabel}</span>
@@ -63,7 +64,7 @@
                 <c:if test="${line.appointmentStatus == 'CONFIRMED' || line.appointmentStatus == 'CHECKED_IN' || line.appointmentStatus == 'IN_PROGRESS'}">
                     <form method="post" action="${pageContext.request.contextPath}/staff/lich-hen">
                         <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.staffCsrfToken)}">
-                        <input type="hidden" name="appointmentId" value="${line.appointmentId}" />
+                        <input type="hidden" name="appointmentId" value="${PublicIds.code('appointment',line.appointmentId)}" />
                         <input type="hidden" name="date" value="${fn:escapeXml(appointmentDate)}">
                         <c:choose>
                             <c:when test="${line.appointmentStatus == 'CONFIRMED'}">

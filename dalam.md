@@ -1,5 +1,17 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Mã công khai cho URL và biểu mẫu (16/12/2026)
+
+- PublicIds cấp mã ngẫu nhiên 9 chữ số theo loại đối tượng. PublicIdFilter đổi mã về khóa nội bộ trên /customer/*, /staff/* và /admin/* trước khi xử lý. Controller vẫn phải kiểm tra quyền và chủ sở hữu. Mã sai loại hoặc chưa cấp trả HTTP 400. Mở lại danh sách để lấy liên kết mới.
+- URL, trường ẩn, lựa chọn dịch vụ và nhân viên, tên trường combo, dữ liệu phòng trống, lịch bận, hóa đơn và tra cứu tại quầy dùng mã công khai. STT chỉ dùng để đọc danh sách.
+- Bản chạy một máy lưu ánh xạ trong thư mục home của tài khoản Tomcat tại .petcare/refs-v1.tsv. Cấu hình đường dẫn tuyệt đối bằng -Dpetcare.refs nếu cần. Chỉ cho tài khoản ứng dụng truy cập và sao lưu tệp cùng CSDL. Không xóa, đưa lên Git hoặc để trong webroot. Phải chuyển cùng tệp khi đổi máy hoặc tài khoản chạy. Nhiều máy cần kho ánh xạ chung.
+- PayOS dùng mã riêng cho đơn mới. Đường dẫn trả về dùng ID cũ không còn hợp lệ, có thể kiểm tra trạng thái giao dịch cũ từ trang Thanh toán. Không dùng mã công khai làm bằng chứng đã thanh toán.
+- Maven dùng target/test-refs.tsv riêng. Kiểm tra mã đúng loại, ID cũ, cặp dịch vụ và nhân viên, combo, tìm kiếm và chuyển hướng.
+
+## Hiển thị STT thay mã nội bộ
+
+Bảng tài khoản và danh mục quản trị dùng STT theo danh sách đang lọc. Ẩn mã nội bộ trên hồ sơ, menu tài khoản, thẻ thú cưng, thùng rác, phân công, đánh giá và thông báo. WebSocket chỉ cần cờ đăng nhập. Giữ mã lịch và giao dịch để tra cứu, đối soát. URL, giá trị biểu mẫu và thao tác sửa/xóa vẫn dùng khóa thật, STT không dùng để truy vấn. Maven đạt 153, bỏ qua 3. Tomcat thử 9 JSP trả 200, Chrome xác nhận STT 1,2 → 1 → 1,2 và không hiện ID mẫu. Đã khởi động lại Tomcat cổng 8080.
+
 ## Thông báo phân biệt trùng bé và trùng phòng
 
 Tra cứu lịch theo tài khoản và thú cưng, hiển thị lịch trùng đầu tiên với tên bé, mã lịch, trạng thái, phòng, ngày nhận/trả và liên kết xem lịch. Nếu chỉ phòng bận thì gợi ý phòng khác. Đã khởi động lại Tomcat và kiểm tra phản hồi thật cho lịch #54, Chrome thử liên kết và đổi ngày với dữ liệu mẫu. Maven đạt 153, bỏ qua 3. Không tạo hay hủy lịch.

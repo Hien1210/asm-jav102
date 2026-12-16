@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -80,7 +81,7 @@
     </style>
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/service-slots.css?v=3">
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-today="${todayIso}" data-tomorrow="${tomorrowIso}" data-skeleton-variant="customer" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-today="${todayIso}" data-tomorrow="${tomorrowIso}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <c:set var="petCount" value="${fn:length(pets)}" />
@@ -174,8 +175,8 @@
                 <span>${fn:escapeXml(successMessage)}</span>
                 <c:if test="${not empty createdAppointmentId}">
                     <span class="pc-btn-group">
-                        <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${createdAppointmentId}#appt-${createdAppointmentId}" class="pc-btn pc-btn-ghost pc-btn-sm">Xem lịch hẹn</a>
-                        <a href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${createdAppointmentId}" class="pc-btn pc-btn-primary pc-btn-sm">Thanh toán ngay</a>
+                        <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${PublicIds.code('appointment',createdAppointmentId)}#appt-${PublicIds.code('appointment',createdAppointmentId)}" class="pc-btn pc-btn-ghost pc-btn-sm">Xem lịch hẹn</a>
+                        <a href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${PublicIds.code('appointment',createdAppointmentId)}" class="pc-btn pc-btn-primary pc-btn-sm">Thanh toán ngay</a>
                     </span>
                 </c:if>
             </div>
@@ -234,7 +235,7 @@
                                     <c:set var="isSelectedPet" value="${(not empty effectivePetId && effectivePetId == pet.petId.toString()) || (empty effectivePetId && pst.first)}" />
                                     <button type="button"
                                             class="bk-pet-chip${isSelectedPet ? ' is-selected' : ''}"
-                                            data-quick-pet="${pet.petId}">
+                                            data-quick-pet="${PublicIds.code('pet',pet.petId)}">
                                         <span class="bk-pet-chip-av" aria-hidden="true">
                                             ${fn:toUpperCase(fn:substring(fn:trim(pet.name), 0, 1))}
                                         </span>
@@ -462,7 +463,7 @@
                                         <label>Thú cưng <span class="pc-req">*</span></label>
                                         <select class="pc-select" name="petId" required>
                                             <c:forEach var="pet" items="${pets}">
-                                                <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                <option value="${PublicIds.code('pet',pet.petId)}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                             </c:forEach>
                                         </select>
                                     </div>
@@ -479,7 +480,7 @@
                                                         <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})" data-duration="${entry.key.durationMinutes}">
                                                             <c:forEach var="staff" items="${entry.value}">
                                                                 <c:set var="singleChoiceKey" value="${entry.key.serviceId}_${staff.staffId}" />
-                                                                <option value="${entry.key.serviceId}_${staff.staffId}"${hasBookingError && param.action == 'book' && param.staffChoice == singleChoiceKey ? ' selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
+                                                                <option value="${PublicIds.code('service',entry.key.serviceId)}_${PublicIds.code('account',staff.staffId)}"${hasBookingError && param.action == 'book' && param.staffChoice == singleChoiceKey ? ' selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
                                                             </c:forEach>
                                                             <c:if test="${empty entry.value}">
                                                                 <option disabled value="">Tạm ngừng nhận lịch · chưa có nhân viên</option>
@@ -522,7 +523,7 @@
                                         <label>Thú cưng <span class="pc-req">*</span></label>
                                         <select class="pc-select" name="petId" required>
                                             <c:forEach var="pet" items="${pets}">
-                                                <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                <option value="${PublicIds.code('pet',pet.petId)}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                             </c:forEach>
                                         </select>
                                     </div>
@@ -543,7 +544,7 @@
                                                                     <optgroup data-duration="${entry.key.durationMinutes}" label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
                                                                         <c:forEach var="staff" items="${entry.value}">
                                                                             <c:set var="multiChoiceKey" value="${entry.key.serviceId}_${staff.staffId}" />
-                                                                            <option value="${entry.key.serviceId}_${staff.staffId}"${selMultiChoice == multiChoiceKey ? ' selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
+                                                                            <option value="${PublicIds.code('service',entry.key.serviceId)}_${PublicIds.code('account',staff.staffId)}"${selMultiChoice == multiChoiceKey ? ' selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
                                                                         </c:forEach>
                                                                     </optgroup>
                                                                 </c:forEach>
@@ -573,7 +574,7 @@
                                                             <c:forEach var="entry" items="${staffByService}">
                                                                 <optgroup data-duration="${entry.key.durationMinutes}" label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
                                                                     <c:forEach var="staff" items="${entry.value}">
-                                                                        <option value="${entry.key.serviceId}_${staff.staffId}">${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
+                                                                        <option value="${PublicIds.code('service',entry.key.serviceId)}_${PublicIds.code('account',staff.staffId)}">${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
                                                                     </c:forEach>
                                                                 </optgroup>
                                                             </c:forEach>
@@ -619,7 +620,7 @@
                                                 <label>Thú cưng <span class="pc-req">*</span></label>
                                                 <select class="pc-select" name="petId" required>
                                                     <c:forEach var="pet" items="${pets}">
-                                                        <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                        <option value="${PublicIds.code('pet',pet.petId)}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                                     </c:forEach>
                                                 </select>
                                             </div>
@@ -628,7 +629,7 @@
                                                 <label>Chọn gói Combo <span class="pc-req">*</span></label>
                                                 <select class="pc-select" name="comboId" id="comboSelector" required>
                                                     <c:forEach var="combo" items="${combos}" varStatus="st">
-                                                        <option value="${combo.comboId}" data-duration="${combo.totalDurationMinutes}"
+                                                        <option value="${PublicIds.code('combo',combo.comboId)}" data-duration="${combo.totalDurationMinutes}"
                                                                 ${(not empty effectiveComboId && effectiveComboId == combo.comboId.toString()) || (empty effectiveComboId && st.first) ? 'selected' : ''}>
                                                             ${fn:escapeXml(combo.name)} — ${combo.formattedPrice} (${combo.totalDurationMinutes} phút)
                                                         </option>
@@ -651,7 +652,7 @@
                                             <div class="bk-schedule-hint" id="comboScheduleHint" hidden></div>
 
                                             <c:forEach var="combo" items="${combos}" varStatus="st">
-                                                <div class="pc-item-card combo-detail-box" data-combo-id="${combo.comboId}"
+                                                <div class="pc-item-card combo-detail-box" data-combo-id="${PublicIds.code('combo',combo.comboId)}"
                                                      style="${(not empty effectiveComboId && effectiveComboId == combo.comboId.toString()) || (empty effectiveComboId && st.first) ? '' : 'display:none;'}">
                                                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                                                         <strong style="font-size:0.95rem;">${fn:escapeXml(combo.name)}</strong>
@@ -675,10 +676,10 @@
                                                                 Nhân viên cho <strong>${fn:escapeXml(svc.name)}</strong> (${svc.durationMinutes} phút) <span class="pc-req">*</span>
                                                             </label>
                                                             <select class="pc-select combo-staff-select"
-                                                                    name="comboStaff_${combo.comboId}_${svc.serviceId}"
+                                                                    name="comboStaff_${PublicIds.code('combo',combo.comboId)}_${PublicIds.code('service',svc.serviceId)}"
                                                                     data-service-duration="${svc.durationMinutes}">
                                                                 <c:forEach var="staff" items="${staffByServiceId[svc.serviceId]}">
-                                                                    <option value="${staff.staffId}"${hasBookingError && param.action == 'bookCombo' && param[comboStaffKey] == staff.staffId.toString() ? ' selected' : ''}>${fn:escapeXml(staff.fullName)}</option>
+                                                                    <option value="${PublicIds.code('account',staff.staffId)}"${hasBookingError && param.action == 'bookCombo' && param[comboStaffKey] == staff.staffId.toString() ? ' selected' : ''}>${fn:escapeXml(staff.fullName)}</option>
                                                                 </c:forEach>
                                                                 <c:if test="${empty staffByServiceId[svc.serviceId]}">
                                                                     <option value="" disabled selected>Chưa có nhân viên phụ trách dịch vụ này</option>
@@ -716,7 +717,7 @@
                                                 <label>Thú cưng <span class="pc-req">*</span></label>
                                                 <select class="pc-select" name="petId" required>
                                                     <c:forEach var="pet" items="${pets}">
-                                                        <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                        <option value="${PublicIds.code('pet',pet.petId)}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                                     </c:forEach>
                                                 </select>
                                             </div>
@@ -739,7 +740,7 @@
                                                 <label for="boardingRoomSelect">Chọn phòng lưu trú <span class="pc-req">*</span></label>
                                                 <select class="pc-select" name="roomId" id="boardingRoomSelect" required>
                                                     <c:forEach var="room" items="${rooms}">
-                                                        <option value="${room.roomId}" data-rate="${room.dailyRate}"
+                                                        <option value="${PublicIds.code('room',room.roomId)}" data-rate="${room.dailyRate}"
                                                                 ${effectiveRoomId == room.roomId.toString() ? 'selected' : ''}>
                                                             ${fn:escapeXml(room.roomCode)} — ${fn:escapeXml(room.roomType)} (${room.formattedDailyRate}/đêm)
                                                         </option>
@@ -842,7 +843,7 @@
                                          role="button"
                                          tabindex="0"
                                          title="Bấm để điền nhanh ngày, giờ và nhân viên theo ca trực này"
-                                         data-shift-staff-id="${sh.staffId}"
+                                         data-shift-staff-id="${PublicIds.code('account',sh.staffId)}"
                                          data-shift-staff-name="${fn:escapeXml(sh.staffName)}"
                                          data-shift-date="${sh.workDate}"
                                          data-shift-date-label="${sh.formattedWorkDate}"
@@ -1406,7 +1407,7 @@
             }
         })();
     </script>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/service-slots.js" data-url="${pageContext.request.contextPath}/customer/gio-trong"></script>
 <script src="${pageContext.request.contextPath}/assets/js/booking-availability.js?v=boarding3" data-base="${pageContext.request.contextPath}/customer/"></script>
