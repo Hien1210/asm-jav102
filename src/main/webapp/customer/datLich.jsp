@@ -165,7 +165,7 @@
 
         <!-- ALERTS -->
         <c:if test="${not empty errorMessage}">
-            <div class="pc-alert pc-alert-error" role="alert">
+            <div class="pc-alert pc-alert-error" role="alert" data-booking-error="${param.action == 'bookBoarding' ? 'boarding' : 'other'}">
                 <span>${fn:escapeXml(errorMessage)}</span>
             </div>
         </c:if>
@@ -1409,6 +1409,6 @@
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/service-slots.js" data-url="${pageContext.request.contextPath}/customer/gio-trong"></script>
-<script src="${pageContext.request.contextPath}/assets/js/booking-availability.js" data-base="${pageContext.request.contextPath}/customer/"></script>
+<script src="${pageContext.request.contextPath}/assets/js/booking-availability.js?v=boarding2" data-base="${pageContext.request.contextPath}/customer/"></script>
 </body>
 </html>

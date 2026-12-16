@@ -1,5 +1,9 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Kiểm tra lại cảnh báo trùng ngày lưu trú 16/12/2026
+
+Khi đổi ngày, phòng hoặc bé, bỏ cảnh báo của lần đặt phòng trước và cập nhật phòng trống. Nếu ngày trả không còn sau ngày nhận, tự chuyển sang ngày kế tiếp. Trong lúc tra cứu khóa chọn phòng và nút xác nhận. Truy vấn thật ghi nhận BC-DEMO bận 17–18/12 và trống 18–19/12. Chrome trên trang JSP thử với phản hồi mô phỏng xác nhận đổi ngày, bỏ thông báo cũ, chọn lại được phòng và mở nút xác nhận. Không tạo hoặc hủy lịch.
+
 ## Khởi động và kiểm tra QR tại quầy 16/12/2026
 
 Tomcat đã dừng trước khi kiểm tra. Khởi động nền trên cổng 8080 với CATALINA_BASE của dự án, trang đăng nhập trả 200. Tài khoản mẫu bị từ chối nên chưa xác minh trong phiên nhân viên thật. Tomcat thử riêng và Chrome hiển thị đúng nút Đặt lịch và tạo QR PayOS, không còn nhập mã. 19 kiểm thử đạt, kiểm tra phản hồi PAID giả lập và cấu hình 600 giây. Không tạo lịch hay thu tiền thật.

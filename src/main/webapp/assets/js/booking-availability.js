@@ -49,6 +49,32 @@
         return lost;
     }
 
+    function clearBoardingError() {
+        document.querySelector('[data-booking-error="boarding"]')?.remove();
+    }
+
+    if (rooms) {
+        const {checkInDate, checkOutDate} = rooms.form.elements;
+        function syncDates() {
+            if (!checkInDate.valueAsDate) return;
+            const next = checkInDate.valueAsDate;
+            next.setUTCDate(next.getUTCDate()+1);
+            checkOutDate.min = next.toISOString().slice(0,10);
+            if (!checkOutDate.value || checkOutDate.value < checkOutDate.min) {
+                checkOutDate.value = checkOutDate.min;
+                checkOutDate.dispatchEvent(new Event('change'));
+            }
+        }
+        checkInDate.addEventListener('change',syncDates);
+        syncDates();
+        rooms.addEventListener('change', () => {
+            if (rooms.value) {
+                clearBoardingError();
+                hint(rooms,'Phòng còn trống trong khoảng ngày đã chọn. Kiểm tra tổng tiền trước khi xác nhận.');
+            }
+        });
+    }
+
     async function checkRooms() {
         if (!rooms) return;
         const signal = begin(rooms);
@@ -56,7 +82,7 @@
         const start = form.elements.checkInDate.value;
         const end = form.elements.checkOutDate.value;
         const submit = form.querySelector('button[type=submit]');
-        submit.disabled = true;
+        rooms.disabled = submit.disabled = true;
         if (!start || !end || end <= start) {
             hint(rooms, 'Chọn ngày trả phòng sau ngày nhận ít nhất một ngày.');
             return;
@@ -68,12 +94,15 @@
             const busy = result === 'PET_BUSY';
             const ids = new Set(result.split(',').filter(Boolean));
             const options = [...rooms.querySelectorAll('option[data-rate]')];
+            const previous = rooms.selectedOptions[0]?.textContent.trim().split(' — ')[0];
             const lost = filter(rooms,options,o => busy || !ids.has(o.value),'Chọn phòng còn trống');
             const count = options.filter(o => !o.disabled).length;
             rooms.disabled = submit.disabled = count === 0;
             hint(rooms, busy ? 'Bé đã có lịch lưu trú trùng ngày. Hãy đổi ngày hoặc xem Lịch hẹn của tôi.'
                 : !count ? 'Không còn phòng trống trong khoảng này. Hãy đổi ngày nhận hoặc trả phòng.'
-                : (lost ? 'Phòng đã chọn đang bận. ' : '') + 'Còn ' + count + ' phòng phù hợp. Chọn phòng để xem tổng tiền.');
+                : (lost ? 'Phòng ' + previous + ' đang bận. ' : '') + 'Còn ' + count + ' phòng phù hợp từ '
+                    + start.split('-').reverse().join('/') + ' đến ' + end.split('-').reverse().join('/')
+                    + (rooms.value ? '.' : '. Hãy chọn phòng để xem tổng tiền.'));
         } catch {
             if (!signal.aborted) {
                 hint(rooms,'Chưa kiểm tra được phòng. Thử lại hoặc đổi ngày.');
@@ -134,7 +163,10 @@
         }
     }
     document.addEventListener('change', e => {
-        if (['petId','checkInDate','checkOutDate'].includes(e.target.name)) checkRooms();
+        if (['petId','checkInDate','checkOutDate'].includes(e.target.name)) {
+            clearBoardingError();
+            checkRooms();
+        }
         if (e.target.matches('input[type=date],input[type=time],#comboSelector')) refreshStaff();
     });
     checkRooms();
