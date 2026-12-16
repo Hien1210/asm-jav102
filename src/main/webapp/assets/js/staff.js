@@ -65,3 +65,22 @@ for (const chip of document.querySelectorAll('[data-select-pet]')) chip.addEvent
     }
 });
 updateOrderSummary();
+
+const modeServiceBtn = document.querySelector('#counter-mode-service');
+const modeBoardingBtn = document.querySelector('#counter-mode-boarding');
+const panelService = document.querySelector('#counter-panel-service');
+const panelBoarding = document.querySelector('#counter-panel-boarding');
+if (modeServiceBtn && modeBoardingBtn && panelService && panelBoarding) {
+    const setCounterMode = (boarding) => {
+        panelService.hidden = boarding;
+        panelBoarding.hidden = !boarding;
+        modeServiceBtn.setAttribute('aria-pressed', String(!boarding));
+        modeBoardingBtn.setAttribute('aria-pressed', String(boarding));
+        modeServiceBtn.classList.toggle('btn-primary', !boarding);
+        modeServiceBtn.classList.toggle('btn-ghost', boarding);
+        modeBoardingBtn.classList.toggle('btn-primary', boarding);
+        modeBoardingBtn.classList.toggle('btn-ghost', !boarding);
+    };
+    modeServiceBtn.addEventListener('click', () => setCounterMode(false));
+    modeBoardingBtn.addEventListener('click', () => setCounterMode(true));
+}

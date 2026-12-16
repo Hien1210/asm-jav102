@@ -2,6 +2,8 @@ package com.petcare.controllers;
 
 import com.petcare.utils.PublicIds;
 
+import com.petcare.daos.RoomDAO;
+import com.petcare.daos.RoomDAOImpl;
 import com.petcare.daos.ServiceDAO;
 import com.petcare.daos.ServiceDAOImpl;
 import com.petcare.daos.StaffDAO;
@@ -39,6 +41,7 @@ public class DatLichTaiQuayServlet extends HttpServlet {
 
     private final ServiceDAO serviceDAO = new ServiceDAOImpl();
     private final StaffDAO staffDAO = new StaffDAOImpl();
+    private final RoomDAO roomDAO = new RoomDAOImpl();
     private final WalkInBookingService walkInService = new WalkInBookingService();
 
     @Override
@@ -111,6 +114,11 @@ public class DatLichTaiQuayServlet extends HttpServlet {
         } catch (SQLException e) {
             request.setAttribute("errorMessage", "Không tải được danh sách dịch vụ. Vui lòng thử lại.");
         }
+        try {
+            request.setAttribute("rooms", roomDAO.findBookableRooms());
+        } catch (SQLException e) {
+            request.setAttribute("errorMessage", "Không tải được danh sách phòng lưu trú. Vui lòng thử lại.");
+        }
     }
 
     private void handleFindCustomer(HttpServletRequest request) throws SQLException {
@@ -146,17 +154,9 @@ public class DatLichTaiQuayServlet extends HttpServlet {
         request.setAttribute("customer", customer);
         request.setAttribute("pets", walkInService.listPets(customerId));
 
-        String petIdParam = request.getParameter("petId");
-        String staffChoice = request.getParameter("staffChoice");
-        String dateParam = request.getParameter("bookingDate");
-        String timeParam = request.getParameter("bookingTime");
         String method = request.getParameter("method");
-
-
-        if (ValidationUtil.isBlank(petIdParam) || ValidationUtil.isBlank(staffChoice)
-                || ValidationUtil.isBlank(dateParam) || ValidationUtil.isBlank(timeParam)
-                || ValidationUtil.isBlank(method)) {
-            throw new IllegalArgumentException("Vui lòng chọn đầy đủ thú cưng, dịch vụ, thời gian và phương thức.");
+        if (ValidationUtil.isBlank(method)) {
+            throw new IllegalArgumentException("Vui lòng chọn phương thức thu tiền.");
         }
         if (!"ONLINE".equals(method) && !"CASH".equals(method)) {
             throw new IllegalArgumentException("Phương thức không hợp lệ.");
@@ -165,26 +165,10 @@ public class DatLichTaiQuayServlet extends HttpServlet {
             throw new IllegalArgumentException("PayOS chưa được cấu hình. Chưa tạo lịch. Hãy cấu hình PayOS hoặc chọn tiền mặt.");
         }
 
-        String[] parts = staffChoice.split("_");
-        if (parts.length != 2) {
-            throw new IllegalArgumentException("Lựa chọn dịch vụ/nhân viên không hợp lệ.");
-        }
+        int appointmentId = "boarding".equals(request.getParameter("bookingMode"))
+                ? bookBoardingAtCounter(request, customerId)
+                : bookServiceAtCounter(request, customerId);
 
-        int petId;
-        int serviceId;
-        int staffId;
-        LocalDateTime start;
-        try {
-            petId = Integer.parseInt(petIdParam);
-            serviceId = Integer.parseInt(parts[0]);
-            staffId = Integer.parseInt(parts[1]);
-            start = LocalDateTime.of(LocalDate.parse(dateParam), LocalTime.parse(timeParam));
-        } catch (NumberFormatException | DateTimeParseException e) {
-            throw new IllegalArgumentException("Thông tin đặt lịch không hợp lệ.");
-        }
-
-        int appointmentId = walkInService.bookAtCounter(
-                customerId, petId, serviceId, staffId, start);
         if ("ONLINE".equals(method)) {
             return CounterQrServlet.open(request, customerId, appointmentId);
         }
@@ -196,6 +180,55 @@ public class DatLichTaiQuayServlet extends HttpServlet {
         request.setAttribute("successMessage", "Đã tạo và thu tiền lịch hẹn #" + PublicIds.code("appointment", appointmentId)
                 + " cho khách " + customer.getFullName() + " (" + customer.getPhone() + ").");
         return null;
+    }
+
+    private int bookServiceAtCounter(HttpServletRequest request, int customerId) throws SQLException {
+        String petIdParam = request.getParameter("petId");
+        String staffChoice = request.getParameter("staffChoice");
+        String dateParam = request.getParameter("bookingDate");
+        String timeParam = request.getParameter("bookingTime");
+
+        if (ValidationUtil.isBlank(petIdParam) || ValidationUtil.isBlank(staffChoice)
+                || ValidationUtil.isBlank(dateParam) || ValidationUtil.isBlank(timeParam)) {
+            throw new IllegalArgumentException("Vui lòng chọn đầy đủ thú cưng, dịch vụ và thời gian.");
+        }
+
+        String[] parts = staffChoice.split("_");
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("Lựa chọn dịch vụ/nhân viên không hợp lệ.");
+        }
+
+        try {
+            int petId = Integer.parseInt(petIdParam);
+            int serviceId = Integer.parseInt(parts[0]);
+            int staffId = Integer.parseInt(parts[1]);
+            LocalDateTime start = LocalDateTime.of(LocalDate.parse(dateParam), LocalTime.parse(timeParam));
+            return walkInService.bookAtCounter(customerId, petId, serviceId, staffId, start);
+        } catch (NumberFormatException | DateTimeParseException e) {
+            throw new IllegalArgumentException("Thông tin đặt lịch không hợp lệ.");
+        }
+    }
+
+    private int bookBoardingAtCounter(HttpServletRequest request, int customerId) throws SQLException {
+        String petIdParam = request.getParameter("petId");
+        String roomIdParam = request.getParameter("roomId");
+        String checkInParam = request.getParameter("checkInDate");
+        String checkOutParam = request.getParameter("checkOutDate");
+
+        if (ValidationUtil.isBlank(petIdParam) || ValidationUtil.isBlank(roomIdParam)
+                || ValidationUtil.isBlank(checkInParam) || ValidationUtil.isBlank(checkOutParam)) {
+            throw new IllegalArgumentException("Vui lòng chọn đầy đủ thú cưng, phòng lưu trú, ngày nhận và ngày trả phòng.");
+        }
+
+        try {
+            int petId = Integer.parseInt(petIdParam);
+            int roomId = Integer.parseInt(roomIdParam);
+            LocalDate checkIn = LocalDate.parse(checkInParam);
+            LocalDate checkOut = LocalDate.parse(checkOutParam);
+            return walkInService.bookBoardingAtCounter(customerId, petId, roomId, checkIn, checkOut);
+        } catch (NumberFormatException | DateTimeParseException e) {
+            throw new IllegalArgumentException("Thông tin đặt phòng lưu trú không hợp lệ.");
+        }
     }
 
     private int requireCustomerId(HttpServletRequest request) {

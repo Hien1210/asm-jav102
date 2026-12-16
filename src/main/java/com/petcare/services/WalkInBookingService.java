@@ -15,6 +15,7 @@ import com.petcare.utils.ValidationUtil;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -124,6 +125,24 @@ public class WalkInBookingService {
             appointmentDAO.setStatus(appointmentId, "CONFIRMED", null);
         } catch (SQLException e) {
             throw new SQLException("Đặt lịch thành công (#" + PublicIds.code("appointment", appointmentId)
+                    + ") nhưng xác nhận lịch hẹn thất bại. Vui lòng xác nhận lại thủ công.",
+                    e.getSQLState(), e);
+        }
+
+        return appointmentId;
+    }
+
+    /**
+     * Đặt phòng lưu trú tại quầy, xác nhận ngay (CONFIRMED) rồi trả về mã lịch trước khi thu tiền.
+     */
+    public int bookBoardingAtCounter(int customerId, int petId, int roomId, LocalDate checkIn, LocalDate checkOut)
+            throws SQLException {
+        int appointmentId = bookingService.bookBoarding(customerId, petId, roomId, checkIn, checkOut);
+
+        try {
+            appointmentDAO.setStatus(appointmentId, "CONFIRMED", null);
+        } catch (SQLException e) {
+            throw new SQLException("Đặt phòng thành công (#" + PublicIds.code("appointment", appointmentId)
                     + ") nhưng xác nhận lịch hẹn thất bại. Vui lòng xác nhận lại thủ công.",
                     e.getSQLState(), e);
         }
