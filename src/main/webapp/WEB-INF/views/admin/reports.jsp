@@ -3,7 +3,7 @@
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <fmt:setLocale value="vi_VN"/><c:set var="adminPage" value="bao-cao"/><c:set var="adminTitle" value="Báo cáo hệ thống"/>
-<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Báo cáo hệ thống | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261215c"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
+<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Báo cáo hệ thống | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261216"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head><body data-skeleton-variant="workspace" data-skeleton-entry>
 <%@ include file="shell-start.jspf" %>
 <main id="main-content">
@@ -108,7 +108,7 @@
             <c:set var="circumference" value="376.99"/>
             <c:set var="cum" value="0"/>
             <div class="donut-wrap">
-                <svg class="donut-svg" viewBox="0 0 160 160" width="180" height="180" role="img" aria-label="Tỷ lệ trạng thái lịch hẹn trong kỳ">
+                <svg class="donut-svg" viewBox="0 0 160 160" width="240" height="240" role="img" aria-label="Tỷ lệ trạng thái lịch hẹn trong kỳ">
                     <circle cx="80" cy="80" r="60" class="donut-track"/>
                     <g transform="rotate(-90 80 80)">
                     <c:forEach var="state" items="${statusLabels}" varStatus="st">
