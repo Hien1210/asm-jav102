@@ -1,8 +1,10 @@
 package com.petcare.controllers;
 
+import com.petcare.daos.ServiceDAOImpl;
 import com.petcare.daos.ServiceStaffDAO;
 import com.petcare.models.Users;
 import com.petcare.utils.SessionUtil;
+import com.petcare.websocket.NotificationEndpoint;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
@@ -60,6 +62,7 @@ public class ServiceStaffServlet extends HttpServlet {
             int service=Integer.parseInt(req.getParameter("service"));
             dao.assign(actor.getUserId(),staff,service,"assign".equals(action));
             notice="assign".equals(action) ? "Đã nhận dịch vụ. Kiểm tra ca làm để khách có giờ đặt." : "Đã gỡ phân công.";
+            if (admin && "assign".equals(action)) notifyServiceAssigned(staff,service);
         } catch (NumberFormatException e) {
             resp.sendError(400);
             return;
@@ -70,5 +73,16 @@ public class ServiceStaffServlet extends HttpServlet {
         }
         session.setAttribute("assignmentNotice",notice);
         resp.sendRedirect(req.getContextPath()+req.getServletPath());
+    }
+
+    /** Best-effort realtime ping; never blocks or fails the assignment that already succeeded. */
+    private void notifyServiceAssigned(int staff,int service) {
+        try {
+            var svc=new ServiceDAOImpl().findById(service);
+            String name=svc==null ? ("#"+service) : svc.getName();
+            NotificationEndpoint.notifyUser(staff,"staff_service_assigned","Dịch vụ mới được phân công",
+                    "Bạn vừa được phân công thực hiện dịch vụ \""+name+"\". Kiểm tra ca làm để khách có giờ đặt.");
+        } catch (Exception ignored) {
+        }
     }
 }

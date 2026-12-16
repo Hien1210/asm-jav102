@@ -29,14 +29,14 @@
     </style>
 </head>
 <body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="customer" data-skeleton-entry>
-    <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
+    <c:if test="${not staffInvoice}"><%@ include file="/WEB-INF/includes/customerNav.jspf" %></c:if>
 
     <main class="pc-main invoice">
         <div class="pc-btn-group invoice-actions">
-            <a class="pc-btn pc-btn-outline" href="${pageContext.request.contextPath}/customer/lich-hen">← Lịch hẹn của tôi</a>
-            <a class="pc-btn pc-btn-outline" data-no-skeleton href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${PublicIds.code('appointment',appt.appointmentId)}&amp;format=pdf">Tải PDF</a>
+            <a class="pc-btn pc-btn-outline" href="${pageContext.request.contextPath}${staffInvoice ? '/staff/thu-tien' : '/customer/lich-hen'}">← ${staffInvoice ? 'Thanh toán tại quầy' : 'Lịch hẹn của tôi'}</a>
+            <a class="pc-btn pc-btn-outline" data-no-skeleton href="${pageContext.request.contextPath}${staffInvoice ? '/staff/hoa-don' : '/customer/lich-hen'}?invoiceId=${PublicIds.code('appointment',appt.appointmentId)}&amp;format=pdf">Tải PDF</a>
             <button class="pc-btn pc-btn-outline" type="button" onclick="window.print()">In hóa đơn</button>
-            <c:if test="${appt.payable}">
+            <c:if test="${not staffInvoice && appt.payable}">
                 <a class="pc-btn pc-btn-primary" href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${PublicIds.code('appointment',appt.appointmentId)}">Thanh toán</a>
             </c:if>
         </div>

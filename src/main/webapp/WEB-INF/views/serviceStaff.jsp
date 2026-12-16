@@ -25,7 +25,7 @@
 .assigned{color:#07634d;font-weight:600}
 </style>
 </head>
-<body>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}">
 <c:if test="${adminMode}"><%@ include file="admin/shell-start.jspf" %></c:if>
 <c:if test="${!adminMode}"><%@ include file="/WEB-INF/includes/staffHeader.jspf" %></c:if>
 <main id="${adminMode ? 'main-content' : 'staff-main'}">
@@ -56,4 +56,5 @@
 </div>
 </main>
 <c:if test="${adminMode}"><%@ include file="admin/shell-end.jspf" %></c:if>
+<script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
 </body></html>

@@ -59,7 +59,7 @@ class CounterQrServletTest {
             assertEquals(amount, total);
             return new PaymentLinkResult("https://example.test", code);
         }
-        public String getPaymentStatus(long code) throws IOException {
+        public String getPaymentStatus(long code, java.math.BigDecimal expectedAmount) throws IOException {
             assertEquals(orders, code);
             if (remote == null) throw new IOException();
             return remote;

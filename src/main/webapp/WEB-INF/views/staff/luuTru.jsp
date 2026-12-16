@@ -5,7 +5,7 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %><fmt:setLocale value="vi_VN"/>
 <!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Phòng lưu trú | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff.css?v=figma-20261128"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body data-skeleton-variant="workspace" data-skeleton-entry><c:set var="staffPage" value="boarding"/><%@ include file="/WEB-INF/includes/staffHeader.jspf" %><main id="staff-main">
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="workspace" data-skeleton-entry><c:set var="staffPage" value="boarding"/><%@ include file="/WEB-INF/includes/staffHeader.jspf" %><main id="staff-main">
 <div class="page-heading"><div><h1>Phòng lưu trú</h1>
 <p class="sub">Xem lịch nhận và trả phòng theo ngày. Chỉ nhận phòng vào ngày đến. Trả phòng khi đã bàn giao bé cho khách.</p></div></div>
 <form method="get" class="date-range"><div><label for="day">Ngày lưu trú</label>
@@ -25,4 +25,4 @@
 <input type="hidden" name="appointmentId" value="${PublicIds.code('appointment',r.appointment_id)}">
 <button name="next" value="${r.next}" class="btn btn-primary">${r.next == 'CONFIRMED' ? 'Xác nhận lịch' : r.next == 'CHECKED_IN' ? 'Nhận phòng' : 'Trả phòng'}</button>
 </form></c:if></td></c:otherwise></c:choose></tr></c:forEach></tbody></table></div></section>
-</main><script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script></body></html>
+</main><script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script><script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script></body></html>
