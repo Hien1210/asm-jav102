@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.Pets;
 import com.petcare.models.Users;
 import com.petcare.services.PetService;
@@ -129,10 +131,10 @@ public class ThuCungKhachHangServlet extends HttpServlet {
                 String medicalNotes = request.getParameter("medicalNotes");
 
                 int petId = petService.createPet(customerId, name, species, breed, weightKg, birthDate, medicalNotes);
-                session.setAttribute("petSuccess", "Đã thêm hồ sơ bé cưng \"" + name.trim() + "\" (#" + petId + ") thành công.");
+                session.setAttribute("petSuccess", "Đã thêm hồ sơ bé cưng \"" + name.trim() + "\" thành công.");
             } else if ("update".equals(action)) {
                 int petId = parseIntRequired(request.getParameter("petId"), "Mã thú cưng không hợp lệ.");
-                redirectUrl = request.getContextPath() + "/customer/thu-cung?editId=" + petId;
+                redirectUrl = request.getContextPath() + "/customer/thu-cung?editId=" + PublicIds.code("pet",petId);
 
                 String name = request.getParameter("name");
                 String species = request.getParameter("species");

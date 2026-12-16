@@ -1,5 +1,37 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Lịch làm việc, quầy và phòng lưu trú (16/12/2026)
+
+- Khách gửi yêu cầu sẽ thấy trạng thái chờ xác nhận. Nhân viên phụ trách riêng lịch có thể xác nhận, check-in, bắt đầu và hoàn thành. Ba bước cuối kiểm tra ngày hẹn theo giờ Việt Nam. Lịch nhiều nhân viên do quản trị viên cập nhật. Mở chi tiết ca để xem từng dịch vụ và đi tới lịch trong ngày.
+- Tra số điện thoại chỉ đọc hồ sơ. Chọn tạo mới yêu cầu mật khẩu của khách từ 8 ký tự và tối đa 72 byte, lưu bằng BCrypt. Không đổi tên hoặc đặt lại mật khẩu của người dùng cũ.
+- Thanh toán tại quầy lọc yêu cầu đang chờ theo ngày bắt đầu dịch vụ hoặc nhận phòng, khoản đã thu theo ngày trả tiền. Tra mã lịch để xem yêu cầu của lịch đó xuyên ngày. Lịch sử tiền mặt dùng STT. Kiểm tra PayOS dùng trạng thái do cổng trả về.
+- Phòng lưu trú cho nhân viên hiển thị theo ngày, hỗ trợ xác nhận, nhận phòng ngày đến và trả phòng. Lỗi 51013 tra lịch dịch vụ trùng theo chủ và bé, hiện tên dịch vụ, mã công khai, giờ bắt đầu và kết thúc. Kiểm tra trước khi gửi và xử lý lại nếu SQL từ chối.
+- Dùng cấu trúc SQL hiện tại. Maven đóng gói thành công, 160 bài đạt và 3 bỏ qua. Kiểm tra HTTP bằng tài khoản nhân viên thử, không chốt tiền hoặc thay đổi lịch thật.
+
+## Mã công khai cho URL và biểu mẫu (16/12/2026)
+
+- PublicIds cấp mã ngẫu nhiên 9 chữ số theo loại đối tượng. PublicIdFilter đổi mã về khóa nội bộ trên /customer/*, /staff/* và /admin/* trước khi xử lý. Controller vẫn phải kiểm tra quyền và chủ sở hữu. Mã sai loại hoặc chưa cấp trả HTTP 400. Mở lại danh sách để lấy liên kết mới.
+- URL, trường ẩn, lựa chọn dịch vụ và nhân viên, tên trường combo, dữ liệu phòng trống, lịch bận, hóa đơn và tra cứu tại quầy dùng mã công khai. STT chỉ dùng để đọc danh sách.
+- Bản chạy một máy lưu ánh xạ trong thư mục home của tài khoản Tomcat tại .petcare/refs-v1.tsv. Cấu hình đường dẫn tuyệt đối bằng -Dpetcare.refs nếu cần. Chỉ cho tài khoản ứng dụng truy cập và sao lưu tệp cùng CSDL. Không xóa, đưa lên Git hoặc để trong webroot. Phải chuyển cùng tệp khi đổi máy hoặc tài khoản chạy. Nhiều máy cần kho ánh xạ chung.
+- PayOS dùng mã riêng cho đơn mới. Đường dẫn trả về dùng ID cũ không còn hợp lệ, có thể kiểm tra trạng thái giao dịch cũ từ trang Thanh toán. Không dùng mã công khai làm bằng chứng đã thanh toán.
+- Maven dùng target/test-refs.tsv riêng. Kiểm tra mã đúng loại, ID cũ, cặp dịch vụ và nhân viên, combo, tìm kiếm và chuyển hướng.
+
+## Hiển thị STT thay mã nội bộ
+
+Bảng tài khoản và danh mục quản trị dùng STT theo danh sách đang lọc. Ẩn mã nội bộ trên hồ sơ, menu tài khoản, thẻ thú cưng, thùng rác, phân công, đánh giá và thông báo. WebSocket chỉ cần cờ đăng nhập. Giữ mã lịch và giao dịch để tra cứu, đối soát. URL, giá trị biểu mẫu và thao tác sửa/xóa vẫn dùng khóa thật, STT không dùng để truy vấn. Maven đạt 153, bỏ qua 3. Tomcat thử 9 JSP trả 200, Chrome xác nhận STT 1,2 → 1 → 1,2 và không hiện ID mẫu. Đã khởi động lại Tomcat cổng 8080.
+
+## Thông báo phân biệt trùng bé và trùng phòng
+
+Tra cứu lịch theo tài khoản và thú cưng, hiển thị lịch trùng đầu tiên với tên bé, mã lịch, trạng thái, phòng, ngày nhận/trả và liên kết xem lịch. Nếu chỉ phòng bận thì gợi ý phòng khác. Đã khởi động lại Tomcat và kiểm tra phản hồi thật cho lịch #54, Chrome thử liên kết và đổi ngày với dữ liệu mẫu. Maven đạt 153, bỏ qua 3. Không tạo hay hủy lịch.
+
+## Thử BC-DEMO ngày 18–19/12/2026 trên web
+
+Đăng nhập tài khoản khách thử của dự án, chỉ có bé h (#7). Trang đặt phòng trả PET_BUSY ở bước kiểm tra trước khi gửi. SQL xác nhận lịch #54 đang chờ tại STD-01 cùng ngày, tiếp sau #51 và #53. Không tạo, hủy hoặc thanh toán lịch. Chưa kiểm tra được bé Lucky trong ảnh.
+
+## Kiểm tra lại cảnh báo trùng ngày lưu trú 16/12/2026
+
+Khi đổi ngày, phòng hoặc bé, bỏ cảnh báo của lần đặt phòng trước và cập nhật phòng trống. Nếu ngày trả không còn sau ngày nhận, tự chuyển sang ngày kế tiếp. Trong lúc tra cứu khóa chọn phòng và nút xác nhận. Truy vấn thật ghi nhận BC-DEMO bận 17–18/12 và trống 18–19/12. Chrome trên trang JSP thử với phản hồi mô phỏng xác nhận đổi ngày, bỏ thông báo cũ, chọn lại được phòng và mở nút xác nhận. Không tạo hoặc hủy lịch.
+
 ## Khởi động và kiểm tra QR tại quầy 16/12/2026
 
 Tomcat đã dừng trước khi kiểm tra. Khởi động nền trên cổng 8080 với CATALINA_BASE của dự án, trang đăng nhập trả 200. Tài khoản mẫu bị từ chối nên chưa xác minh trong phiên nhân viên thật. Tomcat thử riêng và Chrome hiển thị đúng nút Đặt lịch và tạo QR PayOS, không còn nhập mã. 19 kiểm thử đạt, kiểm tra phản hồi PAID giả lập và cấu hình 600 giây. Không tạo lịch hay thu tiền thật.

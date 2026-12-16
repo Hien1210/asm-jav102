@@ -14,19 +14,52 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class RoomDAOImpl implements RoomDAO {
-    public boolean hasStay(int owner, int pet, LocalDate in, LocalDate out) throws SQLException {
+    @Override
+    public Stay overlappingStay(int owner, int pet, LocalDate in, LocalDate out) throws SQLException {
         String sql = """
-                SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.LichHen a ON a.ma_lich_hen=b.ma_lich_hen
+                SELECT TOP 1 a.ma_lich_hen,p.ten,r.ky_hieu_phong,b.ngay_nhan_phong,b.ngay_tra_phong,a.trang_thai
+                FROM dbo.BoardingDetails b JOIN dbo.LichHen a ON a.ma_lich_hen=b.ma_lich_hen
+                JOIN dbo.ThuCung p ON p.ma_thu_cung=a.ma_thu_cung AND p.ma_chu_so_huu=a.ma_khach_hang
+                JOIN dbo.PhongLuuTru r ON r.ma_phong=b.ma_phong
                 WHERE a.ma_khach_hang=? AND a.ma_thu_cung=?
                   AND a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
                   AND b.ngay_nhan_phong < ? AND b.ngay_tra_phong > ?
+                ORDER BY b.ngay_nhan_phong, a.ma_lich_hen
                 """;
         try (Connection c=DBUtil.getConnection(); PreparedStatement s=c.prepareStatement(sql)) {
             s.setInt(1,owner);
             s.setInt(2,pet);
             s.setDate(3,Date.valueOf(out));
             s.setDate(4,Date.valueOf(in));
-            try (ResultSet r=s.executeQuery()) { return r.next(); }
+            try (ResultSet r=s.executeQuery()) {
+                return r.next() ? new Stay(r.getInt(1), r.getString(2), r.getString(3),
+                        r.getDate(4).toLocalDate(), r.getDate(5).toLocalDate(), r.getString(6)) : null;
+            }
+        }
+    }
+
+    @Override
+    public ServiceConflict overlappingService(int owner, int pet, LocalDate in, LocalDate out) throws SQLException {
+        String sql = """
+                SELECT TOP 1 a.ma_lich_hen,p.ten,d.ten,s.bat_dau_du_kien,s.ket_thuc_du_kien
+                FROM dbo.LichHen a JOIN dbo.ChiTietLichHen s ON s.ma_lich_hen=a.ma_lich_hen
+                JOIN dbo.ThuCung p ON p.ma_thu_cung=a.ma_thu_cung AND p.ma_chu_so_huu=a.ma_khach_hang
+                JOIN dbo.DichVu d ON d.ma_dich_vu=s.ma_dich_vu
+                WHERE a.ma_khach_hang=? AND a.ma_thu_cung=?
+                  AND a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+                  AND s.trang_thai_chi_tiet<>'CANCELLED'
+                  AND s.bat_dau_du_kien<? AND s.ket_thuc_du_kien>?
+                ORDER BY s.bat_dau_du_kien
+                """;
+        try (Connection c=DBUtil.getConnection(); PreparedStatement s=c.prepareStatement(sql)) {
+            s.setInt(1,owner);
+            s.setInt(2,pet);
+            s.setDate(3,Date.valueOf(out));
+            s.setDate(4,Date.valueOf(in));
+            try (ResultSet r=s.executeQuery()) {
+                return r.next() ? new ServiceConflict(r.getInt(1),r.getString(2),r.getString(3),
+                        r.getTimestamp(4).toLocalDateTime(),r.getTimestamp(5).toLocalDateTime()) : null;
+            }
         }
     }
 

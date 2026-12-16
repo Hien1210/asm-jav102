@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -14,7 +15,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -186,7 +187,7 @@
                                value="${fn:escapeXml(param.q)}"
                                style="width:auto;min-width:220px;flex:1;min-height:40px;padding:6px 12px;"
                                aria-label="Tìm lịch hẹn và hóa đơn"
-                               placeholder="Tìm mã #ID, tên bé, dịch vụ, combo, nhân viên, phòng..." />
+                               placeholder="Tìm mã lịch hẹn, tên bé, dịch vụ, combo, nhân viên, phòng..." />
 
                         <select name="status" class="pc-select" style="width:auto;min-width:155px;min-height:40px;padding:6px 12px;" aria-label="Lọc trạng thái lịch hẹn" onchange="this.form.submit()">
                             <option value="ALL" ${statusFilter == 'ALL' ? 'selected' : ''}>Tất cả trạng thái</option>
@@ -310,13 +311,13 @@
 
                     <c:forEach var="appt" items="${appointments}">
                         <c:set var="isHighlighted" value="${not empty highlightId && highlightId == appt.appointmentId.toString()}" />
-                        <article id="appt-${appt.appointmentId}"
+                        <article id="appt-${PublicIds.code('appointment',appt.appointmentId)}"
                                  class="pc-card pc-appt-card${isHighlighted ? ' is-highlighted' : ''}"
                                  data-pc-item>
                             <div class="pc-card-head">
                                 <div>
                                     <div class="pc-appt-title-row">
-                                        <h2>Lịch hẹn #${appt.appointmentId}</h2>
+                                        <h2>Lịch hẹn #${PublicIds.code('appointment',appt.appointmentId)}</h2>
                                         <span class="pc-badge pc-badge-${fn:toLowerCase(appt.status)}">${appt.statusLabel}</span>
                                         <span class="pc-badge pc-badge-primary">${appt.typeLabel}</span>
                                         <c:if test="${not empty appt.comboName}">
@@ -332,18 +333,18 @@
 
                                 <div class="pc-btn-group">
                                     <c:if test="${appt.status != 'DRAFT'}">
-                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}"
+                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${PublicIds.code('appointment',appt.appointmentId)}"
                                            class="pc-btn pc-btn-outline pc-btn-sm">
                                             Chi tiết hóa đơn
                                         </a>
-                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}&amp;format=pdf"
+                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${PublicIds.code('appointment',appt.appointmentId)}&amp;format=pdf"
                                            data-no-skeleton
                                            class="pc-btn pc-btn-ghost pc-btn-sm">
                                             Tải PDF
                                         </a>
                                     </c:if>
                                     <c:if test="${appt.payable}">
-                                        <a href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${appt.appointmentId}"
+                                        <a href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${PublicIds.code('appointment',appt.appointmentId)}"
                                            class="pc-btn pc-btn-primary pc-btn-sm">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                                 <rect x="1" y="4" width="22" height="16" rx="2"></rect>
@@ -353,7 +354,7 @@
                                         </a>
                                     </c:if>
                                     <c:if test="${appt.reviewable}">
-                                        <a href="${pageContext.request.contextPath}/customer/danh-gia?appointmentId=${appt.appointmentId}"
+                                        <a href="${pageContext.request.contextPath}/customer/danh-gia?appointmentId=${PublicIds.code('appointment',appt.appointmentId)}"
                                            class="pc-btn pc-btn-outline pc-btn-sm">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
@@ -494,7 +495,7 @@
                             </c:if>
 
                             <!-- CARD FOOTER ACTIONS (REBOOK + CANCEL MODAL) -->
-                            <c:set var="rebookUrl" value="${pageContext.request.contextPath}/customer/dat-lich?petId=${appt.petId}${appt.appointmentType == 'BOARDING' ? '&tab=boarding' : (not empty appt.comboId ? '&tab=combo&comboId='.concat(appt.comboId) : '')}" />
+                            <c:set var="rebookUrl" value="${pageContext.request.contextPath}/customer/dat-lich?petId=${PublicIds.code('pet',appt.petId)}${appt.appointmentType == 'BOARDING' ? '&tab=boarding' : (not empty appt.comboId ? '&tab=combo&comboId='.concat(PublicIds.code('combo',appt.comboId)) : '')}" />
                             <div class="pc-appt-footer">
                                 <a href="${rebookUrl}" class="pc-btn pc-btn-ghost pc-btn-sm">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -510,7 +511,7 @@
                                                 class="pc-btn pc-btn-danger-outline pc-btn-sm"
                                                 hidden
                                                 data-open-cancel-modal
-                                                data-appt-id="${appt.appointmentId}"
+                                                data-appt-id="${PublicIds.code('appointment',appt.appointmentId)}"
                                                 data-pet-name="${fn:escapeXml(appt.petName)}"
                                                 data-has-paid="${appt.paidAmount > 0}"
                                                 data-paid-formatted="${appt.formattedPaidAmount}">
@@ -524,11 +525,10 @@
                                                   style="margin-top:10px;padding:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;">
                                                 <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                                 <input type="hidden" name="action" value="cancel" />
-                                                <input type="hidden" name="appointmentId" value="${appt.appointmentId}" />
-                                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                                <input type="hidden" name="appointmentId" value="${PublicIds.code('appointment',appt.appointmentId)}" />
                                                 <div class="pc-form-group" style="margin-bottom:10px;">
-                                                    <label for="cancelReason_${appt.appointmentId}">Lý do hủy lịch <span class="pc-req">*</span></label>
-                                                    <input id="cancelReason_${appt.appointmentId}" class="pc-input" type="text" name="cancelReason" required maxlength="255"
+                                                    <label for="cancelReason_${PublicIds.code('appointment',appt.appointmentId)}">Lý do hủy lịch <span class="pc-req">*</span></label>
+                                                    <input id="cancelReason_${PublicIds.code('appointment',appt.appointmentId)}" class="pc-input" type="text" name="cancelReason" required maxlength="255"
                                                            placeholder="Ví dụ: Bận công việc đột xuất, muốn đổi sang ngày khác..." />
                                                 </div>
                                                 <button type="submit" class="pc-btn pc-btn-danger pc-btn-sm">Xác nhận hủy lịch</button>
@@ -550,7 +550,6 @@
             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
             <input type="hidden" name="action" value="cancel" />
             <input type="hidden" id="pcCancelApptId" name="appointmentId" value="" />
-            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
             <div class="pc-dialog-head">
                 <h3 id="pcCancelDialogTitle">Xác nhận hủy lịch hẹn <span id="pcCancelApptLabel" style="color:var(--pc-danger);"></span></h3>
@@ -587,7 +586,7 @@
     </dialog>
 
     <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=3"></script>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

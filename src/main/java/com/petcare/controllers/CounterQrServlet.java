@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.services.*;
 import com.petcare.utils.QrCodeUtil;
 import jakarta.servlet.ServletException;
@@ -94,7 +96,7 @@ public class CounterQrServlet extends HttpServlet {
                     if (image.isEmpty()) throw new IOException("Missing QR");
                     resp.setHeader("X-Amount", Long.toString(link.amount()));
                     resp.setHeader("X-Expires", Long.toString(link.expiredAt()));
-                    resp.setHeader("X-Payment", Integer.toString(checkout.payment));
+                    resp.setHeader("X-Payment", PublicIds.code("payment",checkout.payment));
                     resp.getWriter().print(image);
                 } else {
                     resp.getWriter().print(state);

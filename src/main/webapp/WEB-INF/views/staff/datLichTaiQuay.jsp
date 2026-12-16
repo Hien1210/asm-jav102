@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -39,12 +40,17 @@
                         <label for="counter-phone">Số điện thoại</label><input id="counter-phone" type="tel" name="phone" autocomplete="tel" placeholder="Nhập số điện thoại khách" required maxlength="20"
                                value="${fn:escapeXml(not empty customer ? customer.phone : param.phone)}" />
                     </div>
-                    <div>
-                        <label for="counter-fullName">Họ tên (bắt buộc nếu khách mới)</label><input id="counter-fullName" type="text" name="fullName" autocomplete="name" placeholder="Họ và tên khách hàng" maxlength="100"
-                               value="${fn:escapeXml(not empty customer ? customer.fullName : param.fullName)}" />
-                    </div>
+                    <div><button type="submit" class="btn btn-primary" name="mode" value="find">Tìm khách</button></div>
                 </div>
-                <button type="submit" class="btn btn-primary">Tìm / Tạo khách <svg aria-hidden="true"><use href="#staff-arrow"/></svg></button>
+                <details ${param.mode == 'create' ? 'open' : ''}>
+                    <summary>Tạo khách mới</summary>
+                    <p>Nhập số điện thoại ở trên. Khách dùng số này và mật khẩu tự đặt để đăng nhập.</p>
+                    <div class="row">
+                        <div><label for="counter-fullName">Họ tên khách mới</label><input id="counter-fullName" name="fullName" maxlength="100" autocomplete="off" value="${fn:escapeXml(param.fullName)}"></div>
+                        <div><label for="newPassword">Mật khẩu do khách nhập (từ 8 ký tự)</label><input type="password" autocomplete="new-password" id="newPassword" name="newPassword"></div>
+                    </div>
+                    <button class="btn btn-primary" name="mode" value="create">Tạo tài khoản khách</button>
+                </details>
             </form>
         </div>
 
@@ -56,7 +62,7 @@
 
             <div class="card">
                 <div class="step-heading"><span class="step-number">02</span><div><h2>Thú cưng của khách</h2><p>Chọn hồ sơ có sẵn ở bước đặt lịch hoặc thêm bé mới.</p></div></div>
-                <div class="pet-chips"><c:forEach var="pet" items="${pets}"><button type="button" class="pet-chip" data-select-pet="${pet.petId}" aria-pressed="false"><span class="pet-initial" aria-hidden="true">${fn:escapeXml(fn:substring(pet.name,0,1))}</span><span>${fn:escapeXml(pet.name)} <small>${fn:escapeXml(pet.species)}</small></span></button></c:forEach></div>
+                <div class="pet-chips"><c:forEach var="pet" items="${pets}"><button type="button" class="pet-chip" data-select-pet="${PublicIds.code('pet',pet.petId)}" aria-pressed="false"><span class="pet-initial" aria-hidden="true">${fn:escapeXml(fn:substring(pet.name,0,1))}</span><span>${fn:escapeXml(pet.name)} <small>${fn:escapeXml(pet.species)}</small></span></button></c:forEach></div>
                 <c:if test="${empty pets}">
                     <p class="empty-note">Khách chưa có thú cưng nào. Vui lòng thêm trước khi đặt lịch.</p>
                 </c:if>
@@ -65,7 +71,7 @@
                     <form method="post" action="${pageContext.request.contextPath}/staff/dat-lich-tai-quay">
                         <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.staffCsrfToken)}">
                         <input type="hidden" name="action" value="themThuCung" />
-                        <input type="hidden" name="customerId" value="${customer.userId}" />
+                        <input type="hidden" name="customerId" value="${PublicIds.code('account',customer.userId)}" />
                         <label for="counter-petName">Tên thú cưng</label><input id="counter-petName" type="text" name="petName" value="${fn:escapeXml(param.petName)}" required maxlength="100" />
                         <label for="counter-petSpecies">Loài (chó, mèo, ...)</label><input id="counter-petSpecies" type="text" name="petSpecies" value="${fn:escapeXml(param.petSpecies)}" required maxlength="50" />
                         <label for="counter-petBreed">Giống (không bắt buộc)</label><input id="counter-petBreed" type="text" name="petBreed" value="${fn:escapeXml(param.petBreed)}" maxlength="100" />
@@ -80,11 +86,11 @@
                     <form method="post" action="${pageContext.request.contextPath}/staff/dat-lich-tai-quay">
                         <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.staffCsrfToken)}">
                         <input type="hidden" name="action" value="datLichVaThu" />
-                        <input type="hidden" name="customerId" value="${customer.userId}" />
+                        <input type="hidden" name="customerId" value="${PublicIds.code('account',customer.userId)}" />
 
                         <label for="counter-petId">Thú cưng</label><select id="counter-petId" name="petId" required>
                             <c:forEach var="pet" items="${pets}">
-                                <option value="${pet.petId}" ${param.petId == pet.petId ? 'selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                <option value="${PublicIds.code('pet',pet.petId)}" ${param.petId == pet.petId ? 'selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                             </c:forEach>
                         </select>
 
@@ -98,7 +104,7 @@
                                     <c:forEach var="entry" items="${staffByService}">
                                         <fmt:formatNumber var="counterServicePrice" value="${entry.key.price}" maxFractionDigits="2"/><optgroup data-duration="${entry.key.durationMinutes}" label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${counterServicePrice} đ)">
                                             <c:forEach var="staff" items="${entry.value}">
-                                                <c:set var="staffChoiceValue" value="${entry.key.serviceId}_${staff.staffId}"/><option value="${staffChoiceValue}" data-price="${entry.key.price}" data-service="${fn:escapeXml(entry.key.name)}" data-staff="${fn:escapeXml(staff.fullName)}" ${param.staffChoice == staffChoiceValue ? 'selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
+                                                <c:set var="staffChoiceValue" value="${entry.key.serviceId}_${staff.staffId}"/><option value="${PublicIds.code('service',entry.key.serviceId)}_${PublicIds.code('account',staff.staffId)}" data-price="${entry.key.price}" data-service="${fn:escapeXml(entry.key.name)}" data-staff="${fn:escapeXml(staff.fullName)}" ${param.staffChoice == staffChoiceValue ? 'selected' : ''}>${fn:escapeXml(entry.key.name)} — ${fn:escapeXml(staff.fullName)}</option>
                                             </c:forEach>
                                             <c:if test="${empty entry.value}">
                                                 <option disabled value="">Tạm ngừng nhận lịch · chưa có nhân viên</option>

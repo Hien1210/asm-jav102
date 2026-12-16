@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.RoomDAOImpl;
 import com.petcare.daos.ServiceStaffDAO;
 import com.petcare.utils.SessionUtil;
@@ -28,12 +30,18 @@ public class AvailabilityServlet extends HttpServlet {
                     resp.sendError(400);
                     return;
                 }
-                if (rooms.hasStay(owner, pet, in, out)) {
-                    resp.getWriter().print("PET_BUSY");
+                var stay = rooms.overlappingStay(owner, pet, in, out);
+                if (stay != null) {
+                    resp.getWriter().print("PET_BUSY:" + PublicIds.code("appointment",stay.id()) + ":" + stay.message());
+                    return;
+                }
+                var service = rooms.overlappingService(owner, pet, in, out);
+                if (service != null) {
+                    resp.getWriter().print("PET_BUSY:" + PublicIds.code("appointment",service.id()) + ":" + service.message());
                     return;
                 }
                 resp.getWriter().print(rooms.findAvailableRoomsForDates(in,out).stream()
-                        .map(room -> room.getRoomId().toString()).collect(Collectors.joining(",")));
+                        .map(room -> PublicIds.code("room",room.getRoomId())).collect(Collectors.joining(",")));
             } else {
                 LocalDateTime start = LocalDateTime.parse(java.util.Objects.toString(req.getParameter("start"), ""));
                 int minutes = Integer.parseInt(req.getParameter("minutes"));
@@ -41,7 +49,7 @@ public class AvailabilityServlet extends HttpServlet {
                     resp.sendError(400);
                     return;
                 }
-                resp.getWriter().print(String.join(",", staff.busy(start,start.plusMinutes(minutes))));
+                resp.getWriter().print(staff.busy(start,start.plusMinutes(minutes)).stream().map(id -> PublicIds.code("account",id)).collect(Collectors.joining(",")));
             }
         } catch (DateTimeException | NumberFormatException e) {
             resp.sendError(400);

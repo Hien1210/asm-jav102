@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -179,7 +180,7 @@
         }
     </style>
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -296,11 +297,11 @@
         <!-- ACTIVE PAYOS QR WITH LIVE 10 MINUTE COUNTDOWN -->
         <c:if test="${not empty activePayOSQr}">
             <section class="pc-card payos-qr-card" id="payosQrCard"
-                     data-payment-id="${activePayOSQr.paymentId}"
+                     data-payment-id="${PublicIds.code('payment',activePayOSQr.paymentId)}"
                      data-expired-at="${activePayOSQr.expiredAt}"
                      data-server-now="${serverNowEpochSeconds}"
                      data-timeout-seconds="${activePayOSQr.timeoutSeconds}"
-                     data-poll-url="${pageContext.request.contextPath}/customer/thanh-toan?action=pollStatus&amp;paymentId=${activePayOSQr.paymentId}">
+                     data-poll-url="${pageContext.request.contextPath}/customer/thanh-toan?action=pollStatus&amp;paymentId=${PublicIds.code('payment',activePayOSQr.paymentId)}">
                 <div class="pc-card-head">
                     <div class="bk-head-left">
                         <span class="bk-head-icon" aria-hidden="true">
@@ -312,8 +313,8 @@
                             </svg>
                         </span>
                         <div>
-                            <h2>Quét mã QR PayOS — Giao dịch #${activePayOSQr.paymentId}</h2>
-                            <p class="bk-head-sub">Lịch hẹn #${activePayOSQr.appointmentId} &bull; Mã QR tự động hết hạn sau ${activePayOSQr.timeoutSeconds == 600 ? "10 phút" : activePayOSQr.timeoutSeconds}${activePayOSQr.timeoutSeconds == 600 ? "" : " giây"}</p>
+                            <h2>Quét mã QR PayOS — Giao dịch #${PublicIds.code('payment',activePayOSQr.paymentId)}</h2>
+                            <p class="bk-head-sub">Lịch hẹn #${PublicIds.code('appointment',activePayOSQr.appointmentId)} &bull; Mã QR tự động hết hạn sau ${activePayOSQr.timeoutSeconds == 600 ? "10 phút" : activePayOSQr.timeoutSeconds}${activePayOSQr.timeoutSeconds == 600 ? "" : " giây"}</p>
                         </div>
                     </div>
                     <span class="payos-timer-pill" id="payosTimerPill" aria-live="polite">
@@ -386,7 +387,7 @@
                             <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;" id="payosCancelQrForm">
                                 <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                 <input type="hidden" name="action" value="cancelPending" />
-                                <input type="hidden" name="paymentId" value="${activePayOSQr.paymentId}" />
+                                <input type="hidden" name="paymentId" value="${PublicIds.code('payment',activePayOSQr.paymentId)}" />
                                 <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm" id="payosCancelQrBtn">
                                     Hủy &amp; chọn lại
                                 </button>
@@ -420,9 +421,9 @@
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
                             <div style="flex:1;min-width:240px;">
                                 <div class="pc-appt-title-row">
-                                    <strong>Giao dịch #${p.paymentId}</strong>
-                                    <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${p.appointmentId}#appt-${p.appointmentId}" class="pc-badge pc-badge-primary">
-                                        Lịch hẹn #${p.appointmentId}
+                                    <strong>Giao dịch #${PublicIds.code('payment',p.paymentId)}</strong>
+                                    <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${PublicIds.code('appointment',p.appointmentId)}#appt-${PublicIds.code('appointment',p.appointmentId)}" class="pc-badge pc-badge-primary">
+                                        Lịch hẹn #${PublicIds.code('appointment',p.appointmentId)}
                                     </a>
                                     <span class="pc-badge pc-badge-pending">${p.statusLabel}</span>
                                 </div>
@@ -440,7 +441,7 @@
                                     </c:when>
                                     <c:otherwise>
                                         <div class="pc-hint" style="margin-top:6px;">
-                                            Vui lòng cung cấp mã lịch hẹn <strong>#${p.appointmentId}</strong> cho lễ tân khi đến cơ sở để nhân viên xác nhận thu tiền mặt.
+                                            Vui lòng cung cấp mã lịch hẹn <strong>#${PublicIds.code('appointment',p.appointmentId)}</strong> cho lễ tân khi đến cơ sở để nhân viên xác nhận thu tiền mặt.
                                         </div>
                                     </c:otherwise>
                                 </c:choose>
@@ -451,8 +452,7 @@
                                     <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
                                         <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                         <input type="hidden" name="action" value="confirmOnline" />
-                                        <input type="hidden" name="paymentId" value="${p.paymentId}" />
-                                        <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                        <input type="hidden" name="paymentId" value="${PublicIds.code('payment',p.paymentId)}" />
                                         <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">
                                             Kiểm tra lại trạng thái
                                         </button>
@@ -462,8 +462,7 @@
                                 <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
                                     <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                     <input type="hidden" name="action" value="cancelPending" />
-                                    <input type="hidden" name="paymentId" value="${p.paymentId}" />
-                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                    <input type="hidden" name="paymentId" value="${PublicIds.code('payment',p.paymentId)}" />
                                     <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm">
                                         Hủy yêu cầu
                                     </button>
@@ -516,17 +515,16 @@
                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                             <input type="hidden" name="action" value="pay" />
                             <input type="hidden" name="paymentKey" value="${fn:escapeXml(paymentKey)}" />
-                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
                             <div class="pc-form-group">
                                 <label for="payApptSelect">Chọn lịch hẹn cần thanh toán <span class="pc-req">*</span></label>
                                 <select id="payApptSelect" class="pc-select" name="appointmentId" required>
                                     <c:forEach var="appt" items="${payableAppointments}" varStatus="st">
-                                        <option value="${appt.appointmentId}"
+                                        <option value="${PublicIds.code('appointment',appt.appointmentId)}"
                                                 data-remaining="${appt.remainingAmount}"
                                                 data-remaining-formatted="${appt.formattedRemainingAmount}"
                                                 ${(not empty selectedAppointmentId && selectedAppointmentId == appt.appointmentId.toString()) || (empty selectedAppointmentId && st.first) ? 'selected' : ''}>
-                                            #${appt.appointmentId} — Bé ${fn:escapeXml(appt.petName)} (${appt.typeLabel} &bull; Còn lại: ${appt.formattedRemainingAmount})
+                                            #${PublicIds.code('appointment',appt.appointmentId)} — Bé ${fn:escapeXml(appt.petName)} (${appt.typeLabel} &bull; Còn lại: ${appt.formattedRemainingAmount})
                                         </option>
                                     </c:forEach>
                                 </select>
@@ -571,7 +569,7 @@
                             </div>
 
                             <div class="bk-form-footer">
-                                <span class="bk-form-note">Mỗi giao dịch đều được bảo vệ bằng khóa UUID chống thanh toán trùng.</span>
+                                <span class="bk-form-note">Hệ thống kiểm tra để tránh thanh toán trùng.</span>
                                 <button type="submit" class="pc-btn pc-btn-primary" style="width:100%;">
                                     Xác nhận thanh toán
                                 </button>
@@ -622,8 +620,8 @@
                                         <c:forEach var="b" items="${allBalances}">
                                             <tr>
                                                 <td>
-                                                    <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${b.appointmentId}#appt-${b.appointmentId}" style="font-weight:700;">
-                                                        #${b.appointmentId}
+                                                    <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${PublicIds.code('appointment',b.appointmentId)}#appt-${PublicIds.code('appointment',b.appointmentId)}" style="font-weight:700;">
+                                                        #${PublicIds.code('appointment',b.appointmentId)}
                                                     </a>
                                                     <div><span class="pc-badge pc-badge-${fn:toLowerCase(b.status)}" style="margin-top:3px;">${b.statusLabel}</span></div>
                                                 </td>
@@ -644,7 +642,7 @@
                                                 <td>
                                                     <c:choose>
                                                         <c:when test="${b.remainingAmount > 0}">
-                                                            <button type="button" class="pc-btn pc-btn-outline pc-btn-sm" data-select-pay-appt="${b.appointmentId}">
+                                                            <button type="button" class="pc-btn pc-btn-outline pc-btn-sm" data-select-pay-appt="${PublicIds.code('appointment',b.appointmentId)}">
                                                                 Chọn trả
                                                             </button>
                                                         </c:when>
@@ -730,10 +728,10 @@
                                     <tbody>
                                         <c:forEach var="p" items="${paymentHistory}">
                                             <tr data-pc-item data-pc-category="${p.status} ${p.paymentType}">
-                                                <td><strong>#${p.paymentId}</strong></td>
+                                                <td><strong>#${PublicIds.code('payment',p.paymentId)}</strong></td>
                                                 <td>
-                                                    <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${p.appointmentId}#appt-${p.appointmentId}" style="font-weight:700;">
-                                                        #${p.appointmentId}
+                                                    <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${PublicIds.code('appointment',p.appointmentId)}#appt-${PublicIds.code('appointment',p.appointmentId)}" style="font-weight:700;">
+                                                        #${PublicIds.code('appointment',p.appointmentId)}
                                                     </a>
                                                 </td>
                                                 <td>
@@ -745,7 +743,7 @@
                                                 <td>${p.methodLabel}</td>
                                                 <td><span class="pc-badge pc-badge-${fn:toLowerCase(p.status)}">${p.statusLabel}</span></td>
                                                 <td style="font-size:0.78rem;color:var(--pc-muted);">
-                                                    <c:if test="${not empty p.transactionRef}">
+                                                    <c:if test="${not empty p.transactionRef && !fn:startsWith(p.transactionRef, 'PC-ONL-')}">
                                                         <div><code>${fn:escapeXml(p.transactionRef)}</code></div>
                                                     </c:if>
                                                     <div>${not empty p.formattedPaidAt ? p.formattedPaidAt : 'Chưa chốt thời gian'}</div>
@@ -900,7 +898,7 @@
             }
         })();
     </script>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

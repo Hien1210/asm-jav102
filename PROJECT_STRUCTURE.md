@@ -5,6 +5,9 @@
 
 ## controllers
 
+- StaffBoardingServlet.java và WEB-INF/views/staff/luuTru.jsp quản lý lịch nhận và trả phòng tại /staff/luu-tru. StaffWorkspaceDAO đọc lịch phòng, khoản chờ và lịch sử thu. Thay đổi trạng thái dùng SetAppointmentStatus.
+- ThuTienMatServlet.java tại /staff/thu-tien lọc theo ngày và kiểm tra chuyển khoản qua PaymentService. WalkInBookingService tách tra cứu và tạo tài khoản ở quầy.
+
 - AvailabilityServlet.java và assets/js/booking-availability.js — lọc nhân viên bận theo thời lượng cho khách và tại quầy, kiểm tra phòng và thú cưng theo ngày lưu trú.
 - Thùng rác hồ sơ khách hàng dùng PetDAOImpl, ProfileServlet và ThuCungKhachHangServlet. Khi cài mới, chạy database/petcare_pet_trash.sql sau database/petcare.sql để thêm ThuCung.xoa_luc, SetPetTrash và kiểm tra lịch của hồ sơ đã xóa.
 

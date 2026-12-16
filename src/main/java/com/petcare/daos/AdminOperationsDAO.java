@@ -1,5 +1,7 @@
 package com.petcare.daos;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.AdminReport;
 import com.petcare.models.ReportInvoice;
 import com.petcare.models.ReportInvoice.Item;
@@ -21,9 +23,9 @@ public class AdminOperationsDAO {
             +"u.ho_ten customer_name,u.so_dien_thoai,u.thu_dien_tu,p.ten pet_name,p.loai_thu_cung,d.starts,d.ends"+APPOINTMENTS_FROM;
     public Page appointments(Range range,String status,String type,String search,int requestedPage) throws SQLException {
         String where=" WHERE d.starts>=? AND d.starts<? AND (?='ALL' OR a.trang_thai=?) AND (?='ALL' OR a.loai_lich_hen=?) "
-                +"AND (?='' OR u.ho_ten LIKE ? ESCAPE '!' OR u.so_dien_thoai LIKE ? ESCAPE '!' OR p.ten LIKE ? ESCAPE '!' OR CAST(a.ma_lich_hen AS VARCHAR(20)) LIKE ? ESCAPE '!')";
+                +"AND (?='' OR u.ho_ten LIKE ? ESCAPE '!' OR u.so_dien_thoai LIKE ? ESCAPE '!' OR p.ten LIKE ? ESCAPE '!' OR a.ma_lich_hen=?)";
         String like="%"+search.replace("!","!!").replace("%","!%").replace("_","!_").replace("[","![")+"%";
-        List<Object> args=new ArrayList<>(List.of(range.getStart(),range.getUntil(),status,status,type,type,search,like,like,like,like));
+        List<Object> args=new ArrayList<>(List.of(range.getStart(),range.getUntil(),status,status,type,type,search,like,like,like,java.util.Objects.requireNonNullElse(PublicIds.lookup("appointment",search.replaceFirst("^#","")), "-1")));
         try(Connection c=DBUtil.getConnection()) {
             long total=((Number)query(c,"SELECT COUNT_BIG(*) total"+APPOINTMENTS_FROM+where,args.toArray()).get(0).get("total")).longValue();
             int pages=(int)Math.max(1,Math.min(Integer.MAX_VALUE,(total+PAGE_SIZE-1)/PAGE_SIZE));

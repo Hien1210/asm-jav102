@@ -87,7 +87,7 @@ public final class PayOSClient implements PayOSGateway {
         try {
             long expiredAt = Instant.now().getEpochSecond() + resolveLinkTimeoutSeconds();
             CreatePaymentLinkRequest request = buildCreatePaymentLinkRequest(
-                    orderCode, amount, description, returnUrl, cancelUrl, expiredAt);
+                    Long.parseLong(PublicIds.code("payos",orderCode)), amount, description, returnUrl, cancelUrl, expiredAt);
             CreatePaymentLinkResponse result = client().paymentRequests().create(request);
             long effectiveExpiredAt = result.getExpiredAt() != null && result.getExpiredAt() > 0
                     ? result.getExpiredAt()
@@ -113,7 +113,7 @@ public final class PayOSClient implements PayOSGateway {
     @Override
     public String getPaymentStatus(long orderCode) throws IOException {
         try {
-            PaymentLink info = client().paymentRequests().get(orderCode);
+            PaymentLink info = client().paymentRequests().get(PublicIds.gatewayOrder(orderCode));
             return info.getStatus().getValue();
         } catch (Exception e) {
             LOGGER.warn("PayOS getPaymentStatus thất bại orderCode={}: {}", orderCode, e.getMessage());
@@ -129,7 +129,7 @@ public final class PayOSClient implements PayOSGateway {
     @Override
     public void cancel(long orderCode) {
         try {
-            client().paymentRequests().cancel(orderCode);
+            client().paymentRequests().cancel(PublicIds.gatewayOrder(orderCode));
         } catch (Exception e) {
             LOGGER.warn("PayOS cancel thất bại orderCode={}: {}", orderCode, e.getMessage());
         }

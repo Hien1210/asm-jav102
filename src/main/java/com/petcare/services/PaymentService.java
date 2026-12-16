@@ -1,5 +1,7 @@
 package com.petcare.services;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.PaymentDAO;
 import com.petcare.daos.PaymentDAOImpl;
 import com.petcare.models.AppointmentBalance;
@@ -101,7 +103,7 @@ public class PaymentService {
         }
 
         String ref = Payments.METHOD_ONLINE.equals(method)
-                ? "PC-ONL-" + appointmentId + "-" + System.currentTimeMillis()
+                ? "PC-ONL-" + PublicIds.code("appointment", appointmentId) + "-" + System.currentTimeMillis()
                 : null;
         return recordPaymentFriendly(appointmentId, amount, method, paymentKey, ref);
     }
@@ -134,11 +136,11 @@ public class PaymentService {
         String currentStatus = payment.getStatus();
         if (Payments.STATUS_PAID.equals(currentStatus)) {
             return new OnlineStatusCheck(Payments.STATUS_PAID,
-                    "Thanh toán trực tuyến thành công! Giao dịch #" + paymentId + " đã hoàn tất.", payment);
+                    "Thanh toán trực tuyến thành công! Giao dịch #" + PublicIds.code("payment", paymentId) + " đã hoàn tất.", payment);
         }
         if (Payments.STATUS_FAILED.equals(currentStatus)) {
             return new OnlineStatusCheck(Payments.STATUS_FAILED,
-                    "Giao dịch #" + paymentId + " đã được đóng hoặc hết hạn.", payment);
+                    "Giao dịch #" + PublicIds.code("payment", paymentId) + " đã được đóng hoặc hết hạn.", payment);
         }
         return checkAndSyncPayOSStatus(payment);
     }
@@ -162,7 +164,7 @@ public class PaymentService {
                 paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
                 payment.setStatus(Payments.STATUS_PAID);
                 return new OnlineStatusCheck(Payments.STATUS_PAID,
-                        "Thanh toán trực tuyến thành công! Giao dịch #" + paymentId
+                        "Thanh toán trực tuyến thành công! Giao dịch #" + PublicIds.code("payment", paymentId)
                                 + " (" + payment.getFormattedAmount() + ") đã hoàn tất.",
                         payment);
             } catch (SQLException e) {
@@ -259,7 +261,7 @@ public class PaymentService {
         }
 
         BigDecimal roundedAmount = payment.getAmount().setScale(0, RoundingMode.HALF_UP);
-        String description = truncate("PetCare LH" + payment.getAppointmentId(), 25);
+        String description = truncate("PetCare LH" + PublicIds.code("appointment", payment.getAppointmentId()), 25);
 
         try {
             return payOSGateway.createPaymentLink(

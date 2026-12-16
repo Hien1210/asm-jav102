@@ -41,6 +41,12 @@ public class LichLamViecServlet extends HttpServlet {
             var range=StaffViewPolicy.week(today,request.getParameter("week"),request.getParameter("from"),request.getParameter("to"));
             request.setAttribute("shiftRange",range);
             var shifts=staffScheduleService.getMyShifts(staffId,range.from(),range.to());
+            var lines = staffScheduleService.getMyAppointments(staffId,range.from(),range.to());
+            request.setAttribute("shiftLines", shifts.stream().map(shift -> lines.stream()
+                    .filter(line -> line.getScheduledStart().toLocalDate().equals(shift.getWorkDate())
+                            && !line.getScheduledStart().toLocalTime().isBefore(shift.getStartTime())
+                            && line.getScheduledStart().toLocalTime().isBefore(shift.getEndTime()))
+                    .toList()).toList());
             request.setAttribute("shifts",shifts);
             request.setAttribute("shiftMinutes",StaffViewPolicy.minutes(shifts));
             request.setAttribute("todayLines",staffScheduleService.getMyAppointments(staffId,today,today));
