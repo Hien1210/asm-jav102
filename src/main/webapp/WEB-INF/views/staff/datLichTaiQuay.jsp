@@ -40,12 +40,17 @@
                         <label for="counter-phone">Số điện thoại</label><input id="counter-phone" type="tel" name="phone" autocomplete="tel" placeholder="Nhập số điện thoại khách" required maxlength="20"
                                value="${fn:escapeXml(not empty customer ? customer.phone : param.phone)}" />
                     </div>
-                    <div>
-                        <label for="counter-fullName">Họ tên (bắt buộc nếu khách mới)</label><input id="counter-fullName" type="text" name="fullName" autocomplete="name" placeholder="Họ và tên khách hàng" maxlength="100"
-                               value="${fn:escapeXml(not empty customer ? customer.fullName : param.fullName)}" />
-                    </div>
+                    <div><button type="submit" class="btn btn-primary" name="mode" value="find">Tìm khách</button></div>
                 </div>
-                <button type="submit" class="btn btn-primary">Tìm / Tạo khách <svg aria-hidden="true"><use href="#staff-arrow"/></svg></button>
+                <details ${param.mode == 'create' ? 'open' : ''}>
+                    <summary>Tạo khách mới</summary>
+                    <p>Nhập số điện thoại ở trên. Khách dùng số này và mật khẩu tự đặt để đăng nhập.</p>
+                    <div class="row">
+                        <div><label for="counter-fullName">Họ tên khách mới</label><input id="counter-fullName" name="fullName" maxlength="100" autocomplete="off" value="${fn:escapeXml(param.fullName)}"></div>
+                        <div><label for="newPassword">Mật khẩu do khách nhập (từ 8 ký tự)</label><input type="password" autocomplete="new-password" id="newPassword" name="newPassword"></div>
+                    </div>
+                    <button class="btn btn-primary" name="mode" value="create">Tạo tài khoản khách</button>
+                </details>
             </form>
         </div>
 

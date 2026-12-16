@@ -117,7 +117,8 @@ public class DatLichTaiQuayServlet extends HttpServlet {
         String phone = request.getParameter("phone");
         String fullName = request.getParameter("fullName");
 
-        Users customer = walkInService.findOrCreateCustomer(fullName, phone);
+        Users customer = walkInService.findOrCreateCustomer(fullName, phone,
+                "create".equals(request.getParameter("mode")) ? java.util.Objects.toString(request.getParameter("newPassword"), "") : null);
         request.setAttribute("customer", customer);
         request.setAttribute("pets", walkInService.listPets(customer.getUserId()));
     }

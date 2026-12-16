@@ -35,6 +35,11 @@ public class AvailabilityServlet extends HttpServlet {
                     resp.getWriter().print("PET_BUSY:" + PublicIds.code("appointment",stay.id()) + ":" + stay.message());
                     return;
                 }
+                var service = rooms.overlappingService(owner, pet, in, out);
+                if (service != null) {
+                    resp.getWriter().print("PET_BUSY:" + PublicIds.code("appointment",service.id()) + ":" + service.message());
+                    return;
+                }
                 resp.getWriter().print(rooms.findAvailableRoomsForDates(in,out).stream()
                         .map(room -> PublicIds.code("room",room.getRoomId())).collect(Collectors.joining(",")));
             } else {

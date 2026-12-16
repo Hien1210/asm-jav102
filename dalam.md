@@ -1,5 +1,13 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Lịch làm việc, quầy và phòng lưu trú (16/12/2026)
+
+- Khách gửi yêu cầu sẽ thấy trạng thái chờ xác nhận. Nhân viên phụ trách riêng lịch có thể xác nhận, check-in, bắt đầu và hoàn thành. Ba bước cuối kiểm tra ngày hẹn theo giờ Việt Nam. Lịch nhiều nhân viên do quản trị viên cập nhật. Mở chi tiết ca để xem từng dịch vụ và đi tới lịch trong ngày.
+- Tra số điện thoại chỉ đọc hồ sơ. Chọn tạo mới yêu cầu mật khẩu của khách từ 8 ký tự và tối đa 72 byte, lưu bằng BCrypt. Không đổi tên hoặc đặt lại mật khẩu của người dùng cũ.
+- Thanh toán tại quầy lọc yêu cầu đang chờ theo ngày bắt đầu dịch vụ hoặc nhận phòng, khoản đã thu theo ngày trả tiền. Tra mã lịch để xem yêu cầu của lịch đó xuyên ngày. Lịch sử tiền mặt dùng STT. Kiểm tra PayOS dùng trạng thái do cổng trả về.
+- Phòng lưu trú cho nhân viên hiển thị theo ngày, hỗ trợ xác nhận, nhận phòng ngày đến và trả phòng. Lỗi 51013 tra lịch dịch vụ trùng theo chủ và bé, hiện tên dịch vụ, mã công khai, giờ bắt đầu và kết thúc. Kiểm tra trước khi gửi và xử lý lại nếu SQL từ chối.
+- Dùng cấu trúc SQL hiện tại. Maven đóng gói thành công, 160 bài đạt và 3 bỏ qua. Kiểm tra HTTP bằng tài khoản nhân viên thử, không chốt tiền hoặc thay đổi lịch thật.
+
 ## Mã công khai cho URL và biểu mẫu (16/12/2026)
 
 - PublicIds cấp mã ngẫu nhiên 9 chữ số theo loại đối tượng. PublicIdFilter đổi mã về khóa nội bộ trên /customer/*, /staff/* và /admin/* trước khi xử lý. Controller vẫn phải kiểm tra quyền và chủ sở hữu. Mã sai loại hoặc chưa cấp trả HTTP 400. Mở lại danh sách để lấy liên kết mới.

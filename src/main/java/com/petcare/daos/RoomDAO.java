@@ -23,6 +23,16 @@ public interface RoomDAO {
         }
     }
 
+    record ServiceConflict(int id, String pet, String service, java.time.LocalDateTime start, java.time.LocalDateTime end) {
+        public String message() {
+            var format = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+            return "Bé " + pet + " có lịch " + service + " #" + PublicIds.code("appointment",id)
+                    + " từ " + start.format(format) + " đến " + end.format(format)
+                    + ". Đổi phòng vẫn trùng giờ dịch vụ. Hãy đổi ngày lưu trú hoặc dời lịch dịch vụ.";
+        }
+    }
+    ServiceConflict overlappingService(int owner, int pet, LocalDate in, LocalDate out) throws SQLException;
+
     Stay overlappingStay(int owner, int pet, LocalDate in, LocalDate out) throws SQLException;
 
     /** Non-maintenance rooms that can be booked for boarding. */

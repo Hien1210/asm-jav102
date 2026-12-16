@@ -140,6 +140,27 @@ class BookingServiceTest {
     }
 
     @Test
+    void overlappingServiceExplainsWhyChangingRoomsDoesNotHelp() {
+        var day=DateUtil.todayVn().plusDays(1);
+        var loader=getClass().getClassLoader();
+        var room=new Rooms();
+        room.setRoomId(6);
+        PetDAO pets=(PetDAO)Proxy.newProxyInstance(loader,new Class[]{PetDAO.class},(p,m,a)->ownedPet(7,3));
+        RoomDAO rooms=(RoomDAO)Proxy.newProxyInstance(loader,new Class[]{RoomDAO.class},(p,m,a)->switch(m.getName()) {
+            case "findById" -> room;
+            case "overlappingService" -> new RoomDAO.ServiceConflict(55,"Dark","Grooming",day.atTime(9,0),day.atTime(9,45));
+            default -> throw new AssertionError(m.getName());
+        });
+        var appts=(com.petcare.daos.AppointmentDAO)Proxy.newProxyInstance(loader,new Class[]{com.petcare.daos.AppointmentDAO.class},
+                (p,m,a)->{ throw new java.sql.SQLException("conflict","S0001",51013); });
+        var service=new BookingService(pets,null,null,rooms,appts);
+        String message=assertThrows(IllegalArgumentException.class,
+                ()->service.bookBoarding(7,3,6,day,day.plusDays(1))).getMessage();
+        for (String text:List.of("Dark","Grooming","09:00","09:45","Đổi phòng",com.petcare.utils.PublicIds.code("appointment",55)))
+            assertTrue(message.contains(text));
+    }
+
+    @Test
     void boardingRejectsMaintenanceRoomAndInvalidDates() {
         Rooms maint = new Rooms();
         maint.setRoomId(5);
