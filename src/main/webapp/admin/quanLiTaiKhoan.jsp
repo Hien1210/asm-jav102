@@ -102,6 +102,7 @@
                                 </c:when>
                                 <c:otherwise>
                             <div class="row-actions">
+                                <c:if test="${acc.active && acc.role == 'STAFF'}"><a class="button secondary" href="${pageContext.request.contextPath}/admin/phan-cong?staff=${acc.userId}">Phân công dịch vụ</a></c:if>
                                 <form method="post" action="${pageContext.request.contextPath}/admin/tai-khoan" class="inline-form">
                                     <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.adminCsrfToken)}" />
                                     <input type="hidden" name="action" value="toggleActive" />

@@ -5,6 +5,12 @@
 
 ## controllers
 
+- AvailabilityServlet.java và assets/js/booking-availability.js — lọc nhân viên bận theo thời lượng cho khách và tại quầy, kiểm tra phòng và thú cưng theo ngày lưu trú.
+- Thùng rác hồ sơ khách hàng dùng PetDAOImpl, ProfileServlet và ThuCungKhachHangServlet. Khi cài mới, chạy database/petcare_pet_trash.sql sau database/petcare.sql để thêm ThuCung.xoa_luc, SetPetTrash và kiểm tra lịch của hồ sơ đã xóa.
+
+- ServiceStaffServlet.java — `/admin/phan-cong` và `/staff/dich-vu` dùng `WEB-INF/views/serviceStaff.jsp` và ServiceStaffDAO để quản lý KyNangNhanVien.
+- ServiceSlotsServlet.java — `/customer/gio-trong` và `/staff/gio-trong` cung cấp giờ gợi ý cho `assets/js/service-slots.js`. Khi cài mới, chạy `database/petcare_service_staff.sql` sau `database/petcare.sql` để tạo SetServiceStaff và ListServiceSlots.
+
 - DangKyServlet.java
 - DangNhapServlet.java
 - DangXuatServlet.java
@@ -30,6 +36,7 @@
 - ThanhToanServlet.java (`/customer/thanh-toan`) — xem hóa đơn còn nợ, khởi tạo thanh toán `CASH`/`ONLINE` idempotent (`dbo.RecordPayment`), xác nhận giao dịch `ONLINE` (`PAID`) hoặc hủy yêu cầu `PENDING` (`FAILED`) qua `dbo.SetPaymentStatus`, lịch sử giao dịch & hoàn tiền.
 - ThuCungKhachHangServlet.java (`/customer/thu-cung`) — giao diện và thao tác thêm/sửa/xóa thú cưng của khách hàng, kiểm tra dữ liệu và quyền sở hữu qua `PetService`.
 - ThuTienMatServlet.java (`/staff/thu-tien`) — tra khoản tiền mặt chờ thu theo mã lịch và xác nhận qua `dbo.ConfirmCounterCash` trong `database/petcare.sql`.
+- CounterQrServlet.java (`/staff/qr-tai-quay`), `WEB-INF/views/staff/counterQr.jsp`, `assets/js/counter-qr.js` — nhận lịch từ DatLichTaiQuayServlet qua phiên nhân viên, tạo QR PayOS và kiểm tra trạng thái bằng PaymentService. POST dùng staffCsrfToken.
 - ThongBaoServlet.java (`/customer/thong-bao`) — hộp thư thông báo tương tác của khách hàng: lọc theo loại & trạng thái (`ALL`/`UNREAD`/`PINNED`), đánh dấu đã đọc/chưa đọc, ghim, xóa, dọn đã đọc và tùy chỉnh cài đặt thông báo (`dbo.ThongBao`, `dbo.NotificationStates`, `dbo.UserNotificationPrefs`).
 - TrangChuServlet.java
 
@@ -55,7 +62,7 @@
 - AuthFilter.java — xác minh trạng thái/vai trò hiện tại từ DB trước khi truy cập khu vực bảo vệ.
 - CustomerCsrfFilter.java — bảo vệ CSRF cho mọi POST `/customer/*` (kiểm tra `customerCsrfToken` qua form field hoặc header `X-CSRF-Token`).
 - ProfileCsrfFilter.java — bảo vệ CSRF cho mọi POST `/profile`, `/profile/*`, `/ho-so` gồm cả upload/xóa ảnh `/profile/media` (`profileCsrfToken`).
-- StaffHomeRedirectFilter.java — chuyển phiên STAFF từ `/home`, `/trang-chu`, `/index.jsp` về `/staff/lich-hen`.
+- StaffHomeRedirectFilter.java — từ `/home` (trang mặc định của `/`), `/trang-chu`, `/index.jsp`, chuyển CUSTOMER về `/customer/dat-lich` và STAFF về `/staff/lich-hen`.
 - package-info.java
 
 ## listener
@@ -107,7 +114,7 @@
 - DBUtil.java — kết nối SQL Server JDBC kèm fallback SQL Server local (`localhost\SQLEXPRESS`) hỗ trợ tham số `INT`/`BIT`/`DECIMAL`/`GUID`/`STRING`.
 - EmailTemplateUtil.java — tạo email HTML chứa OTP xác thực email/đặt lại mật khẩu và các mẫu link cũ chưa dùng.
 - MailUtil.java — gửi email qua Gmail SMTP (Jakarta Mail), cấu hình qua `mail.smtp.*` trong `ConfigUtil`.
-- PayOSClient.java — triển khai `PayOSGateway` dùng SDK `vn.payos:payos-java:2.0.1`, thiết lập `expiredAt` cho link/QR PayOS theo `payos.link.timeout.seconds` (mặc định 60 giây), trả về payload `qrCode`/thông tin chuyển khoản, và `cancel` gọi `payOS.paymentRequests().cancel` (best-effort, nuốt lỗi + log, không throw).
+- PayOSClient.java — triển khai `PayOSGateway` dùng SDK `vn.payos:payos-java:2.0.1`, thiết lập `expiredAt` cho link/QR PayOS theo `payos.link.timeout.seconds` (mặc định 600 giây), trả về payload `qrCode`/thông tin chuyển khoản, và `cancel` gọi `payOS.paymentRequests().cancel` (best-effort, nuốt lỗi + log, không throw).
 - QrCodeUtil.java — tạo ảnh PNG dạng `data:image/png;base64,...` từ chuỗi `qrCode` VietQR bằng ZXing `core` (offline, không phụ thuộc CDN ngoài).
 - SessionUtil.java
 - ValidationUtil.java
@@ -130,7 +137,7 @@
 - `customer/quanLyThuCung.jsp` — quản lý thú cưng (thêm/sửa/xóa, cân nặng, ngày sinh, ghi chú sức khỏe).
 - `customer/datLich.jsp` — trung tâm đặt lịch 4 chế độ (Dịch vụ lẻ, Nhiều dịch vụ, Gói Combo, Phòng lưu trú) với hero banner + thanh tiến trình 2 bước, thẻ chọn nhanh bé cưng, gợi ý loài nhanh, thẻ xem trước 4 chế độ khi chưa có thú cưng, 4 thẻ chọn chế độ đặt lịch, giờ mở cửa & ca trực nhân viên (hỗ trợ bấm chọn nhanh ca trực, gợi ý kiểm tra giờ tương lai/giờ mở cửa/ca trực theo thời gian thực và giữ nguyên dữ liệu đã nhập khi báo lỗi).
 - `customer/lichHenDanhSach.jsp` — danh sách lịch hẹn của tôi, tìm kiếm & lọc nâng cao (`AppointmentSearch`), chi tiết hóa đơn/tải PDF (`WEB-INF/views/customer/hoaDon.jsp`, `WEB-INF/includes/appointmentItems.jspf`) và hủy lịch kèm lý do.
-- `customer/thanhToan.jsp` — thanh toán hóa đơn `ONLINE` (hiển thị mã QR PayOS + thông tin chuyển khoản + đồng hồ đếm ngược 60 giây & tự động kiểm tra/hết hạn ngay trên trang) / `CASH`, kiểm tra trạng thái/hủy giao dịch đang chờ và lịch sử thanh toán.
+- `customer/thanhToan.jsp` — thanh toán hóa đơn `ONLINE` (hiển thị mã QR PayOS + thông tin chuyển khoản + đồng hồ đếm ngược 10 phút & tự động kiểm tra/hết hạn ngay trên trang) / `CASH`, kiểm tra trạng thái/hủy giao dịch đang chờ và lịch sử thanh toán.
 - `customer/danhGia.jsp` — gửi đánh giá 1-5 sao cho lịch hẹn `COMPLETED`, chỉnh sửa/xóa đánh giá đã gửi và xem lại lịch sử đánh giá.
 - `customer/thongBao.jsp` — trung tâm thông báo tương tác lọc theo loại/trạng thái, đánh dấu đọc/chưa đọc, ghim, xóa và cài đặt thông báo.
 

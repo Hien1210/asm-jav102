@@ -17,6 +17,9 @@ public interface PetDAO {
     /** Updates a pet belonging to the owner (uses dbo.UpdatePet with fallback). */
     boolean update(Pets pet) throws SQLException;
 
-    /** Deletes a pet belonging to the owner if it has no appointments (uses dbo.DeletePet with fallback). */
+    List<Pets> trash(int ownerId) throws SQLException;
+    boolean restore(int petId, int ownerId) throws SQLException;
+
+    /** Move an owned pet with no appointments to trash. */
     boolean delete(int petId, int ownerId) throws SQLException;
 }

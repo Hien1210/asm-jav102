@@ -293,7 +293,7 @@
             </div>
         </div>
 
-        <!-- ACTIVE PAYOS QR WITH LIVE 60S COUNTDOWN -->
+        <!-- ACTIVE PAYOS QR WITH LIVE 10 MINUTE COUNTDOWN -->
         <c:if test="${not empty activePayOSQr}">
             <section class="pc-card payos-qr-card" id="payosQrCard"
                      data-payment-id="${activePayOSQr.paymentId}"
@@ -313,7 +313,7 @@
                         </span>
                         <div>
                             <h2>Quét mã QR PayOS — Giao dịch #${activePayOSQr.paymentId}</h2>
-                            <p class="bk-head-sub">Lịch hẹn #${activePayOSQr.appointmentId} &bull; Mã QR tự động hết hạn sau ${activePayOSQr.timeoutSeconds} giây</p>
+                            <p class="bk-head-sub">Lịch hẹn #${activePayOSQr.appointmentId} &bull; Mã QR tự động hết hạn sau ${activePayOSQr.timeoutSeconds == 600 ? "10 phút" : activePayOSQr.timeoutSeconds}${activePayOSQr.timeoutSeconds == 600 ? "" : " giây"}</p>
                         </div>
                     </div>
                     <span class="payos-timer-pill" id="payosTimerPill" aria-live="polite">
@@ -435,7 +435,7 @@
                                 <c:choose>
                                     <c:when test="${p.method == 'ONLINE'}">
                                         <div class="pc-hint" style="margin-top:6px;">
-                                            Mã QR PayOS có hiệu lực ${payosTimeoutSeconds != null ? payosTimeoutSeconds : 60} giây. Nếu bạn đã thanh toán hoặc mã QR đã hết hạn, bấm "Kiểm tra lại trạng thái" bên dưới.
+                                            Mã QR PayOS có hiệu lực ${payosTimeoutSeconds == 600 ? "10 phút" : payosTimeoutSeconds}${payosTimeoutSeconds == 600 ? "" : " giây"}. Nếu bạn đã thanh toán hoặc mã QR đã hết hạn, bấm "Kiểm tra lại trạng thái" bên dưới.
                                         </div>
                                     </c:when>
                                     <c:otherwise>
@@ -556,7 +556,7 @@
                                         <input type="radio" name="method" value="ONLINE" checked data-method-card />
                                         <span class="pc-method-body">
                                             <strong>Trực tuyến (Online)</strong>
-                                            <span>Chuyển sang PayOS để quét QR / chuyển khoản thật (hết hạn sau ${payosTimeoutSeconds != null ? payosTimeoutSeconds : 60} giây)</span>
+                                            <span>Chuyển sang PayOS để quét QR / chuyển khoản thật (hết hạn sau ${payosTimeoutSeconds == 600 ? "10 phút" : payosTimeoutSeconds}${payosTimeoutSeconds == 600 ? "" : " giây"})</span>
                                         </span>
                                     </label>
 
@@ -770,7 +770,7 @@
 
             var expiredAt = parseInt(card.getAttribute("data-expired-at") || "0", 10);
             var serverNow = parseInt(card.getAttribute("data-server-now") || "0", 10);
-            var totalSeconds = parseInt(card.getAttribute("data-timeout-seconds") || "60", 10);
+            var totalSeconds = parseInt(card.getAttribute("data-timeout-seconds") || "600", 10);
             var pollUrl = card.getAttribute("data-poll-url") || "";
             if (!expiredAt || !serverNow || totalSeconds <= 0) return;
 

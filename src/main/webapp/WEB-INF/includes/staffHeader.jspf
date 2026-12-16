@@ -15,6 +15,7 @@
  <nav class="staff-nav" aria-label="Khu vực nhân viên">
  <a href="${pageContext.request.contextPath}/staff/lich-hen" ${staffPage == 'appointments' ? 'aria-current="page"' : ''}><img src="${pageContext.request.contextPath}/assets/images/staff-figma/shifts-imgContainer24.svg" alt="">Quản lý lịch hẹn</a>
  <a href="${pageContext.request.contextPath}/staff/lich-lam-viec" ${staffPage == 'shifts' ? 'aria-current="page"' : ''}><img src="${pageContext.request.contextPath}/assets/images/staff-figma/shifts-imgContainer25.svg" alt="">Lịch làm việc cá nhân</a>
+ <a href="${pageContext.request.contextPath}/staff/dich-vu" ${staffPage == 'skills' ? 'aria-current="page"' : ''}><svg aria-hidden="true"><use href="#staff-paw"/></svg>Dịch vụ của tôi</a>
  <a href="${pageContext.request.contextPath}/staff/dat-lich-tai-quay" ${staffPage == 'counter' ? 'aria-current="page"' : ''}><img src="${pageContext.request.contextPath}/assets/images/staff-figma/shifts-imgContainer26.svg" alt="">Đặt lịch tại quầy</a>
  <a href="${pageContext.request.contextPath}/staff/thu-tien" ${staffPage == 'cash' ? 'aria-current="page"' : ''}><img src="${pageContext.request.contextPath}/assets/images/staff-figma/shifts-imgContainer27.svg" alt="">Thu tiền mặt</a>
  <a href="${pageContext.request.contextPath}/profile" ${staffPage == 'profile' ? 'aria-current="page"' : ''}><svg aria-hidden="true"><use href="#staff-person"/></svg>Hồ sơ cá nhân</a>

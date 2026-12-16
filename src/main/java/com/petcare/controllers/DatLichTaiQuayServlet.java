@@ -67,7 +67,11 @@ public class DatLichTaiQuayServlet extends HttpServlet {
             } else if ("themThuCung".equals(action)) {
                 handleAddPet(request);
             } else if ("datLichVaThu".equals(action)) {
-                handleBookAndPay(request);
+                String checkout = handleBookAndPay(request);
+                if (checkout != null) {
+                    response.sendRedirect(checkout);
+                    return;
+                }
             } else {
                 throw new IllegalArgumentException("Hành động không hợp lệ.");
             }
@@ -133,7 +137,7 @@ public class DatLichTaiQuayServlet extends HttpServlet {
         request.setAttribute("pets", walkInService.listPets(customerId));
     }
 
-    private void handleBookAndPay(HttpServletRequest request) throws SQLException {
+    private String handleBookAndPay(HttpServletRequest request) throws SQLException {
         int customerId = requireCustomerId(request);
         Users customer = walkInService.getCustomer(customerId);
         request.setAttribute("customer", customer);
@@ -144,15 +148,18 @@ public class DatLichTaiQuayServlet extends HttpServlet {
         String dateParam = request.getParameter("bookingDate");
         String timeParam = request.getParameter("bookingTime");
         String method = request.getParameter("method");
-        String transactionRef = request.getParameter("transactionRef");
+
 
         if (ValidationUtil.isBlank(petIdParam) || ValidationUtil.isBlank(staffChoice)
                 || ValidationUtil.isBlank(dateParam) || ValidationUtil.isBlank(timeParam)
                 || ValidationUtil.isBlank(method)) {
             throw new IllegalArgumentException("Vui lòng chọn đầy đủ thú cưng, dịch vụ, thời gian và phương thức.");
         }
-        if ("ONLINE".equals(method) && ValidationUtil.isBlank(transactionRef)) {
-            throw new IllegalArgumentException("Vui lòng nhập mã giao dịch khi thu tiền Online.");
+        if (!"ONLINE".equals(method) && !"CASH".equals(method)) {
+            throw new IllegalArgumentException("Phương thức không hợp lệ.");
+        }
+        if ("ONLINE".equals(method) && !com.petcare.utils.PayOSClient.isConfigured()) {
+            throw new IllegalArgumentException("PayOS chưa được cấu hình. Chưa tạo lịch. Hãy cấu hình PayOS hoặc chọn tiền mặt.");
         }
 
         String[] parts = staffChoice.split("_");
@@ -173,10 +180,19 @@ public class DatLichTaiQuayServlet extends HttpServlet {
             throw new IllegalArgumentException("Thông tin đặt lịch không hợp lệ.");
         }
 
-        int appointmentId = walkInService.bookAndSettleAtCounter(
-                customerId, petId, serviceId, staffId, start, method, transactionRef);
+        int appointmentId = walkInService.bookAtCounter(
+                customerId, petId, serviceId, staffId, start);
+        if ("ONLINE".equals(method)) {
+            return CounterQrServlet.open(request, customerId, appointmentId);
+        }
+        try {
+            walkInService.collectCash(customerId, appointmentId);
+        } catch (SQLException | IllegalArgumentException e) {
+            throw new IllegalArgumentException("Đã tạo lịch #" + appointmentId + ". Hãy kiểm tra khoản thu trước khi thử lại.", e);
+        }
         request.setAttribute("successMessage", "Đã tạo và thu tiền lịch hẹn #" + appointmentId
                 + " cho khách " + customer.getFullName() + " (" + customer.getPhone() + ").");
+        return null;
     }
 
     private int requireCustomerId(HttpServletRequest request) {

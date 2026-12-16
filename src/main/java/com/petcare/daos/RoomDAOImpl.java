@@ -14,6 +14,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class RoomDAOImpl implements RoomDAO {
+    public boolean hasStay(int owner, int pet, LocalDate in, LocalDate out) throws SQLException {
+        String sql = """
+                SELECT 1 FROM dbo.BoardingDetails b JOIN dbo.LichHen a ON a.ma_lich_hen=b.ma_lich_hen
+                WHERE a.ma_khach_hang=? AND a.ma_thu_cung=?
+                  AND a.trang_thai IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS')
+                  AND b.ngay_nhan_phong < ? AND b.ngay_tra_phong > ?
+                """;
+        try (Connection c=DBUtil.getConnection(); PreparedStatement s=c.prepareStatement(sql)) {
+            s.setInt(1,owner);
+            s.setInt(2,pet);
+            s.setDate(3,Date.valueOf(out));
+            s.setDate(4,Date.valueOf(in));
+            try (ResultSet r=s.executeQuery()) { return r.next(); }
+        }
+    }
 
     private Rooms mapRow(ResultSet rs) throws SQLException {
         Rooms room = new Rooms();

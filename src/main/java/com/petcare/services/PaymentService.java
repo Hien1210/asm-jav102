@@ -278,16 +278,9 @@ public class PaymentService {
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
-    /**
-     * Nhân viên thu tiền và xác nhận thanh toán ngay tại quầy (CASH hoặc ONLINE) cho lịch hẹn của
-     * một khách bất kỳ — khác với {@link #confirmOnlinePayment}, đây là nhân viên xác nhận trực
-     * tiếp trước mặt khách nên không bị chặn bởi luật "khách không tự xác nhận tiền mặt".
-     *
-     * @return the new payment_id
-     */
-    public int settleAtCounter(int customerId, int appointmentId, BigDecimal amount, String method,
-                                String transactionRef) throws SQLException {
-        validateAmountAndMethod(amount, method);
+    /** Only cash can be settled manually. Online charges require PayOS verification. */
+    public int settleCashAtCounter(int customerId, int appointmentId, BigDecimal amount) throws SQLException {
+        validateAmountAndMethod(amount, Payments.METHOD_CASH);
         AppointmentBalance target = findOwned(customerId, appointmentId);
         if (target == null) {
             throw new IllegalArgumentException("Lịch hẹn không hợp lệ hoặc không thuộc tài khoản của bạn.");
@@ -297,19 +290,7 @@ public class PaymentService {
                     + target.getRemainingAmount() + " đ).");
         }
 
-        String ref = transactionRef == null ? null : transactionRef.trim();
-        if (ref != null && ref.isEmpty()) {
-            ref = null;
-        }
-        if (Payments.METHOD_ONLINE.equals(method) && ref == null) {
-            throw new IllegalArgumentException("Vui lòng nhập mã giao dịch thanh toán online.");
-        }
-        if (ref != null && ref.length() > 100) {
-            throw new IllegalArgumentException("Mã giao dịch quá dài.");
-        }
-
-        int paymentId = recordPaymentFriendly(appointmentId, amount, method, UUID.randomUUID(),
-                Payments.METHOD_ONLINE.equals(method) ? ref : null);
+        int paymentId = recordPaymentFriendly(appointmentId, amount, Payments.METHOD_CASH, UUID.randomUUID(), null);
         try {
             paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
         } catch (SQLException e) {

@@ -960,5 +960,10 @@
     <script src="${pageContext.request.contextPath}/assets/js/home.js?v=20261210"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
+<script>
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) window.location.reload();
+    });
+</script>
 </body>
 </html>
