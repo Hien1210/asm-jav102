@@ -16,9 +16,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class DBUtil {
-    private static final long TCP_CIRCUIT_BREAKER_MS = 10 * 60_000L;
+    private static final Logger LOGGER = Logger.getLogger(DBUtil.class.getName());
+    private static final long TCP_CIRCUIT_BREAKER_MS = 15_000L;
     private static final String DEFAULT_LOCAL_CONN =
             "Server=localhost\\SQLEXPRESS;Database=PetCare;Integrated Security=True;TrustServerCertificate=True";
     private static final String LOCAL_PS_SCRIPT = String.join("\n",
@@ -137,8 +140,10 @@ public final class DBUtil {
         String user = ConfigUtil.get("db.username", "DB_USER",
                 ConfigUtil.get("db.user", "DB_USER", ""));
         String password = ConfigUtil.get("db.password", "DB_PASSWORD", "");
-        if (user.isBlank() || password.isEmpty()) {
-            throw new SQLException("Set DB_USER and DB_PASSWORD or an external petcare.config file.");
+        if (user.isBlank() || password.isEmpty()
+                || "CHANGE_ME".equals(user) || "CHANGE_ME".equals(password)) {
+            throw new SQLException(
+                    "Database credentials not configured for remote JDBC; using local fallback.", "08S01");
         }
         Properties properties = new Properties();
         if (url.isBlank()) {
@@ -152,8 +157,8 @@ public final class DBUtil {
         }
         properties.setProperty("user", user);
         properties.setProperty("password", password);
-        properties.setProperty("loginTimeout", "10");
-        properties.setProperty("socketTimeout", "15000");
+        properties.setProperty("loginTimeout", "30");
+        properties.setProperty("socketTimeout", "30000");
         properties.setProperty("applicationName", "PetCare");
         String trustStore = ConfigUtil.get("db.trustStore", "DB_TRUST_STORE", "");
         if (!trustStore.isBlank()) {
@@ -183,11 +188,35 @@ public final class DBUtil {
             lastTcpFailureMs = 0L;
             return conn;
         } catch (SQLException e) {
+            if (!isConnectionFailure(e)) {
+                throw e;
+            }
+            try {
+                Thread.sleep(300L);
+                Connection retryConn = DriverManager.getConnection(url, properties);
+                lastTcpFailureMs = 0L;
+                return retryConn;
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            } catch (SQLException retryErr) {
+                e = retryErr;
+            }
             if (isConnectionFailure(e)) {
                 lastTcpFailureMs = System.currentTimeMillis();
+                LOGGER.log(Level.WARNING,
+                        "Remote SQL Server connection failed ({0}); activating 15s circuit breaker before retrying. Cause: {1}",
+                        new Object[]{sanitizeUrlForLog(url, host, port), e.getMessage()});
             }
             throw e;
         }
+    }
+
+    private static String sanitizeUrlForLog(String url, String host, String port) {
+        if (url != null && !url.isBlank() && !"jdbc:sqlserver://".equals(url)) {
+            int semi = url.indexOf(';');
+            return semi > 0 ? url.substring(0, semi) : url;
+        }
+        return host + ":" + port;
     }
 
     public static boolean isConnectionFailure(SQLException e) {

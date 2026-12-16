@@ -1,0 +1,61 @@
+<%@ page pageEncoding="UTF-8" %>
+<!-- Chi tiết dịch vụ hoặc lưu trú -->
+<c:if test="${appt.appointmentType == 'SERVICE' && not empty appt.serviceLines}">
+    <div class="pc-table-wrap" style="margin-bottom:12px;">
+        <table class="pc-table">
+            <thead>
+                <tr>
+                    <th>Dịch vụ</th>
+                    <th>Nhân viên</th>
+                    <th>Thời gian</th>
+                    <th>Đơn giá lúc đặt</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                <c:forEach var="line" items="${appt.serviceLines}">
+                    <tr>
+                        <td><strong>${fn:escapeXml(line.serviceName)}</strong></td>
+                        <td>${fn:escapeXml(line.staffName)}</td>
+                        <td>${line.formattedStart} &ndash; ${line.formattedEndTime}</td>
+                        <td>${line.formattedPrice}</td>
+                        <td><span class="pc-badge pc-badge-${fn:toLowerCase(line.lineStatus)}">${line.lineStatusLabel}</span></td>
+                    </tr>
+                </c:forEach>
+            </tbody>
+        </table>
+    </div>
+</c:if>
+
+<c:if test="${appt.appointmentType == 'BOARDING' && not empty appt.boardingDetail}">
+    <div class="pc-meta-grid">
+        <div class="pc-meta-item">
+            <span>Phòng lưu trú</span>
+            <strong>${fn:escapeXml(appt.boardingDetail.roomCode)} &mdash; ${fn:escapeXml(appt.boardingDetail.roomType)}</strong>
+        </div>
+        <div class="pc-meta-item">
+            <span>Nhận phòng (Check-in)</span>
+            <strong>${appt.boardingDetail.formattedCheckInDate}</strong>
+        </div>
+        <div class="pc-meta-item">
+            <span>Trả phòng (Check-out)</span>
+            <strong>${appt.boardingDetail.formattedCheckOutDate} (${appt.boardingDetail.nights} đêm)</strong>
+        </div>
+        <div class="pc-meta-item">
+            <span>Giá phòng / đêm</span>
+            <strong>${appt.boardingDetail.formattedDailyRate}</strong>
+        </div>
+        <c:if test="${not empty appt.boardingDetail.actualCheckIn}">
+            <div class="pc-meta-item">
+                <span>Check-in thực tế</span>
+                <strong>${appt.boardingDetail.formattedActualCheckIn}</strong>
+            </div>
+        </c:if>
+        <c:if test="${not empty appt.boardingDetail.actualCheckOut}">
+            <div class="pc-meta-item">
+                <span>Check-out thực tế</span>
+                <strong>${appt.boardingDetail.formattedActualCheckOut}</strong>
+            </div>
+        </c:if>
+    </div>
+</c:if>

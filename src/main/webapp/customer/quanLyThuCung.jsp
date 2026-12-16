@@ -12,8 +12,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -363,6 +364,7 @@
                                                     Xóa
                                                 </button>
                                                 <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung" style="display:inline;">
+                                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                                     <input type="hidden" name="action" value="delete" />
                                                     <input type="hidden" name="petId" value="${pet.petId}" />
                                                     <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
@@ -428,6 +430,7 @@
     <!-- NATIVE MODAL FOR DELETING PET -->
     <dialog id="pcDeletePetDialog" class="pc-dialog" aria-labelledby="pcDeletePetTitle">
         <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung">
+            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
             <input type="hidden" name="action" value="delete" />
             <input type="hidden" id="pcDeletePetId" name="petId" value="" />
 
@@ -451,5 +454,6 @@
 
     <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=3"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

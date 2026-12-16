@@ -11,9 +11,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=4" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -36,7 +37,7 @@
                             <span>HỘP THƯ THÔNG BÁO &amp; CẬP NHẬT TỨC THỜI</span>
                         </span>
                         <h1>Thông báo của tôi</h1>
-                        <p class="bk-hero-sub">Lưu trữ đầy đủ thông báo xác nhận đặt lịch, nhắc giờ hẹn, hủy lịch, biên nhận thanh toán và phản hồi dịch vụ dành riêng cho bạn.</p>
+                        <p class="bk-hero-sub">Quản lý hộp thư thông báo, đánh dấu đã đọc, ghim thông báo quan trọng và tùy chỉnh kênh nhận thông báo.</p>
                     </div>
                     <div class="bk-hero-actions">
                         <a href="${pageContext.request.contextPath}/customer/lich-hen" class="bk-btn-white">
@@ -55,15 +56,20 @@
                 <span>${fn:escapeXml(errorMessage)}</span>
             </div>
         </c:if>
+        <c:if test="${not empty successMessage}">
+            <div class="pc-alert pc-alert-success" role="status">
+                <span>${fn:escapeXml(successMessage)}</span>
+            </div>
+        </c:if>
 
         <!-- 4 CLICKABLE KPI CARDS -->
         <div class="pc-kpi-grid">
-            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=ALL"
-               class="pc-kpi-card${typeFilter == 'ALL' ? ' is-active-filter' : ''}">
+            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=ALL&amp;state=ALL"
+               class="pc-kpi-card${typeFilter == 'ALL' && stateFilter == 'ALL' ? ' is-active-filter' : ''}">
                 <div class="pc-kpi-meta">
                     <div class="pc-kpi-label">Tất cả thông báo</div>
                     <div class="pc-kpi-val">${totalCount != null ? totalCount : fn:length(notifications)}</div>
-                    <div class="pc-kpi-sub">Toàn bộ lịch sử hộp thư</div>
+                    <div class="pc-kpi-sub">${unreadCount != null ? unreadCount : 0} chưa đọc &bull; ${pinnedCount != null ? pinnedCount : 0} đã ghim</div>
                 </div>
                 <span class="pc-kpi-ico" aria-hidden="true">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
@@ -73,7 +79,22 @@
                 </span>
             </a>
 
-            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CONFIRMATION"
+            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=ALL&amp;state=UNREAD"
+               class="pc-kpi-card${stateFilter == 'UNREAD' ? ' is-active-filter' : ''}">
+                <div class="pc-kpi-meta">
+                    <div class="pc-kpi-label">Chưa đọc</div>
+                    <div class="pc-kpi-val warn">${unreadCount != null ? unreadCount : 0}</div>
+                    <div class="pc-kpi-sub">Thông báo mới cần xem</div>
+                </div>
+                <span class="pc-kpi-ico tone-amber" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
+                    </svg>
+                </span>
+            </a>
+
+            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CONFIRMATION&amp;state=ALL"
                class="pc-kpi-card${typeFilter == 'CONFIRMATION' ? ' is-active-filter' : ''}">
                 <div class="pc-kpi-meta">
                     <div class="pc-kpi-label">Xác nhận đặt lịch</div>
@@ -88,22 +109,7 @@
                 </span>
             </a>
 
-            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=OTHER"
-               class="pc-kpi-card${typeFilter == 'OTHER' || typeFilter == 'REMINDER' ? ' is-active-filter' : ''}">
-                <div class="pc-kpi-meta">
-                    <div class="pc-kpi-label">Thanh toán &amp; Nhắc lịch</div>
-                    <div class="pc-kpi-val primary">${(otherCount != null ? otherCount : 0) + (reminderCount != null ? reminderCount : 0)}</div>
-                    <div class="pc-kpi-sub">Biên nhận, đánh giá &amp; nhắc giờ</div>
-                </div>
-                <span class="pc-kpi-ico tone-blue" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                        <rect x="1" y="4" width="22" height="16" rx="2"></rect>
-                        <line x1="1" y1="10" x2="23" y2="10"></line>
-                    </svg>
-                </span>
-            </a>
-
-            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CANCELLATION"
+            <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CANCELLATION&amp;state=ALL"
                class="pc-kpi-card${typeFilter == 'CANCELLATION' ? ' is-active-filter' : ''}">
                 <div class="pc-kpi-meta">
                     <div class="pc-kpi-label">Thông báo hủy lịch</div>
@@ -120,32 +126,84 @@
             </a>
         </div>
 
+        <!-- NOTIFICATION PREFERENCES PANEL -->
+        <details class="pc-prefs-card" style="margin-bottom:20px;">
+            <summary class="pc-prefs-summary">
+                <span>
+                    <strong>Cài đặt nhận thông báo</strong>
+                    <span class="pc-hint" style="margin:0 0 0 8px;">Tùy chỉnh loại thông báo lưu vào hộp thư</span>
+                </span>
+                <span class="pc-badge pc-badge-primary">Tùy chỉnh</span>
+            </summary>
+            <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" class="pc-prefs-form">
+                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                <input type="hidden" name="action" value="savePrefs" />
+                <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
+                <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
+                <div class="pc-prefs-grid">
+                    <label class="pc-pref-item">
+                        <input type="checkbox" name="notifyBooking" ${notificationPrefs == null || notificationPrefs.notifyBooking ? 'checked' : ''} />
+                        <span>Xác nhận &amp; hủy lịch hẹn</span>
+                    </label>
+                    <label class="pc-pref-item">
+                        <input type="checkbox" name="notifyReminder" ${notificationPrefs == null || notificationPrefs.notifyReminder ? 'checked' : ''} />
+                        <span>Nhắc giờ hẹn chăm sóc</span>
+                    </label>
+                    <label class="pc-pref-item">
+                        <input type="checkbox" name="notifyPayment" ${notificationPrefs == null || notificationPrefs.notifyPayment ? 'checked' : ''} />
+                        <span>Biên nhận &amp; thanh toán</span>
+                    </label>
+                    <label class="pc-pref-item">
+                        <input type="checkbox" name="notifyReview" ${notificationPrefs == null || notificationPrefs.notifyReview ? 'checked' : ''} />
+                        <span>Ghi nhận đánh giá dịch vụ</span>
+                    </label>
+                    <label class="pc-pref-item">
+                        <input type="checkbox" name="emailAlerts" ${notificationPrefs != null && notificationPrefs.emailAlerts ? 'checked' : ''} />
+                        <span>Nhận cảnh báo qua email</span>
+                    </label>
+                </div>
+                <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+                    <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">Lưu cài đặt</button>
+                </div>
+            </form>
+        </details>
+
         <div data-pc-list-scope>
-            <!-- TOOLBAR: CATEGORY CHIPS WITH COUNTS + LIVE SEARCH -->
+            <!-- TOOLBAR: CATEGORY & STATE CHIPS + BULK ACTIONS + LIVE SEARCH -->
             <div class="pc-toolbar">
                 <div class="pc-toolbar-row">
                     <div class="pc-filter-group" aria-label="Lọc danh mục thông báo">
-                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=ALL"
-                           class="pc-chip ${typeFilter == 'ALL' ? 'active' : ''}">
+                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=ALL&amp;state=ALL"
+                           class="pc-chip ${typeFilter == 'ALL' && stateFilter == 'ALL' ? 'active' : ''}">
                             <span>Tất cả</span>
                             <span class="pc-pill-count">${totalCount != null ? totalCount : fn:length(notifications)}</span>
                         </a>
-                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CONFIRMATION"
+                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=${fn:escapeXml(typeFilter)}&amp;state=UNREAD"
+                           class="pc-chip ${stateFilter == 'UNREAD' ? 'active' : ''}">
+                            <span>Chưa đọc</span>
+                            <span class="pc-pill-count">${unreadCount != null ? unreadCount : 0}</span>
+                        </a>
+                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=${fn:escapeXml(typeFilter)}&amp;state=PINNED"
+                           class="pc-chip ${stateFilter == 'PINNED' ? 'active' : ''}">
+                            <span>Đã ghim</span>
+                            <span class="pc-pill-count">${pinnedCount != null ? pinnedCount : 0}</span>
+                        </a>
+                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CONFIRMATION&amp;state=${fn:escapeXml(stateFilter)}"
                            class="pc-chip ${typeFilter == 'CONFIRMATION' ? 'active' : ''}">
                             <span>Xác nhận lịch</span>
                             <span class="pc-pill-count">${confirmCount != null ? confirmCount : 0}</span>
                         </a>
-                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=REMINDER"
+                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=REMINDER&amp;state=${fn:escapeXml(stateFilter)}"
                            class="pc-chip ${typeFilter == 'REMINDER' ? 'active' : ''}">
                             <span>Nhắc lịch</span>
                             <span class="pc-pill-count">${reminderCount != null ? reminderCount : 0}</span>
                         </a>
-                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CANCELLATION"
+                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=CANCELLATION&amp;state=${fn:escapeXml(stateFilter)}"
                            class="pc-chip ${typeFilter == 'CANCELLATION' ? 'active' : ''}">
                             <span>Hủy lịch</span>
                             <span class="pc-pill-count">${cancelCount != null ? cancelCount : 0}</span>
                         </a>
-                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=OTHER"
+                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=OTHER&amp;state=${fn:escapeXml(stateFilter)}"
                            class="pc-chip ${typeFilter == 'OTHER' ? 'active' : ''}">
                             <span>Hệ thống &amp; Thanh toán</span>
                             <span class="pc-pill-count">${otherCount != null ? otherCount : 0}</span>
@@ -161,10 +219,32 @@
                         </span>
                         <input type="search" class="pc-search-input" data-pc-search
                                aria-label="Tìm nội dung thông báo"
-                               placeholder="Tìm theo mã lịch hẹn #ID, nội dung thông báo..." />
+                               placeholder="Tìm theo mã lịch hẹn #ID, nội dung..." />
                         <button type="button" class="pc-search-clear" data-pc-search-clear hidden aria-label="Xóa từ khóa">&times;</button>
                     </div>
                 </div>
+
+                <c:if test="${totalCount != null && totalCount > 0}">
+                    <div class="pc-btn-group" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--pc-border);">
+                        <c:if test="${unreadCount != null && unreadCount > 0}">
+                            <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                <input type="hidden" name="action" value="markAllRead" />
+                                <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
+                                <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
+                                <button type="submit" class="pc-btn pc-btn-outline pc-btn-sm">Đánh dấu tất cả đã đọc</button>
+                            </form>
+                        </c:if>
+                        <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;"
+                              onsubmit="return confirm('Xóa tất cả thông báo đã đọc (trừ thông báo đã ghim)?');">
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                            <input type="hidden" name="action" value="clearRead" />
+                            <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
+                            <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
+                            <button type="submit" class="pc-btn pc-btn-ghost pc-btn-sm">Xóa thông báo đã đọc</button>
+                        </form>
+                    </div>
+                </c:if>
             </div>
 
             <!-- NOTIFICATION FEED -->
@@ -179,7 +259,7 @@
                         </span>
                         <div>
                             <h2>Danh sách thông báo (${fn:length(notifications)})</h2>
-                            <p class="bk-head-sub">Nhấn vào mã lịch hẹn đính kèm để xem chi tiết từng dịch vụ</p>
+                            <p class="bk-head-sub">Thông báo ghim luôn hiển thị ở đầu danh sách</p>
                         </div>
                     </div>
                     <c:if test="${not empty notifications}">
@@ -197,11 +277,11 @@
                                 </svg>
                             </div>
                             <c:choose>
-                                <c:when test="${typeFilter != 'ALL'}">
-                                    <h3>Chưa có thông báo trong danh mục này</h3>
+                                <c:when test="${typeFilter != 'ALL' || stateFilter != 'ALL'}">
+                                    <h3>Chưa có thông báo trong bộ lọc này</h3>
                                     <p>Bạn có thể chuyển sang mục "Tất cả" để xem toàn bộ lịch sử thông báo trên tài khoản.</p>
                                     <div class="pc-empty-actions">
-                                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=ALL" class="pc-btn pc-btn-outline pc-btn-sm">Xem tất cả thông báo</a>
+                                        <a href="${pageContext.request.contextPath}/customer/thong-bao?type=ALL&amp;state=ALL" class="pc-btn pc-btn-outline pc-btn-sm">Xem tất cả thông báo</a>
                                     </div>
                                 </c:when>
                                 <c:otherwise>
@@ -223,7 +303,7 @@
 
                         <c:forEach var="n" items="${notifications}">
                             <c:set var="icoClass" value="${n.type == 'CANCELLATION' ? 'is-cancel' : (n.type == 'REMINDER' ? 'is-reminder' : (n.type == 'OTHER' ? 'is-other' : ''))}" />
-                            <article class="pc-notif-card" data-pc-item>
+                            <article class="pc-notif-card${not n.read ? ' is-unread' : ''}${n.pinned ? ' is-pinned' : ''}" data-pc-item>
                                 <span class="pc-notif-ico ${icoClass}" aria-hidden="true">
                                     <c:choose>
                                         <c:when test="${n.type == 'CANCELLATION'}">
@@ -257,9 +337,15 @@
                                 <div class="pc-notif-body">
                                     <div class="pc-notif-top">
                                         <div class="pc-appt-title-row">
+                                            <c:if test="${not n.read}">
+                                                <span class="pc-unread-dot" title="Chưa đọc" aria-label="Chưa đọc"></span>
+                                            </c:if>
                                             <span class="pc-badge ${n.type == 'CANCELLATION' ? 'pc-badge-cancelled' : (n.type == 'CONFIRMATION' ? 'pc-badge-completed' : 'pc-badge-confirmed')}">
                                                 ${n.typeLabel}
                                             </span>
+                                            <c:if test="${n.pinned}">
+                                                <span class="pc-badge pc-badge-pending">Đã ghim</span>
+                                            </c:if>
                                             <span class="pc-badge pc-badge-neutral">${fn:escapeXml(n.channel)}</span>
                                             <c:if test="${not empty n.appointmentId}">
                                                 <a href="${pageContext.request.contextPath}/customer/lich-hen?highlight=${n.appointmentId}#appt-${n.appointmentId}"
@@ -272,6 +358,33 @@
                                         <span style="font-size:0.78rem;color:var(--pc-muted);font-variant-numeric:tabular-nums;">${n.formattedCreatedAt}</span>
                                     </div>
                                     <p style="margin:0;font-size:0.88rem;color:var(--pc-text);line-height:1.52;">${fn:escapeXml(n.content)}</p>
+
+                                    <div class="pc-notif-actions">
+                                        <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                            <input type="hidden" name="notificationId" value="${n.notificationId}" />
+                                            <input type="hidden" name="action" value="${n.read ? 'markUnread' : 'markRead'}" />
+                                            <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
+                                            <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
+                                            <button type="submit" class="pc-mini-action">${n.read ? 'Đánh dấu chưa đọc' : 'Đánh dấu đã đọc'}</button>
+                                        </form>
+                                        <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                            <input type="hidden" name="notificationId" value="${n.notificationId}" />
+                                            <input type="hidden" name="action" value="togglePin" />
+                                            <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
+                                            <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
+                                            <button type="submit" class="pc-mini-action">${n.pinned ? 'Bỏ ghim' : 'Ghim'}</button>
+                                        </form>
+                                        <form method="post" action="${pageContext.request.contextPath}/customer/thong-bao" style="margin:0;">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                            <input type="hidden" name="notificationId" value="${n.notificationId}" />
+                                            <input type="hidden" name="action" value="dismiss" />
+                                            <input type="hidden" name="type" value="${fn:escapeXml(typeFilter)}" />
+                                            <input type="hidden" name="state" value="${fn:escapeXml(stateFilter)}" />
+                                            <button type="submit" class="pc-mini-action is-danger">Xóa</button>
+                                        </form>
+                                    </div>
                                 </div>
                             </article>
                         </c:forEach>
@@ -281,7 +394,8 @@
         </div>
     </main>
 
-    <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=3"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=4"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

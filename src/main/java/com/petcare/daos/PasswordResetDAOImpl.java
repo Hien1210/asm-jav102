@@ -26,12 +26,12 @@ public class PasswordResetDAOImpl implements PasswordResetDAO {
                 conn.setAutoCommit(false);
                 try {
                     try (PreparedStatement del = conn.prepareStatement(
-                            "DELETE FROM dbo.PasswordResetTokens WHERE user_id = ? AND used_at IS NULL")) {
+                            "DELETE FROM dbo.PasswordResetTokens WHERE ma_tai_khoan = ? AND su_dung_luc IS NULL")) {
                         del.setInt(1, userId);
                         del.executeUpdate();
                     }
                     try (PreparedStatement ins = conn.prepareStatement(
-                            "INSERT INTO dbo.PasswordResetTokens(user_id, token_hash, expires_at) VALUES (?, ?, ?)")) {
+                            "INSERT INTO dbo.PasswordResetTokens(ma_tai_khoan, ma_xac_thuc_bam, het_han_luc) VALUES (?, ?, ?)")) {
                         ins.setInt(1, userId);
                         ins.setString(2, tokenHash);
                         ins.setTimestamp(3, Timestamp.valueOf(expiresAt));
@@ -45,6 +45,16 @@ public class PasswordResetDAOImpl implements PasswordResetDAO {
                     conn.setAutoCommit(true);
                 }
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                DBUtil.executeLocalNonQuery(
+                        "EXEC dbo.CreatePasswordResetToken @user_id = @p0, @token_hash = @p1, @expires_at = @p2;",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash),
+                        DBUtil.localLocalDateTimeParam(expiresAt));
+                return;
+            }
+            throw e;
         }
     }
 
@@ -58,6 +68,15 @@ public class PasswordResetDAOImpl implements PasswordResetDAO {
                 cs.execute();
                 return cs.getBoolean(3);
             }
+        } catch (SQLException e) {
+            if (DBUtil.isConnectionFailure(e)) {
+                return DBUtil.executeLocalScalarInt(
+                        "DECLARE @m BIT = 0; EXEC dbo.ConsumePasswordResetOtp @user_id = @p0, @token_hash = @p1, "
+                                + "@matched = @m OUTPUT; SELECT CAST(@m AS INT);",
+                        DBUtil.localIntParam(userId),
+                        DBUtil.localStringParam(tokenHash)) == 1;
+            }
+            throw e;
         }
     }
 }

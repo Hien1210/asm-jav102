@@ -12,8 +12,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -180,9 +181,14 @@
             <!-- UNIFIED FILTER & SEARCH TOOLBAR -->
             <div class="pc-toolbar">
                 <div class="pc-toolbar-row">
-                    <form method="get" action="${pageContext.request.contextPath}/customer/lich-hen" class="pc-filter-group">
-                        <span class="pc-filter-label">Trạng thái:</span>
-                        <select name="status" class="pc-select" style="width:auto;min-width:175px;min-height:40px;padding:6px 12px;" aria-label="Lọc trạng thái lịch hẹn" onchange="this.form.submit()">
+                    <form method="get" action="${pageContext.request.contextPath}/customer/lich-hen" class="pc-filter-group" style="flex:1;flex-wrap:wrap;gap:8px;">
+                        <input class="pc-input" type="search" name="q" maxlength="100"
+                               value="${fn:escapeXml(param.q)}"
+                               style="width:auto;min-width:220px;flex:1;min-height:40px;padding:6px 12px;"
+                               aria-label="Tìm lịch hẹn và hóa đơn"
+                               placeholder="Tìm mã #ID, tên bé, dịch vụ, combo, nhân viên, phòng..." />
+
+                        <select name="status" class="pc-select" style="width:auto;min-width:155px;min-height:40px;padding:6px 12px;" aria-label="Lọc trạng thái lịch hẹn" onchange="this.form.submit()">
                             <option value="ALL" ${statusFilter == 'ALL' ? 'selected' : ''}>Tất cả trạng thái</option>
                             <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>Chờ xác nhận</option>
                             <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>Đã xác nhận</option>
@@ -193,19 +199,36 @@
                             <option value="NO_SHOW" ${statusFilter == 'NO_SHOW' ? 'selected' : ''}>Vắng mặt</option>
                         </select>
 
-                        <span class="pc-filter-label" style="margin-left:6px;">Loại hình:</span>
-                        <select name="type" class="pc-select" style="width:auto;min-width:165px;min-height:40px;padding:6px 12px;" aria-label="Lọc loại lịch hẹn" onchange="this.form.submit()">
+                        <select name="type" class="pc-select" style="width:auto;min-width:145px;min-height:40px;padding:6px 12px;" aria-label="Lọc loại lịch hẹn" onchange="this.form.submit()">
                             <option value="ALL" ${typeFilter == 'ALL' ? 'selected' : ''}>Tất cả loại</option>
                             <option value="SERVICE" ${typeFilter == 'SERVICE' ? 'selected' : ''}>Dịch vụ / Combo</option>
                             <option value="BOARDING" ${typeFilter == 'BOARDING' ? 'selected' : ''}>Lưu trú khách sạn</option>
                         </select>
 
-                        <c:if test="${statusFilter != 'ALL' || typeFilter != 'ALL'}">
+                        <select name="payment" class="pc-select" style="width:auto;min-width:145px;min-height:40px;padding:6px 12px;" aria-label="Lọc thanh toán" onchange="this.form.submit()">
+                            <option value="ALL" ${empty param.payment || param.payment == 'ALL' ? 'selected' : ''}>Mọi thanh toán</option>
+                            <option value="DUE" ${param.payment == 'DUE' ? 'selected' : ''}>Còn phải trả</option>
+                            <option value="PENDING" ${param.payment == 'PENDING' ? 'selected' : ''}>Chờ xác nhận</option>
+                            <option value="PAID" ${param.payment == 'PAID' ? 'selected' : ''}>Đã trả đủ</option>
+                            <option value="REFUND" ${param.payment == 'REFUND' ? 'selected' : ''}>Có hoàn tiền</option>
+                        </select>
+
+                        <input class="pc-input" type="date" name="from" value="${fn:escapeXml(param.from)}"
+                               style="width:auto;min-height:40px;padding:6px 10px;" aria-label="Từ ngày tạo" title="Từ ngày tạo" />
+                        <input class="pc-input" type="date" name="to" value="${fn:escapeXml(param.to)}"
+                               style="width:auto;min-height:40px;padding:6px 10px;" aria-label="Đến ngày tạo" title="Đến ngày tạo" />
+                        <input class="pc-input" type="number" name="min" min="0" step="1000" value="${fn:escapeXml(param.min)}"
+                               style="width:115px;min-height:40px;padding:6px 10px;" aria-label="Tiền tối thiểu" placeholder="Từ (đ)" />
+                        <input class="pc-input" type="number" name="max" min="0" step="1000" value="${fn:escapeXml(param.max)}"
+                               style="width:115px;min-height:40px;padding:6px 10px;" aria-label="Tiền tối đa" placeholder="Đến (đ)" />
+
+                        <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">Tìm &amp; Lọc</button>
+                        <c:if test="${statusFilter != 'ALL' || typeFilter != 'ALL' || not empty param.q || (not empty param.payment && param.payment != 'ALL') || not empty param.from || not empty param.to || not empty param.min || not empty param.max}">
                             <a href="${pageContext.request.contextPath}/customer/lich-hen" class="pc-btn pc-btn-ghost pc-btn-sm">Xóa bộ lọc</a>
                         </c:if>
                     </form>
 
-                    <div class="pc-search-wrap">
+                    <div class="pc-search-wrap" style="max-width:240px;">
                         <span class="pc-search-ico" aria-hidden="true">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                 <circle cx="11" cy="11" r="8"></circle>
@@ -213,8 +236,8 @@
                             </svg>
                         </span>
                         <input type="search" class="pc-search-input" data-pc-search
-                               aria-label="Tìm kiếm nhanh lịch hẹn"
-                               placeholder="Tìm theo mã #ID, tên bé, dịch vụ, phòng, nhân viên..." />
+                               aria-label="Lọc nhanh trên trang"
+                               placeholder="Lọc nhanh trên danh sách..." />
                         <button type="button" class="pc-search-clear" data-pc-search-clear hidden aria-label="Xóa từ khóa">&times;</button>
                     </div>
                 </div>
@@ -308,6 +331,17 @@
                                 </div>
 
                                 <div class="pc-btn-group">
+                                    <c:if test="${appt.status != 'DRAFT'}">
+                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}"
+                                           class="pc-btn pc-btn-outline pc-btn-sm">
+                                            Chi tiết hóa đơn
+                                        </a>
+                                        <a href="${pageContext.request.contextPath}/customer/lich-hen?invoiceId=${appt.appointmentId}&amp;format=pdf"
+                                           data-no-skeleton
+                                           class="pc-btn pc-btn-ghost pc-btn-sm">
+                                            Tải PDF
+                                        </a>
+                                    </c:if>
                                     <c:if test="${appt.payable}">
                                         <a href="${pageContext.request.contextPath}/customer/thanh-toan?appointmentId=${appt.appointmentId}"
                                            class="pc-btn pc-btn-primary pc-btn-sm">
@@ -488,6 +522,7 @@
                                             <summary style="color:var(--pc-danger);font-size:0.82rem;font-weight:700;cursor:pointer;">Hủy lịch hẹn này</summary>
                                             <form method="post" action="${pageContext.request.contextPath}/customer/lich-hen"
                                                   style="margin-top:10px;padding:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;">
+                                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                                 <input type="hidden" name="action" value="cancel" />
                                                 <input type="hidden" name="appointmentId" value="${appt.appointmentId}" />
                                                 <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
@@ -512,6 +547,7 @@
     <!-- NATIVE MODAL FOR CANCELLING APPOINTMENT -->
     <dialog id="pcCancelApptDialog" class="pc-dialog" aria-labelledby="pcCancelDialogTitle">
         <form method="post" action="${pageContext.request.contextPath}/customer/lich-hen">
+            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
             <input type="hidden" name="action" value="cancel" />
             <input type="hidden" id="pcCancelApptId" name="appointmentId" value="" />
             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
@@ -552,5 +588,6 @@
 
     <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=3"></script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

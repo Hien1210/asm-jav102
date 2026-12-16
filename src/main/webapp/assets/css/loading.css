@@ -1,0 +1,406 @@
+/* ==========================================================================
+   PetCare — Skeleton Loading (Khung Xương) & Auth Loading System (v1)
+   Synced with Botanical Atelier palette (#075C45 / #008F68 / #D9F7EC / #F1FBF7)
+   ========================================================================== */
+
+@keyframes pcSkShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+@keyframes pcSpin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes pcTopBarSlide {
+    0% { transform: translateX(-100%); }
+    55% { transform: translateX(35%); }
+    100% { transform: translateX(120%); }
+}
+
+@keyframes pcAuthFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes pcPulseReduce {
+    0%, 100% { opacity: 0.72; }
+    50% { opacity: 0.96; }
+}
+
+/* Top Emerald Progress Bar */
+.pc-top-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 10050;
+    background: rgba(217, 247, 236, 0.55);
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.16s ease;
+}
+
+.pc-top-progress.is-active {
+    opacity: 1;
+}
+
+.pc-top-progress-bar {
+    width: 48%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent 0%, #075C45 35%, #008F68 65%, #34D399 100%);
+    animation: pcTopBarSlide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* ==========================================================================
+   Auth Form Loading (Login, Register, Reset Password, Verify Email)
+   ========================================================================== */
+.login-card,
+.auth-card-shell {
+    position: relative;
+}
+
+.pc-btn-spinner {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2.3px solid rgba(255, 255, 255, 0.32);
+    border-top-color: #ffffff;
+    display: inline-block;
+    flex-shrink: 0;
+    animation: pcSpin 0.7s linear infinite;
+}
+
+.btn-secondary-outline .pc-btn-spinner,
+.pc-btn-outline .pc-btn-spinner,
+.pc-btn-ghost .pc-btn-spinner {
+    border-color: rgba(7, 92, 69, 0.2);
+    border-top-color: #075C45;
+}
+
+.btn-login-submit.is-loading,
+.btn-secondary-outline.is-loading,
+.pc-btn.is-loading,
+.btn.is-loading {
+    opacity: 0.9;
+    cursor: wait;
+    pointer-events: none;
+}
+
+.pc-auth-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    border-radius: inherit;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px;
+    text-align: center;
+    overflow: hidden;
+    animation: pcAuthFadeIn 0.18s ease-out both;
+}
+
+.pc-auth-progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: #E2ECE8;
+    overflow: hidden;
+}
+
+.pc-auth-progress::after {
+    content: "";
+    display: block;
+    width: 45%;
+    height: 100%;
+    background: linear-gradient(90deg, #075C45 0%, #008F68 60%, #34D399 100%);
+    animation: pcTopBarSlide 1.05s ease-in-out infinite;
+}
+
+.pc-auth-loader-ring {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 20px;
+    background: #F1FBF7;
+    border: 1.5px solid #C5ECE0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    box-shadow: 0 10px 24px rgba(7, 92, 69, 0.12);
+}
+
+.pc-auth-loader-ring::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 24px;
+    border: 2.5px solid transparent;
+    border-top-color: #075C45;
+    border-right-color: #008F68;
+    animation: pcSpin 0.9s linear infinite;
+}
+
+.pc-auth-loader-ring svg {
+    width: 26px;
+    height: 26px;
+    color: #075C45;
+}
+
+.pc-auth-loading-title {
+    margin: 0 0 6px;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #102235;
+}
+
+.pc-auth-loading-sub {
+    margin: 0;
+    max-width: 300px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: #607080;
+}
+
+/* ==========================================================================
+   Skeleton Loading Overlay (Khung Xương)
+   ========================================================================== */
+.pc-sk-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 9990;
+    background: rgba(244, 248, 246, 0.96);
+    backdrop-filter: blur(2px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 24px 20px 48px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.pc-sk-screen.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.pc-sk-shell {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.pc-sk-block,
+.pc-sk-line,
+.pc-sk-circle,
+.pc-sk-pill,
+img.pc-sk-img-loading {
+    background: linear-gradient(110deg, #e4eeea 20%, #f4faf7 42%, #e4eeea 64%);
+    background-size: 220% 100%;
+    animation: pcSkShimmer 1.25s ease-in-out infinite;
+}
+
+.pc-sk-block {
+    border-radius: 14px;
+}
+
+.pc-sk-line {
+    height: 13px;
+    border-radius: 999px;
+}
+
+.pc-sk-line.is-lg {
+    height: 22px;
+}
+
+.pc-sk-line.is-sm {
+    height: 10px;
+}
+
+.pc-sk-circle {
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.pc-sk-pill {
+    height: 32px;
+    border-radius: 999px;
+}
+
+.pc-sk-card {
+    background: #ffffff;
+    border: 1px solid #dfece7;
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 8px 24px -14px rgba(16, 34, 53, 0.12);
+}
+
+.pc-sk-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 18px;
+    background: #ffffff;
+    border: 1px solid #dfece7;
+    border-radius: 18px;
+}
+
+.pc-sk-hero {
+    height: 132px;
+    border-radius: 22px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    background: linear-gradient(128deg, rgba(7, 92, 69, 0.12) 0%, rgba(0, 143, 104, 0.08) 100%);
+    border: 1px solid #cfe7dd;
+}
+
+.pc-sk-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.pc-sk-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.pc-sk-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 18px;
+}
+
+.pc-sk-profile-cover {
+    background: #ffffff;
+    border: 1px solid #dfece7;
+    border-radius: 22px;
+    overflow: hidden;
+}
+
+.pc-sk-profile-banner {
+    height: 140px;
+    border-radius: 0;
+}
+
+.pc-sk-profile-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+}
+
+.pc-sk-profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+    gap: 18px;
+}
+
+.pc-sk-table {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pc-sk-table-row {
+    display: grid;
+    grid-template-columns: 0.6fr 1.6fr 1.2fr 1fr 0.8fr;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #eef4f1;
+}
+
+.pc-sk-home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 20px;
+    align-items: center;
+}
+
+.pc-sk-card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.pc-sk-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pc-sk-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+    .pc-sk-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pc-sk-split,
+    .pc-sk-profile-grid,
+    .pc-sk-home-hero,
+    .pc-sk-card-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pc-sk-table-row {
+        grid-template-columns: 1fr 1.5fr 1fr;
+    }
+
+    .pc-sk-table-row > :nth-child(n+4) {
+        display: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .pc-sk-screen {
+        padding: 14px 12px 36px;
+    }
+
+    .pc-sk-kpi-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pc-sk-block,
+    .pc-sk-line,
+    .pc-sk-circle,
+    .pc-sk-pill,
+    img.pc-sk-img-loading {
+        animation: pcPulseReduce 1.6s ease-in-out infinite;
+    }
+
+    .pc-btn-spinner,
+    .pc-auth-loader-ring::before,
+    .pc-top-progress-bar,
+    .pc-auth-progress::after {
+        animation-duration: 2.4s;
+    }
+}

@@ -272,7 +272,7 @@ public class QuanLyTaiKhoanServlet extends HttpServlet {
             return "Email đã được sử dụng bởi tài khoản khác.";
         }
         if (e.getErrorCode() == 229) {
-            return "Tài khoản SQL 'petcare_backend' chưa được cấp đủ quyền trên bảng dbo.Users.";
+            return "Tài khoản SQL 'petcare_backend' chưa được cấp đủ quyền trên bảng dbo.TaiKhoan.";
         }
         return "Không thể lưu thay đổi. Vui lòng thử lại.";
     }

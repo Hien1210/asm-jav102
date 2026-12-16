@@ -15,14 +15,23 @@ public final class MailUtil {
 
     private MailUtil() { }
 
+    public static boolean isConfigured() {
+        String username = ConfigUtil.get("mail.smtp.username", "MAIL_SMTP_USERNAME", "");
+        String password = ConfigUtil.get("mail.smtp.password", "MAIL_SMTP_PASSWORD", "");
+        return !username.isBlank() && !password.isBlank()
+                && !"CHANGE_ME".equals(username) && !"CHANGE_ME".equals(password);
+    }
+
     public static void send(String to, String subject, String htmlBody) throws MessagingException {
         String host = ConfigUtil.get("mail.smtp.host", "MAIL_SMTP_HOST", "smtp.gmail.com");
         String port = ConfigUtil.get("mail.smtp.port", "MAIL_SMTP_PORT", "587");
         String username = ConfigUtil.get("mail.smtp.username", "MAIL_SMTP_USERNAME", "");
         String password = ConfigUtil.get("mail.smtp.password", "MAIL_SMTP_PASSWORD", "");
         String from = ConfigUtil.get("mail.smtp.from", "MAIL_SMTP_FROM", username);
-        if (username.isBlank() || password.isBlank()) {
-            throw new MessagingException("Chưa cấu hình mail.smtp.username/mail.smtp.password.");
+        if (username.isBlank() || password.isBlank()
+                || "CHANGE_ME".equals(username) || "CHANGE_ME".equals(password)) {
+            throw new MessagingException(
+                    "Chưa cấu hình Gmail SMTP (mail.smtp.username / mail.smtp.password trong application-local.properties).");
         }
 
         Properties props = new Properties();

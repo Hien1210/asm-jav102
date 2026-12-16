@@ -12,8 +12,174 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
+    <style>
+        .payos-qr-card {
+            border: 1.5px solid #a7f3d0;
+            background: linear-gradient(180deg, #f6fefb 0%, #ffffff 100%);
+        }
+        .payos-qr-card.is-expired {
+            border-color: #fecaca;
+            background: linear-gradient(180deg, #fef2f2 0%, #ffffff 100%);
+        }
+        .payos-timer-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 13px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+        .payos-timer-pill.is-warning {
+            background: #fffbeb;
+            color: #92400e;
+            border-color: #fde68a;
+        }
+        .payos-timer-pill.is-expired {
+            background: #fef2f2;
+            color: #991b1b;
+            border-color: #fecaca;
+        }
+        .payos-progress-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+        .payos-progress-bar {
+            height: 100%;
+            width: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #075c45 0%, #10b981 100%);
+            transition: width 0.5s linear, background-color 0.25s ease;
+        }
+        .payos-progress-bar.is-warning {
+            background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+        }
+        .payos-progress-bar.is-expired {
+            background: #ef4444;
+            width: 0%;
+        }
+        .payos-qr-grid {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+        @media (max-width: 720px) {
+            .payos-qr-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .payos-qr-frame {
+            position: relative;
+            background: #ffffff;
+            border: 1px solid var(--pc-border);
+            border-radius: 16px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 20px rgba(7, 92, 69, 0.06);
+        }
+        .payos-qr-frame img {
+            width: 210px;
+            height: 210px;
+            display: block;
+            border-radius: 8px;
+            transition: filter 0.25s ease, opacity 0.25s ease;
+        }
+        .payos-qr-card.is-expired .payos-qr-frame img {
+            filter: blur(4px) grayscale(1);
+            opacity: 0.35;
+        }
+        .payos-qr-expired-overlay {
+            position: absolute;
+            inset: 12px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 12px;
+            background: rgba(254, 242, 242, 0.85);
+            color: #991b1b;
+            font-weight: 700;
+            font-size: 0.88rem;
+            gap: 4px;
+        }
+        .payos-qr-expired-overlay[hidden] {
+            display: none;
+        }
+        .payos-info-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px 14px;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 560px) {
+            .payos-info-list {
+                grid-template-columns: 1fr;
+            }
+        }
+        .payos-info-item {
+            background: #ffffff;
+            border: 1px solid var(--pc-border);
+            border-radius: 12px;
+            padding: 9px 12px;
+        }
+        .payos-info-label {
+            font-size: 0.72rem;
+            color: var(--pc-muted);
+            margin-bottom: 2px;
+        }
+        .payos-info-val {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--pc-text);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            word-break: break-word;
+        }
+        .payos-copy-mini {
+            border: 1px solid var(--pc-border);
+            background: var(--pc-surface-alt);
+            color: var(--pc-primary);
+            border-radius: 8px;
+            padding: 2px 8px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .payos-status-line {
+            padding: 9px 12px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            background: #f0fdf8;
+            color: #065f46;
+            border: 1px solid #bbf7d0;
+            margin-bottom: 14px;
+        }
+        .payos-status-line.is-expired {
+            background: #fef2f2;
+            color: #991b1b;
+            border-color: #fecaca;
+        }
+    </style>
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <main class="pc-main">
@@ -127,6 +293,110 @@
             </div>
         </div>
 
+        <!-- ACTIVE PAYOS QR WITH LIVE 60S COUNTDOWN -->
+        <c:if test="${not empty activePayOSQr}">
+            <section class="pc-card payos-qr-card" id="payosQrCard"
+                     data-payment-id="${activePayOSQr.paymentId}"
+                     data-expired-at="${activePayOSQr.expiredAt}"
+                     data-server-now="${serverNowEpochSeconds}"
+                     data-timeout-seconds="${activePayOSQr.timeoutSeconds}"
+                     data-poll-url="${pageContext.request.contextPath}/customer/thanh-toan?action=pollStatus&amp;paymentId=${activePayOSQr.paymentId}">
+                <div class="pc-card-head">
+                    <div class="bk-head-left">
+                        <span class="bk-head-icon" aria-hidden="true">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                                <rect x="3" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="3" width="7" height="7"></rect>
+                                <rect x="3" y="14" width="7" height="7"></rect>
+                                <path d="M14 14h3v3h-3zM17 17h4v4h-4zM14 20h3"></path>
+                            </svg>
+                        </span>
+                        <div>
+                            <h2>Quét mã QR PayOS — Giao dịch #${activePayOSQr.paymentId}</h2>
+                            <p class="bk-head-sub">Lịch hẹn #${activePayOSQr.appointmentId} &bull; Mã QR tự động hết hạn sau ${activePayOSQr.timeoutSeconds} giây</p>
+                        </div>
+                    </div>
+                    <span class="payos-timer-pill" id="payosTimerPill" aria-live="polite">
+                        <span>Còn lại:</span>
+                        <strong id="payosCountdownText">--:--</strong>
+                    </span>
+                </div>
+
+                <div class="payos-progress-track" aria-hidden="true">
+                    <div class="payos-progress-bar" id="payosProgressBar"></div>
+                </div>
+
+                <div class="payos-qr-grid">
+                    <div class="payos-qr-frame">
+                        <img src="${activePayOSQr.qrImageDataUri}" alt="Mã QR thanh toán PayOS" />
+                        <div class="payos-qr-expired-overlay" id="payosExpiredOverlay" hidden>
+                            <span>Mã QR đã hết hạn</span>
+                            <span style="font-size:0.76rem;font-weight:500;">Vui lòng tạo lại giao dịch mới</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="payos-info-list">
+                            <div class="payos-info-item">
+                                <div class="payos-info-label">Số tiền thanh toán</div>
+                                <div class="payos-info-val" style="color:var(--pc-primary);">${fn:escapeXml(activePayOSQr.formattedAmount)}</div>
+                            </div>
+                            <div class="payos-info-item">
+                                <div class="payos-info-label">Chủ tài khoản</div>
+                                <div class="payos-info-val">${fn:escapeXml(activePayOSQr.accountName)}</div>
+                            </div>
+                            <div class="payos-info-item">
+                                <div class="payos-info-label">Số tài khoản (Mã NH: ${fn:escapeXml(activePayOSQr.bin)})</div>
+                                <div class="payos-info-val">
+                                    <span>${fn:escapeXml(activePayOSQr.accountNumber)}</span>
+                                    <c:if test="${not empty activePayOSQr.accountNumber}">
+                                        <button type="button" class="payos-copy-mini" data-copy-text="${fn:escapeXml(activePayOSQr.accountNumber)}">
+                                            <span data-copy-label>Sao chép</span>
+                                        </button>
+                                    </c:if>
+                                </div>
+                            </div>
+                            <div class="payos-info-item">
+                                <div class="payos-info-label">Nội dung chuyển khoản</div>
+                                <div class="payos-info-val">
+                                    <span>${fn:escapeXml(activePayOSQr.description)}</span>
+                                    <c:if test="${not empty activePayOSQr.description}">
+                                        <button type="button" class="payos-copy-mini" data-copy-text="${fn:escapeXml(activePayOSQr.description)}">
+                                            <span data-copy-label>Sao chép</span>
+                                        </button>
+                                    </c:if>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="payos-status-line" id="payosStatusLine">
+                            Đang chờ quét mã QR trên app ngân hàng (tự động kiểm tra trạng thái mỗi 3 giây)...
+                        </div>
+
+                        <div class="pc-btn-group">
+                            <button type="button" class="pc-btn pc-btn-primary pc-btn-sm" id="payosCheckNowBtn">
+                                Tôi đã chuyển khoản — Kiểm tra ngay
+                            </button>
+                            <c:if test="${not empty activePayOSQr.checkoutUrl}">
+                                <a href="${fn:escapeXml(activePayOSQr.checkoutUrl)}" target="_blank" rel="noopener"
+                                   class="pc-btn pc-btn-outline pc-btn-sm" id="payosHostedLink">
+                                    Mở trang PayOS
+                                </a>
+                            </c:if>
+                            <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;" id="payosCancelQrForm">
+                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
+                                <input type="hidden" name="action" value="cancelPending" />
+                                <input type="hidden" name="paymentId" value="${activePayOSQr.paymentId}" />
+                                <button type="submit" class="pc-btn pc-btn-danger-outline pc-btn-sm" id="payosCancelQrBtn">
+                                    Hủy &amp; chọn lại
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </c:if>
+
         <!-- PENDING TRANSACTIONS REQUIRING ACTION -->
         <c:if test="${not empty pendingPayments}">
             <section class="pc-card" style="border-color:#fcd34d;background:linear-gradient(180deg,#fffef9 0%,#fffdf5 100%);">
@@ -164,19 +434,8 @@
 
                                 <c:choose>
                                     <c:when test="${p.method == 'ONLINE'}">
-                                        <div class="pc-transfer-card">
-                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                                                <span><strong>Thông tin chuyển khoản mô phỏng:</strong> Ngân hàng MB Bank &bull; STK <code>0988123456</code> (PETCARE SPA)</span>
-                                                <c:if test="${not empty p.transactionRef}">
-                                                    <button type="button" class="pc-copy-code" data-copy-text="${fn:escapeXml(p.transactionRef)}" title="Sao chép mã nội dung chuyển khoản">
-                                                        <span>${fn:escapeXml(p.transactionRef)}</span>
-                                                        <span data-copy-label style="font-family:inherit;font-size:0.72rem;color:var(--pc-muted);">Sao chép</span>
-                                                    </button>
-                                                </c:if>
-                                            </div>
-                                            <div style="margin-top:4px;font-size:0.76rem;color:#047857;">
-                                                Sau khi đối chiếu nội dung chuyển khoản, nhấn <strong>"Xác nhận đã chuyển khoản"</strong> để hệ thống ghi nhận hoàn tất ngay.
-                                            </div>
+                                        <div class="pc-hint" style="margin-top:6px;">
+                                            Mã QR PayOS có hiệu lực ${payosTimeoutSeconds != null ? payosTimeoutSeconds : 60} giây. Nếu bạn đã thanh toán hoặc mã QR đã hết hạn, bấm "Kiểm tra lại trạng thái" bên dưới.
                                         </div>
                                     </c:when>
                                     <c:otherwise>
@@ -190,16 +449,18 @@
                             <div class="pc-btn-group">
                                 <c:if test="${p.method == 'ONLINE'}">
                                     <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
+                                        <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                         <input type="hidden" name="action" value="confirmOnline" />
                                         <input type="hidden" name="paymentId" value="${p.paymentId}" />
                                         <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                         <button type="submit" class="pc-btn pc-btn-primary pc-btn-sm">
-                                            &#10003; Xác nhận đã chuyển khoản
+                                            Kiểm tra lại trạng thái
                                         </button>
                                     </form>
                                 </c:if>
 
                                 <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan" style="display:inline;">
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                     <input type="hidden" name="action" value="cancelPending" />
                                     <input type="hidden" name="paymentId" value="${p.paymentId}" />
                                     <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
@@ -252,6 +513,7 @@
 
                     <c:otherwise>
                         <form method="post" action="${pageContext.request.contextPath}/customer/thanh-toan">
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                             <input type="hidden" name="action" value="pay" />
                             <input type="hidden" name="paymentKey" value="${fn:escapeXml(paymentKey)}" />
                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
@@ -294,7 +556,7 @@
                                         <input type="radio" name="method" value="ONLINE" checked data-method-card />
                                         <span class="pc-method-body">
                                             <strong>Trực tuyến (Online)</strong>
-                                            <span>Tự sinh mã giao dịch chống trùng, xác nhận tức thì</span>
+                                            <span>Chuyển sang PayOS để quét QR / chuyển khoản thật (hết hạn sau ${payosTimeoutSeconds != null ? payosTimeoutSeconds : 60} giây)</span>
                                         </span>
                                     </label>
 
@@ -304,13 +566,6 @@
                                             <strong>Tiền mặt tại quầy</strong>
                                             <span>Tạo phiếu thu chờ nhân viên lễ tân xác nhận</span>
                                         </span>
-                                    </label>
-                                </div>
-
-                                <div id="pcOnlineInstantWrap" style="margin-top:8px;padding:10px 12px;border-radius:11px;background:var(--pc-surface-alt);border:1px solid var(--pc-border);font-size:0.8rem;">
-                                    <label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:600;cursor:pointer;">
-                                        <input type="checkbox" name="instantConfirm" value="true" checked style="width:16px;height:16px;accent-color:var(--pc-primary);" />
-                                        <span>Xác nhận hoàn tất thanh toán Online ngay trong 1 bước (bỏ chọn nếu muốn xem mã chuyển khoản trước)</span>
                                     </label>
                                 </div>
                             </div>
@@ -508,6 +763,144 @@
     </main>
 
     <script src="${pageContext.request.contextPath}/assets/js/customer.js?v=3"></script>
+    <script>
+        (function () {
+            var card = document.getElementById("payosQrCard");
+            if (!card) return;
+
+            var expiredAt = parseInt(card.getAttribute("data-expired-at") || "0", 10);
+            var serverNow = parseInt(card.getAttribute("data-server-now") || "0", 10);
+            var totalSeconds = parseInt(card.getAttribute("data-timeout-seconds") || "60", 10);
+            var pollUrl = card.getAttribute("data-poll-url") || "";
+            if (!expiredAt || !serverNow || totalSeconds <= 0) return;
+
+            var timerPill = document.getElementById("payosTimerPill");
+            var countdownEl = document.getElementById("payosCountdownText");
+            var progressEl = document.getElementById("payosProgressBar");
+            var overlayEl = document.getElementById("payosExpiredOverlay");
+            var statusEl = document.getElementById("payosStatusLine");
+            var checkBtn = document.getElementById("payosCheckNowBtn");
+            var hostedLink = document.getElementById("payosHostedLink");
+            var cancelBtn = document.getElementById("payosCancelQrBtn");
+
+            var clientStartMs = Date.now();
+            var settled = false;
+            var expiredHandled = false;
+            var pollTimer = null;
+            var tickTimer = null;
+
+            function getRemainingSeconds() {
+                var elapsed = Math.floor((Date.now() - clientStartMs) / 1000);
+                return Math.max(0, expiredAt - (serverNow + elapsed));
+            }
+
+            function formatMmSs(sec) {
+                var m = Math.floor(sec / 60);
+                var s = sec % 60;
+                return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+            }
+
+            function setExpiredUi(msg) {
+                card.classList.add("is-expired");
+                if (timerPill) {
+                    timerPill.classList.remove("is-warning");
+                    timerPill.classList.add("is-expired");
+                    timerPill.innerHTML = "<strong>Đã hết hạn (00:00)</strong>";
+                }
+                if (progressEl) {
+                    progressEl.classList.remove("is-warning");
+                    progressEl.classList.add("is-expired");
+                    progressEl.style.width = "0%";
+                }
+                if (overlayEl) overlayEl.hidden = false;
+                if (hostedLink) hostedLink.style.display = "none";
+                if (checkBtn) checkBtn.style.display = "none";
+                if (statusEl) {
+                    statusEl.classList.add("is-expired");
+                    statusEl.textContent = msg || "Mã QR thanh toán đã hết hạn sau " + totalSeconds + " giây. Hãy bấm \"Tạo mã QR mới\" để thanh toán lại.";
+                }
+                if (cancelBtn) {
+                    cancelBtn.className = "pc-btn pc-btn-primary pc-btn-sm";
+                    cancelBtn.textContent = "Tạo mã QR mới";
+                }
+            }
+
+            function stopTimers() {
+                if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+                if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            }
+
+            function pollStatus(isManualOrFinal) {
+                if (settled || !pollUrl) return;
+                fetch(pollUrl, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (!data || !data.status) return;
+                        if (data.status === "PAID") {
+                            settled = true;
+                            stopTimers();
+                            if (statusEl) {
+                                statusEl.classList.remove("is-expired");
+                                statusEl.textContent = "Thanh toán thành công! Đang cập nhật hóa đơn...";
+                            }
+                            window.location.href = window.location.pathname + window.location.search;
+                            return;
+                        }
+                        if (data.status === "EXPIRED" || data.status === "CANCELLED" || data.status === "FAILED") {
+                            settled = true;
+                            stopTimers();
+                            setExpiredUi(data.message);
+                            if (cancelBtn && cancelBtn.form) {
+                                cancelBtn.type = "button";
+                                cancelBtn.addEventListener("click", function () {
+                                    window.location.href = window.location.pathname;
+                                });
+                            }
+                            return;
+                        }
+                        if (isManualOrFinal && statusEl && !expiredHandled) {
+                            statusEl.textContent = data.message || "PayOS chưa ghi nhận thanh toán. Vui lòng hoàn tất chuyển khoản trên app ngân hàng.";
+                        }
+                    })
+                    .catch(function () { /* ignore transient network error */ });
+            }
+
+            function renderTick() {
+                if (settled) return;
+                var rem = getRemainingSeconds();
+                if (countdownEl) countdownEl.textContent = formatMmSs(rem);
+                if (progressEl) {
+                    var pct = Math.max(0, Math.min(100, Math.round((rem / totalSeconds) * 100)));
+                    progressEl.style.width = pct + "%";
+                }
+                if (rem <= 15 && rem > 0) {
+                    if (timerPill) timerPill.classList.add("is-warning");
+                    if (progressEl) progressEl.classList.add("is-warning");
+                }
+                if (rem <= 0 && !expiredHandled) {
+                    expiredHandled = true;
+                    stopTimers();
+                    setExpiredUi("Mã QR đã hết hạn sau " + totalSeconds + " giây. Đang đồng bộ trạng thái với PayOS...");
+                    pollStatus(true);
+                    setTimeout(function () { if (!settled) pollStatus(true); }, 2500);
+                }
+            }
+
+            if (checkBtn) {
+                checkBtn.addEventListener("click", function () {
+                    if (statusEl) statusEl.textContent = "Đang kiểm tra trạng thái thanh toán từ PayOS...";
+                    pollStatus(true);
+                });
+            }
+
+            renderTick();
+            if (!expiredHandled) {
+                tickTimer = setInterval(renderTick, 500);
+                pollTimer = setInterval(function () { pollStatus(false); }, 3000);
+            }
+        })();
+    </script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

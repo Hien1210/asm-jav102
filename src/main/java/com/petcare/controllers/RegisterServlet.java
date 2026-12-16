@@ -81,7 +81,7 @@ public class RegisterServlet extends HttpServlet {
             LOGGER.log(Level.SEVERE, "Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.", e);
             if (e.getErrorCode() == 229) {
                 request.setAttribute("errorMessage",
-                        "Tài khoản SQL 'petcare_backend' chưa được cấp quyền SELECT/INSERT trên bảng dbo.Users. "
+                        "Tài khoản SQL 'petcare_backend' chưa được cấp quyền SELECT/INSERT trên bảng dbo.TaiKhoan. "
                         + "Vui lòng kiểm tra quyền của tài khoản ứng dụng trên SQL Server.");
             } else if (e.getErrorCode() == 2627 || e.getErrorCode() == 2601) {
                 request.setAttribute("errorMessage", "Email hoặc số điện thoại này đã được đăng ký.");

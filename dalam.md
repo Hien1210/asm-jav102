@@ -1,5 +1,286 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Thử chạy migration `petcare_customer_enhancements.sql` lên DB dùng chung — 16/12/2026
+
+Theo yêu cầu người dùng: "Có, chạy migration lên DB dùng chung đi".
+
+- Chạy bằng `sqlcmd -S bunnny.tail1f20d2.ts.net,1433 -d PetCare -U petcare_backend ... -i database/petcare_customer_enhancements.sql` (thông tin lấy từ `application-local.properties`) → **thất bại**: `Msg 262, Level 14 ... CREATE TABLE permission denied in database 'PetCare'`.
+- Đúng với tiền lệ đã ghi nhận nhiều lần trong file này (`petcare_password_reset.sql`, `petcare_email_verification.sql`...): tài khoản ứng dụng `petcare_backend` không có quyền DDL (`CREATE TABLE`/`CREATE PROCEDURE`) trên DB dùng chung — chỉ có quyền `EXECUTE`/`SELECT` qua các procedure đã cấp sẵn.
+- **Chưa tự thử tài khoản khác hay xin thêm quyền** — theo đúng nguyên tắc đã áp dụng xuyên suốt dự án. **Việc cần làm (cần người có quyền `db_owner`/`sysadmin` trên `bunnny.tail1f20d2.ts.net`):** tự đăng nhập SSMS hoặc chạy:
+  ```
+  sqlcmd -S "bunnny.tail1f20d2.ts.net,1433" -d PetCare -U <tai_khoan_db_owner> -P "<mat_khau>" -N -C -b -f 65001 -i database\petcare_customer_enhancements.sql
+  ```
+  Sau khi chạy xong, xác minh qua UI: đăng nhập khách `hungpgty00316@gmail.com`, vào `/customer/thong-bao`, bấm "Đánh dấu đã đọc"/"Ghim" không còn báo lỗi `Could not find stored procedure`.
+
+### Cập nhật — người dùng đã tự chạy migration xong (16/12/2026)
+
+- Người dùng tự chạy `database/petcare_customer_enhancements.sql` bằng tài khoản có quyền DDL trên DB dùng chung (Claude Code không nhập mật khẩu — đúng nguyên tắc không tự ý xử lý thông tin đăng nhập DB của người dùng).
+- **Đã xác minh qua UI thật**: đăng nhập khách `hungpgty00316@gmail.com`, vào `/customer/thong-bao`:
+  - Bấm "Đánh dấu đã đọc" trên thông báo #14 → thông báo "Đã đánh dấu thông báo #14 là đã đọc", bộ đếm "Chưa đọc" giảm 13→12. `SetNotificationReadState` hoạt động đúng.
+  - Bấm "Ghim" trên cùng thông báo #14 → thông báo "Đã cập nhật trạng thái ghim cho thông báo #14", bộ đếm "đã ghim" 0→1. `ToggleNotificationPin` hoạt động đúng.
+- Kết luận: migration đã áp dụng thành công trên DB chia sẻ, module Thông báo (đọc/ghim/xóa/cài đặt) hoạt động đầy đủ.
+
+## Kiểm thử hồi quy sau merge `origin/Thanhhien` — 16/12/2026
+
+Theo yêu cầu người dùng: "thực hiện kiểm thử hồi quy" sau khi merge `origin/Thanhhien` vào `GiaHung` (commit `eea3a14`).
+
+- **`mvn test`**: 147 test, 144 đạt, 3 lỗi (gap môi trường có sẵn từ trước, không do merge gây ra — `PaymentServiceTest` cần `payos.client.id`/`payos.api.key`/`payos.checksum.key` thật trong `application-local.properties`, không có ở máy này), 3 bỏ qua (tích hợp).
+- **Phát hiện 1 lỗi merge nghiêm trọng (đã sửa)**: `ThuCungKhachHangServlet.java` (mới, từ Thanhhien) và `ThuCungServlet.java` (cũ, có sẵn trên `GiaHung`) cùng map `@WebServlet` vào `/customer/thu-cung` → Tomcat báo lỗi `IllegalArgumentException` khi khởi động/reload context, **sập toàn bộ ứng dụng** (mọi trang đều lỗi, không riêng trang thú cưng). Đã xác minh `ThuCungKhachHangServlet` là bản nâng cấp (PRG pattern chống submit lại, flash message qua session, lưu nháp khi lỗi, thêm thống kê chó/mèo/ghi chú sức khỏe/tổng lịch mà `customer/quanLyThuCung.jsp` đã nâng cấp để đọc) nên đã **xóa `ThuCungServlet.java`** (bản cũ trùng lặp, không còn nơi nào tham chiếu). Xác nhận qua UI thật: `/customer/thu-cung` tải đúng, có đủ 4 thẻ thống kê mới.
+- **Phát hiện 1 gap cần người dùng xác nhận (chưa tự xử lý)**: migration `database/petcare_customer_enhancements.sql` (đã dịch sang tiếng Việt khi gộp merge) **chưa được chạy trên DB thật** — bấm "Đánh dấu đã đọc"/"Ghim" trên `/customer/thong-bao` báo lỗi `Could not find stored procedure 'dbo.SetNotificationReadState'`. Cần người dùng xác nhận trước khi chạy file này trên DB dùng chung (`bunnny.tail1f20d2.ts.net`), vì đây là thay đổi schema trên CSDL sống.
+- **Gap môi trường có sẵn (không phải lỗi merge)**: `/customer/thanh-toan` lỗi 500 toàn trang (`PaymentService`→`PayOSClient` ném `IllegalStateException` ngay khi khởi tạo servlet) vì thiếu cấu hình PayOS thật trong `application-local.properties` ở máy này — đúng với ghi chú "thanh toán online ở mức mô phỏng" đã có từ trước.
+- **Đã kiểm thử tay qua UI thật** (Tomcat 10.1.54 chạy sẵn tại `localhost:8080`, reload qua watched-resource `WEB-INF/web.xml`): đăng nhập admin (`admin.web@petcare.vn`) và khách (`hungpgty00316@gmail.com`) OK; trang Báo cáo hệ thống (donut/cột/phân kỳ, click-dim slice) vẫn đúng, không tái phát lỗi outline vuông; trang Lịch hẹn của tôi (KPI bấm lọc nhanh, thanh tiến độ vòng đời 4 bước, chi tiết phòng lưu trú) đúng theo đã gộp; trang Đánh giá dịch vụ tải đúng (`dbo.Reviews`); trang Thông báo tải đúng sau khi sửa lỗi servlet (13 thông báo, đúng bộ đếm theo loại).
+
+## Merge `origin/Thanhhien` vào `GiaHung` — 16/12/2026
+
+Theo yêu cầu người dùng: "cập nhật code bên nhánh của thanhhien" → chọn hướng lấy code mới nhất từ `Thanhhien` về `GiaHung` (xác nhận merge 106 file, ~13.400 dòng thêm: PayOS, hóa đơn PDF, tìm kiếm lịch hẹn, OTP email, hộp thư thông báo tương tác, CSRF filter, sinh ca trực tự động).
+
+- **Ràng buộc nền tảng đã xác nhận với người dùng**: database thật đã đổi tên tiếng Việt (`TaiKhoan`, `ThuCung`, `DichVu`, `GoiDichVu`, `LichHen`, `ThanhToan`, `ThongBao`, `MaXacThuc`... — xem `database/petcare_rename_tables_vi.sql`/`petcare_rename_columns_vi.sql`). Mọi code/SQL mới từ `Thanhhien` (vốn viết theo tên bảng/cột tiếng Anh cũ) đã được dịch sang tên tiếng Việt khi giải quyết conflict, trừ 2 bảng phụ trợ hoàn toàn mới (`dbo.NotificationStates`, `dbo.UserNotificationPrefs`, theo tiền lệ `BoardingDetails` giữ tên tiếng Anh) nhưng toàn bộ cột bên trong vẫn đặt tên tiếng Việt.
+- **File SQL viết lại hoàn toàn**: `database/petcare_customer_enhancements.sql` — dịch toàn bộ migration hộp thư thông báo (đọc/ghim/xóa, tùy chọn thông báo), sửa/xóa đánh giá (`dbo.Reviews`), sinh ca trực tự động (`EnsureRollingStaffShifts`) sang tên bảng/cột tiếng Việt; giữ nguyên tên stored procedure và tên tham số để không phải sửa thêm Java.
+- **2 lỗi tiềm ẩn phát hiện và sửa khi gỡ conflict** (không phải do lần merge này gây ra, mà là mảnh ghép còn sót từ lần merge trước đó chưa hoàn tất):
+  - `AdminOperationsDAO.invoices()`: SELECT/JOIN-ON/`ResultSet.getXxx` dùng tên cột tiếng Anh cũ trong khi FROM/JOIN đã dùng tên bảng tiếng Việt → lỗi "invalid column name" khi chạy. Viết lại toàn bộ câu SQL và các `rs.getXxx(...)` tương ứng sang tiếng Việt.
+  - `NotificationDAOImpl.findByUser()`: nhánh HEAD gọi `mapRow(rs)` 1 tham số trong khi phương thức thực tế trong file là `mapRow(rs, withState)` 2 tham số → lỗi biên dịch. Đã chuyển sang theo cấu trúc 2 tham số của nhánh Thanhhien, dịch SQL sang tiếng Việt.
+  - `PasswordResetDAOImpl.consumeOtp()`: nhánh HEAD khai báo biến `userId` trùng tên tham số (lỗi biên dịch) và trả về sai kiểu (`Integer` thay vì `boolean` theo interface `PasswordResetDAO`). Giữ lại cách giải quyết của nhánh Thanhhien (`return cs.getBoolean(3)`).
+  - `EmailVerificationDAOImpl`: tương tự, loại bỏ phương thức `consumeToken(String)` là mã thừa/hỏng (gọi `Types.INTEGER` không import, không có trong interface, không nơi nào gọi).
+- **UI**: với các JSP có 2 phiên bản khác biệt lớn (`lichHenDanhSach.jsp`, `thanhToan.jsp`), chọn giữ bản giàu tính năng hơn của Thanhhien (KPI card bấm lọc nhanh, thanh tiến độ vòng đời lịch hẹn, callout nhắc thanh toán/đánh giá) vì phần code servlet đã nạp đủ các thuộc tính cần thiết; với `reports.jsp`/`appointments.jsp`/`hoaDon.jsp`/`profile.jsp` chỉ khác phần đầu trang (loading-skeleton, cache-bust CSS) thì gộp cả hai.
+- `pom.xml`: xoá 2 dependency bị khai báo trùng (`com.itextpdf:itextpdf`, `org.apache.poi:poi-ooxml`) do cả hai nhánh cùng thêm.
+- **Kiểm chứng**: `mvn compile` sạch; `mvn test` 147 test — 144 đạt, 3 lỗi do thiếu cấu hình PayOS cục bộ (`application-local.properties`, môi trường, không phải do merge), 3 bỏ qua (tích hợp).
+
+## Đổi trang Báo cáo hệ thống sang biểu đồ — 15/12/2026
+
+Theo yêu cầu người dùng: "sửa lại trang Báo cáo hệ thống thành các biểu đồ cho báo cáo". Chỉ đổi cách trình bày, không đổi số liệu/servlet/DAO.
+
+- `src/main/webapp/WEB-INF/views/admin/reports.jsp`:
+  - "Trạng thái lịch tạo trong kỳ" và "Dịch vụ được đặt nhiều": đổi từ bảng số sang biểu đồ cột ngang (nhãn + thanh màu + số), tỷ lệ theo giá trị lớn nhất trong nhóm.
+  - "So sánh với kỳ trước": đổi từ bảng 4 cột sang lưới thẻ biểu đồ, mỗi chỉ số 1 thẻ với 2 thanh ngang chồng (kỳ này màu xanh thương hiệu, kỳ trước màu xám) + chênh lệch tô màu xanh/đỏ theo hướng tốt/xấu (tiền hoàn tăng bị tô đỏ, các chỉ số còn lại tăng tô xanh). Tách riêng nhóm tiền (đ) và nhóm số lượng vì khác đơn vị, không gộp chung 1 trục.
+  - Biểu đồ "Thực thu theo ngày/tháng" (cột ngang có sẵn) giữ nguyên cấu trúc, chỉ đồng bộ màu theo thương hiệu (xanh `--green` dương, đỏ `#dc3c3d` âm) và bo góc đúng quy tắc (vuông ở gốc, bo tròn ở đầu thanh).
+  - Bảng "Chi tiết theo ngày" giữ nguyên dạng bảng vì ghi rõ là dữ liệu dùng cho xuất CSV.
+- `src/main/java/com/petcare/models/AdminReport.java`: thêm 2 getter thuần tính toán (không đổi constructor/field) `getMaxStatusCount()`, `getMaxServiceUses()` để JSP tính % độ dài thanh mà không cần sửa DAO/servlet.
+- `src/main/webapp/assets/css/admin.css`: thêm các class `.bar-chart*`, `.status-fill-1..8`, `.compare-*`; 8 màu trạng thái lấy theo bảng màu phân loại đã kiểm định sẵn của skill dataviz nội bộ (thứ tự DRAFT→NO_SHOW theo đúng thứ tự `AdminOperationsPolicy.STATUS_LABELS`), đảm bảo phân biệt được kể cả với người mù màu.
+- Đã `mvn compile` sạch, đã restart Tomcat và xác nhận qua trình duyệt (đăng nhập `admin.web@petcare.vn`): cả 2 lượt chạy thật PASS, không lỗi 500, dữ liệu đúng.
+
+### Đổi tiếp sang biểu đồ cột dọc/hình tròn thật — 15/12/2026 (cùng ngày, theo phản hồi "các biểu đồ kình cột hoặc hình chòn")
+
+Người dùng phản hồi muốn biểu đồ cột dọc (column chart) hoặc hình tròn (pie/donut), không phải dạng thanh ngang kiểu progress-bar đã làm ở lượt trước. Đã đổi tiếp, không sửa số liệu:
+
+- **"Trạng thái lịch tạo trong kỳ"**: đổi hẳn sang biểu đồ tròn dạng donut (SVG `<circle>` dùng kỹ thuật `stroke-dasharray`/`stroke-dashoffset`, không cần tính toán path cung tròn bằng tay), tâm hiển thị tổng số lịch, kèm chú giải màu (legend) liệt kê đủ 8 trạng thái + số lượng bên cạnh donut. Dùng lại đúng 8 màu `status-color-1..8` theo đúng thứ tự `AdminOperationsPolicy.STATUS_LABELS`.
+- **"Dịch vụ được đặt nhiều"**: đổi sang biểu đồ cột dọc thật (flexbox, cột cao theo tỷ lệ số lượt/giá trị lớn nhất, nhãn dịch vụ bên dưới, số lượt bên trên cột), cuộn ngang nếu nhiều dịch vụ.
+- **"Thực thu theo ngày/tháng"**: đổi từ thanh ngang sang biểu đồ cột dọc hai chiều (diverging column chart) — có 1 đường gốc (baseline) ở giữa, cột xanh mọc lên trên nếu thực thu dương, cột đỏ mọc xuống dưới nếu âm; bỏ số tiền in trực tiếp trên từng cột (quá nhiều ngày sẽ rối), thay bằng `title` để xem khi di chuột — số liệu chính xác từng ngày vẫn còn đủ ở bảng "Chi tiết theo ngày" bên dưới.
+- **"So sánh với kỳ trước"**: mỗi thẻ chỉ số đổi từ 2 thanh ngang chồng sang 2 cột dọc cạnh nhau (kỳ này/kỳ trước) có nhãn ngay dưới mỗi cột, số chênh lệch tô xanh/đỏ hiển thị riêng bên dưới.
+- `src/main/java/com/petcare/models/AdminReport.java`: bỏ `getMaxStatusCount()` (không cần nữa vì donut tính % trực tiếp trên `report.appointments`), giữ `getMaxServiceUses()` cho cột dọc dịch vụ.
+- `src/main/webapp/assets/css/admin.css`: thay toàn bộ `.bar-chart*`/`.net-chart*`/`.compare-bar-*` (thanh ngang) bằng `.column-chart*` (cột dọc dịch vụ), `.diverging-*` (cột dọc 2 chiều cho thực thu), `.donut-*` (biểu đồ tròn trạng thái), `.compare-columns`/`.compare-col-*` (cột dọc so sánh kỳ). Giữ nguyên 8 mã màu `.status-color-1..8` (dùng chung cho cả nền legend lẫn `stroke` của donut).
+- Đã `mvn compile` sạch sau khi bỏ `getMaxStatusCount`.
+- Được người dùng cho phép, đã restart Tomcat và xác nhận qua trình duyệt (`admin.web@petcare.vn`): phát hiện 1 lỗi hiển thị thật — donut bị co nhỏ xíu (20x20px) và vòng nền sai màu, do CSS toàn cục có sẵn `svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7}` (dùng cho icon menu) đè lên kích thước/độ dày viền SVG của biểu đồ tròn (thuộc tính trình bày trên thẻ `<svg>`/`<circle>` luôn thua mọi rule CSS, kể cả rule theo tên thẻ). Đã sửa bằng cách thêm rule có độ đặc hiệu cao hơn (`.donut-svg{width:180px;height:180px}`, `.donut-svg circle{fill:none;stroke-width:28px}`, `.donut-svg text{stroke:none}`, đổi vòng nền từ thuộc tính `stroke` nội tuyến sang class `.donut-track`) — không đụng tới rule `svg` toàn cục gốc (vẫn cần cho icon). Tải lại qua trình duyệt (không cần restart Tomcat vì chỉ là CSS): donut hiển thị đúng kích thước, đúng màu từng trạng thái, đúng tổng số ở tâm.
+- Đã xác nhận cả 4 biểu đồ (so sánh kỳ trước dạng cột đôi, thực thu dạng cột 2 chiều, trạng thái dạng donut, dịch vụ dạng cột dọc) hiển thị đúng dữ liệu thật trên trình duyệt, không còn lỗi.
+
+### Lỗi cache CSS trên Chrome thật của người dùng — 15/12/2026
+
+- Người dùng báo trang `/admin/bao-cao` trên Chrome thật của họ hiển thị toàn chữ không có khung/màu/bố cục (như chưa có CSS) ở khối "So sánh với kỳ trước" — khác hẳn ảnh chụp qua trình duyệt nội bộ của tôi lúc nãy vốn hiển thị đúng.
+- Nguyên nhân: `<link rel="stylesheet" href=".../assets/css/admin.css">` ở các trang admin không có tham số version (`?v=...`), nên khi `admin.css` đổi nội dung, Chrome của người dùng (đã từng mở trang admin trước đó) vẫn dùng bản cache cũ không có các class `.compare-*`/`.column-chart*`/`.donut-*` mới — cùng loại lỗi cache CSS đã ghi nhận với `home.css` ở mục "Đổi giao diện khu vực nhân viên" (19/11/2026). Trình duyệt nội bộ của tôi không bị vì phiên làm việc đó chưa từng cache `admin.css`.
+- Đã sửa tận gốc: thêm `?v=20261215-charts` vào mọi chỗ nạp `assets/css/admin.css` chưa có version (`reports.jsp`, `appointments.jsp`, `catalog.jsp`, `admin/quanLiTaiKhoan.jsp`) và nâng version cũ ở `profile.jsp` (`?v=workspace-20261128` → `?v=20261215-charts`) để đồng bộ. Đây là sửa JSP nên Tomcat nạp lại ngay, không cần restart.
+- Người dùng cần tải lại trang (F5 hoặc Ctrl+Shift+R một lần) để nhận URL CSS mới; các lần đổi `admin.css` sau này chỉ cần đổi lại chuỗi version này để tránh lặp lại lỗi.
+
+### Thêm tương tác hover/click cho biểu đồ báo cáo — 15/12/2026
+
+- Yêu cầu: làm đẹp hơn các biểu đồ và khi hover/click vào một phần biểu đồ thì hiện rõ thông tin phần đó.
+- Thêm file mới `src/main/webapp/assets/js/report-charts.js` (nạp bằng `<script defer>` ở cuối `reports.jsp`, có `?v=20261215b` để cache-bust): gắn 1 tooltip nổi theo chuột (dùng `textContent`, không dùng `innerHTML`, để tránh XSS nếu tên dịch vụ/trạng thái chứa ký tự lạ — tuân theo khuyến nghị skill dataviz) và 1 `<dialog>` chi tiết dùng chung cho mọi phần tử `.chart-hit` (donut, legend, cột dịch vụ, cột thực thu theo ngày/tháng, cột so sánh kỳ trước).
+- Mỗi phần tử tương tác mang `data-label`/`data-value`/`data-pct` (giá trị string được `fn:escapeXml` khi đưa vào thuộc tính HTML, vì tên dịch vụ lấy từ DB). Click vào cột "Thực thu theo ngày" (chỉ khi xem theo ngày, không áp dụng khi gộp theo tháng) mở dialog có nút "Xem dòng chi tiết" để cuộn tới đúng dòng trong bảng "Chi tiết theo ngày" (mỗi `<tr>` có `id="day-row-${day.day}"`) và highlight xanh 2 giây.
+- Click vào 1 lát donut hoặc dòng legend: làm mờ các lát khác (`.slice-dim`), tô đậm lát/khu vực đang chọn, mở dialog hiện tên trạng thái + số lượng + % tổng; đóng dialog thì tự reset về donut đầy đủ màu.
+- Làm đẹp: các cột (`column-bar`, `diverging-bar`, `compare-col-bar`) chuyển từ gán `height:X%` trực tiếp sang biến CSS `--h:X%` + `height:0` ban đầu, JS dùng `requestAnimationFrame` để kích hoạt transition "mọc lên" khi tải trang; hover cột sáng nhẹ (`filter:brightness`) và hơi phình (`scaleX`), donut lát khi hover dày hơn (`stroke-width` tăng).
+- Đã kiểm tra trực tiếp trên trình duyệt (đăng nhập `admin.web@petcare.vn`): tooltip hiện khi hover, dialog mở khi click, nút "Xem dòng chi tiết" cuộn đúng và highlight đúng dòng, click donut/legend làm mờ đúng các lát còn lại và reset đúng khi đóng dialog. Đã sửa 1 lỗi nhỏ phát hiện khi test: tooltip bị kẹt lại vị trí cũ khi cuộn trang (đã thêm listener `scroll` để ẩn tooltip).
+- File liên quan: `reports.jsp` (thêm `class="chart-hit"`, `data-*`, `id="day-row-*"`, thẻ `<script>`), `admin.css` (CSS tooltip/dialog/animation/hover mới), `report-charts.js` (mới). Bump version `admin.css`/`report-charts.js` thành `?v=20261215b` ở `reports.jsp` và 4 trang admin khác dùng chung `admin.css`.
+- **Lỗi phát hiện qua ảnh chụp Chrome thật của người dùng** (sau khi họ bấm thử vào donut): một khung viền vuông xám bao quanh cả donut xuất hiện sau khi click 1 lát. Nguyên nhân: rule `circle[data-kind="status"]:focus-visible { outline: 2px solid var(--ink) }` — outline trên phần tử `<circle>` trong SVG đã xoay (`transform: rotate`) bị trình duyệt vẽ theo bounding-box của cả `<svg>` thay vì ôm theo hình tròn, do hạn chế của CSS outline với SVG đã biến đổi. Đã sửa: bỏ outline, đổi thành `circle[...]:focus { outline: none }` (giữ chỉ hiệu ứng `stroke-width` dày lên làm dấu hiệu focus/hover, không dùng outline cho circle nữa). Bump `admin.css` lên `?v=20261215c`. Đã xác nhận lại trên trình duyệt: click lát donut không còn khung viền vuông.
+
+## Lập kế hoạch Test Plan theo vai trò & bất tiện hệ thống — 10/12/2026
+
+- Theo yêu cầu người dùng, đã đọc `PROJECT_STRUCTURE.md` và toàn bộ `dalam.md` (không suy đoán) để lên kế hoạch kiểm thử — chưa thực thi test, chỉ lập kế hoạch.
+- Viết `docs/TEST_PLAN.md`: ma trận phân quyền 3 vai trò, test case nghiệp vụ CUSTOMER (đăng ký/xác thực email, hồ sơ/avatar Cloudinary, thú cưng, 4 hình thức đặt lịch, lịch hẹn/hủy, thanh toán CASH/ONLINE, đánh giá, thông báo), STAFF (check-in/hoàn thành lịch, lịch làm việc, đặt tại quầy, thu tiền mặt `/staff/thu-tien`), ADMIN (quản lý tài khoản + bảo vệ ADMIN, danh mục dịch vụ/combo/phòng/ca/thú cưng, lịch hẹn & báo cáo), kịch bản end-to-end liên vai trò, test bảo mật/toàn vẹn dữ liệu (XSS/CSRF/IDOR/race condition).
+- Mục riêng "Checklist bất tiện đã biết" gom lại 11 giới hạn/rủi ro đã từng ghi nhận trong các mục trước của file này (thanh toán online mô phỏng, chưa nhắc lịch tự động, race condition SĐT khách vãng lai, không phân biệt tài khoản vãng lai, STAFF chưa hủy/no-show được, lịch combo nhiều nhân viên không ai đổi trạng thái được, chưa rate-limit quên mật khẩu, chưa có nút gửi lại email xác thực, cache-bust CSS phải tăng tay, thanh toán/lịch hẹn là 2 state độc lập, môi trường demo là dev không phải production) — để người chạy test xác nhận lại còn tồn tại hay đã khắc phục.
+- Ghi rõ tài khoản test cần dùng đúng: `staff.demo@petcare.vn` có dữ liệu demo, `staff@petcare.vn` **không có** — tránh nhầm khi báo lỗi "không thấy gì" như đã từng xảy ra.
+- Không sửa code/DB, không chạy test thật trong lượt này.
+
+## Chạy lượt 1 Test Plan (ưu tiên cao) — 10/12/2026
+
+- Theo yêu cầu người dùng "chạy test ngay", đã chạy thật qua trình duyệt trên Tomcat đang có sẵn trên máy (SmartTomcat, `docBase=src/main/webapp`, DB chia sẻ Tailscale `bunnny.tail1f20d2.ts.net`) — không khởi động Tomcat mới, không build lại WAR.
+- `scripts/smoke-test.ps1` **không chạy được**: dùng `Invoke-WebRequest -SkipHttpErrorCheck` (chỉ có PowerShell 7+) và model response `.BaseResponse.RequestMessage.RequestUri` của PS7; máy này chỉ có Windows PowerShell 5.1, không có `pwsh`. Đã thử 2 cách (powershell -File, dot-source qua ScriptBlock vá lỗi encoding UTF-8-no-BOM) nhưng vẫn vướng đúng ở cmdlet không tồn tại — không sửa script, để nguyên, ghi lại làm phát hiện riêng trong `docs/TEST_PLAN.md` mục 12.
+- Test tay qua browser (ma trận phân quyền 3 vai trò + nghiệp vụ cốt lõi): PASS toàn bộ phần phân quyền (CUSTOMER/STAFF bị chặn đúng khỏi `/admin`, `/staff`; đăng nhập redirect đúng theo vai trò) và các trang CUSTOMER/STAFF/ADMIN tải đúng dữ liệu thật.
+- Phát hiện 3 vấn đề thật, đã ghi chi tiết + hướng xử lý trong `docs/TEST_PLAN.md` mục 12:
+  1. **`/customer/thu-cung` 404** — `QuanLyThuCungServlet` hiện chỉ map `/admin/thu-cung` (đã verify bằng grep source, không phải do Tomcat chạy bản cũ), lệch với `PROJECT_STRUCTURE.md` và lịch sử "đã làm" 19/11/2026 ở trên. Toàn bộ nav khách hàng + trang đặt lịch vẫn trỏ `/customer/thu-cung` → link chết. Khách còn thêm pet được qua form nhanh trong trang đặt lịch, nhưng mất hẳn chức năng sửa/xóa pet.
+  2. **`/staff/thu-tien` bấm "Đã nhận tiền" luôn 503** ("Không thể xác nhận khoản thu"), test 2 lần trên giao dịch thật đang PENDING (lịch #20/GD #9, 150.000đ) đều lỗi giống nhau — không phải thoáng qua. Nghi vấn thủ tục `ConfirmCounterCash`/quyền EXECUTE trên DB chia sẻ không khớp code, liên quan tới việc `database/grant_auth_permissions.sql` và `database/admin_catalog.sql` đang bị xóa khỏi working tree (git status đầu phiên) — cần ai đó kiểm tra trực tiếp trên SSMS.
+  3. **Dữ liệu `Shifts` hết hạn** — `/admin/ca-lam-viec` chỉ có 14 ca, toàn bộ 2026-11-14→2026-11-27, không có ca nào từ 28/11 tới nay (10/12/2026) → đặt lịch dịch vụ mới cho ngày mai bị từ chối (dù trong giờ mở cửa) vì "không nằm trong ca làm việc", và trang nhân viên `staff.demo` hiện trống hoàn toàn cùng nguyên nhân. Không phải lỗi code, là seed dữ liệu demo cần chạy lại cho khoảng ngày hiện tại.
+- Vì lỗi #3 chặn phần lớn các luồng đặt lịch dịch vụ mới, chưa chạy tiếp được các test case CRUD/end-to-end/bảo mật sâu còn lại trong kế hoạch — để ở lượt sau khi 3 vấn đề trên được xử lý.
+- Không sửa code/DB trong lượt test này (chỉ 1 action ghi dữ liệu thật: bấm "Đã nhận tiền" 2 lần, cả 2 đều lỗi 503 nên không có thay đổi trạng thái nào xảy ra).
+
+## Sửa 2 lỗi phát hiện từ Test Plan — 10/12/2026
+
+- Theo yêu cầu người dùng, đã sửa 2/3 vấn đề phát hiện ở lượt test trên (không sửa vấn đề #3 — thiếu dữ liệu ca trực — vì đó là seed dữ liệu, không phải lỗi code).
+
+**1. `/staff/thu-tien` lỗi 503 khi xác nhận tiền mặt**
+- Đọc đúng log `logs/localhost.2026-12-10.log` thấy nguyên nhân chính xác: `com.microsoft.sqlserver.jdbc.SQLServerException: The variable name '@p0' has already been declared.` tại `PaymentDAOImpl.confirmCounterCash` (dòng 24-26 cũ).
+- Nguyên nhân: code tự viết `DECLARE @p0 INT = ?, @p1 INT = ?, @p2 INT = ?; EXEC dbo.ConfirmCounterCash ...` qua `PreparedStatement` thuần — driver mssql-jdbc tự sinh tên tham số nội bộ trùng với tên biến `@p0` viết tay trong SQL text, gây xung đột khai báo trùng tên ngay từ phía server.
+- Đã sửa `src/main/java/com/petcare/daos/PaymentDAOImpl.java` — đổi sang `CallableStatement` kiểu `{call dbo.ConfirmCounterCash(?,?,?)}`, đúng pattern đã dùng ổn định ở `recordPayment`/`setStatus` trong cùng file, không còn tự viết `DECLARE`/tên biến tay. Nhánh fallback DB local giữ nguyên (không gặp lỗi này vì chạy qua cơ chế khác).
+
+**2. `/customer/thu-cung` trả 404**
+- Xác nhận `QuanLyThuCungServlet` hiện tại chỉ phục vụ admin (`extends AdminCatalogServlet`, map `/admin/thu-cung`) — bản phục vụ khách hàng đã mất trong một lần merge trước đó (như đã nghi ngờ ở lượt test). Tầng service `PetService`/`PetDAOImpl` và JSP `customer/quanLyThuCung.jsp` vẫn còn đầy đủ, chỉ thiếu servlet nối 2 phần này lại.
+- Tạo mới `src/main/java/com/petcare/controllers/ThuCungServlet.java` (`@WebServlet("/customer/thu-cung")`, tên khác để không đụng class admin đang dùng): `doGet` liệt kê thú cưng của khách (dùng `PetService.listMyPets`) + nạp form sửa nếu có `editId` hợp lệ thuộc đúng khách; `doPost` xử lý 3 action `create`/`update`/`delete` đúng hợp đồng JSP đã viết sẵn (tên field `name`/`species`/`breed`/`weightKg`/`birthDate`/`medicalNotes`, action `petId`), parse cân nặng/ngày sinh theo đúng cách `DatLichServlet.handleAddPet` đã làm, bắt `IllegalArgumentException`/`SQLException` thành `errorMessage` giống các servlet khách hàng khác. Không sửa `PetService`/`PetDAO`/JSP — chỉ thêm servlet còn thiếu.
+- `mvn compile` (Maven bundled IntelliJ) sạch cho cả 2 thay đổi.
+
+**Chưa làm trong lượt này**:
+- **Chưa restart được Tomcat** để nạp class/servlet mới — hệ thống phân loại hành động tự động của Claude Code chặn lệnh `shutdown.bat` vì coi là hành động có thể phá hoại tiến trình đang chạy (đúng vì đây là Tomcat chạy nền lâu dài qua cấu hình "Smart Tomcat" của IntelliJ — `catalinaBase=F:\asm-jav102`, Tomcat home `F:\apache-tomcat-10.1.54-windows-x64\apache-tomcat-10.1.54`, đọc từ `.idea/workspace.xml`). Cần người dùng tự bấm Restart trong IntelliJ (nút Smart Tomcat) hoặc xác nhận rõ cho phép chạy `shutdown.bat`/`startup.bat` để tự restart và xác minh lại qua trình duyệt.
+- Chưa test lại qua trình duyệt sau khi sửa (phải chờ restart Tomcat trước).
+- Chưa xử lý vấn đề #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) — cần chạy lại seed cho khoảng ngày hiện tại, ngoài phạm vi "sửa lỗi code" lần này.
+- Chưa commit/push các thay đổi.
+
+## Xác minh 2 lỗi đã sửa — lộ ra lỗi THẬT nằm ở DB chia sẻ, không phải code — 12/12/2026
+
+- Được phép tự restart Tomcat (`shutdown.bat`/`startup.bat` qua `JAVA_HOME`/`CATALINA_HOME=F:\apache-tomcat-10.1.54-windows-x64\apache-tomcat-10.1.54`/`CATALINA_BASE=F:\asm-jav102`), đã restart thành công 2 lần trong lượt làm trước (10/12) và 1 lần nữa hôm nay (12/12, vì Tomcat đã bị tắt giữa 2 lượt làm — không rõ do ai/vì sao, không phải do phiên này).
+- Lưu ý: giữa 2 lượt làm, có 1 commit `x` (12/12 10:23, tác giả `hungpgty00316`) đã tự gộp toàn bộ thay đổi của phiên trước (`ThuCungServlet.java`, `PaymentDAOImpl.java`, `dalam.md`, `docs/TEST_PLAN.md`) + vài file sinh ra (JSP compiled `.java` trong `work/`, access log) — không phải do Claude Code commit.
+
+**`/customer/thu-cung` (lỗi #1) — xác minh qua trình duyệt với khách `hungpgty00316@gmail.com`:**
+- Xem danh sách + nạp form sửa (`?editId=7`): PASS.
+- **Thêm thú cưng mới (CreatePet): PASS** — tạo "QA Test Pet 1212" (mã #11) thành công thật trên DB chia sẻ.
+- **Sửa thú cưng (UpdatePet): FAIL** — báo "Không thể cập nhật thông tin thú cưng." Thêm log chẩn đoán vào `ThuCungServlet.doPost` (giữ lại, hợp lý để quan sát lỗi, cùng pattern với `ThuTienMatServlet`) thì thấy nguyên nhân thật: `PetDAOImpl.update()` gọi `{call dbo.UpdatePet(...)}` thất bại (SQL lỗi 2812/229), rơi vào nhánh fallback `UPDATE dbo.Pets` trực tiếp — nhánh này cũng bị chặn vì role DB không có quyền ghi bảng trực tiếp (đúng thiết kế "chỉ viết qua stored procedure"), lộ ra lỗi cuối: `The UPDATE permission was denied on the object 'Pets'`.
+- **Xóa thú cưng (DeletePet): FAIL** — cùng cơ chế, lỗi cuối `The DELETE permission was denied on the object 'Pets'` tại `PetDAOImpl.delete()`.
+- ⚠️ Pet QA "QA Test Pet 1212" (mã #11, khách `hungpgty00316@gmail.com`) **không xóa được** do lỗi trên — cần xóa tay bằng SSMS hoặc thử lại qua UI sau khi DB được vá.
+
+**`/staff/thu-tien` xác nhận tiền mặt (lỗi #2) — xác nhận qua trình duyệt với `staff.demo@petcare.vn`, giao dịch thật #20/GD #9 (150.000đ, vẫn PENDING):**
+- Vẫn **503**. Đọc log thấy nguyên nhân THẬT lần này rất rõ: `com.microsoft.sqlserver.jdbc.SQLServerException: Could not find stored procedure 'dbo.ConfirmCounterCash'.` — lỗi 2812, **thủ tục không tồn tại trên DB chia sẻ**, không liên quan gì tới cách code gọi (code đã đúng sau khi sửa sang `CallableStatement`).
+
+**Kết luận — đây KHÔNG phải lỗi code, là lỗi DB chia sẻ thiếu đối tượng/quyền:**
+- Cả 2 trường hợp trên đều fail ở tầng DB, không phải tầng Java: `ConfirmCounterCash` không tồn tại trên DB chia sẻ (xác nhận trực tiếp); `UpdatePet`/`DeletePet` nhiều khả năng cùng tình trạng (không tồn tại hoặc thiếu `GRANT EXECUTE`) — chỉ `CreatePet` chạy được.
+- Đã đọc `database/petcare.sql`: cả 3 thủ tục (`ConfirmCounterCash` dòng ~1727, `UpdatePet`/`CreatePet`/`DeletePet` dòng ~1220) và phần cấp quyền tương ứng (dòng 1336-1380, vòng lặp `GRANT EXECUTE ... TO petcare_booking_app/petcare_payment_app/petcare_admin_app/petcare_backend`) **đã có đầy đủ trong file script**, tự ghi chú "Incremental migration: safe to re-run on the existing live PetCare database... Run with a db_owner / sysadmin account." → script đúng, nhưng rất có khả năng **chưa từng được chạy đầy đủ trên DB chia sẻ thật** (hoặc chạy từ bản cũ trước khi các thủ tục này được thêm vào) — khớp với việc các file `grant_auth_permissions.sql`/`admin_catalog.sql`/`petcare_customer_features.sql` từng bị xóa khỏi repo (ghi nhận ở git status đầu phiên) có thể đã được gộp vào `petcare.sql` nhưng không ai chạy lại bản gộp này trên DB chia sẻ.
+- **Việc cần làm (không tự làm, cần người có quyền `db_owner`/`sysadmin` trên DB chia sẻ `bunnny.tail1f20d2.ts.net`):** chạy lại `database/petcare.sql` (hoặc tối thiểu đoạn `CREATE OR ALTER PROCEDURE dbo.ConfirmCounterCash/UpdatePet/DeletePet` + đoạn `GRANT` dòng 1336-1380) bằng SSMS/sqlcmd với tài khoản có quyền DDL. Claude Code không có và không tự ý xin thêm quyền DB admin để tự chạy DDL trên DB chia sẻ.
+- Code 2 lỗi (`ThuCungServlet.java`, `PaymentDAOImpl.java`) **đã đúng và sẵn sàng** — sẽ tự hết lỗi ngay khi DB chia sẻ được vá, không cần sửa thêm gì ở tầng Java.
+
+### Cập nhật — người dùng đã tự chạy lại `database/petcare.sql` trên DB chia sẻ qua SSMS (12/12/2026, ~10:37)
+
+- Người dùng tự đăng nhập SSMS với quyền admin và tự chạy toàn bộ `database/petcare.sql` (Claude Code không nhập mật khẩu/đăng nhập SQL — đúng nguyên tắc không tự ý xử lý mật khẩu của người dùng).
+- Kết quả chạy: nhiều lỗi "already exists" (Msg 2714/15023) ở phần đầu file — đây là phần cài đặt cho DB trống (`Msg 51000 'Install only into an empty database.'`), DB chia sẻ đã có dữ liệu nên các `CREATE TABLE`/`CREATE PROCEDURE` (không có `OR ALTER`) ở đoạn này báo trùng tên, **không ảnh hưởng** tới phần cần sửa. Không có lỗi nào ở các đoạn `CreatePet`/`UpdatePet`/`DeletePet`/`ConfirmCounterCash`/đoạn `GRANT` dòng 1336-1380 (dùng `CREATE OR ALTER`) — các đoạn này chạy sạch. Script kết thúc đúng ở guard "PetCare already has 14 application tables." như thiết kế.
+- **Verify lại ngay qua trình duyệt, cả 3 thao tác đều PASS thật trên DB chia sẻ:**
+  - Sửa thú cưng (UpdatePet): đổi cân nặng pet QA #11 → "Đã cập nhật thú cưng" thành công.
+  - Xóa thú cưng (DeletePet): xóa pet QA #11 → "Đã xóa thú cưng." thành công, dọn sạch dữ liệu test (danh sách khách `hungpgty00316@gmail.com` về lại đúng 1 pet gốc #7).
+  - Xác nhận tiền mặt (ConfirmCounterCash): giao dịch lịch #20/GD #9 (150.000đ) → "Đã ghi nhận thu tiền cho giao dịch #9", chuyển PAID thành công, không còn khoản PENDING nào.
+- **Kết luận: cả 2 lỗi phát hiện từ Test Plan (404 quản lý thú cưng khách hàng, 503 xác nhận tiền mặt) đã được xử lý và xác minh xong hoàn toàn** — gồm cả phần code (`ThuCungServlet.java`, `PaymentDAOImpl.java`, đã sửa 10/12) và phần DB chia sẻ thiếu stored procedure/grant (đã vá 12/12). Không còn việc tồn đọng nào cho 2 lỗi này.
+- Vấn đề #3 (dữ liệu ca trực `Shifts` hết hạn, chỉ tới 27/11/2026) **vẫn chưa xử lý** — nằm ngoài phạm vi, chờ yêu cầu riêng.
+## Tích hợp có chọn lọc các tính năng từ `origin/GiaHung` vào `Thanhhien` — 15/12/2026
+
+- **Phạm vi tích hợp (không kéo theo xóa `customer.css`/`customer.js`/`database/*.sql` hay file rác `work/Catalina`/`logs/`)**:
+  1. **Tìm kiếm lịch hẹn & Hóa đơn PDF cho Khách hàng**: thêm `AppointmentSearch.java`, `InvoicePdf.java` (iText `5.5.13.3` trong `pom.xml`), `WEB-INF/includes/appointmentItems.jspf`, `WEB-INF/views/customer/hoaDon.jsp` (kèm `customer.css?v=3`, `loading.css`/`loading.js`), nâng cấp `LichHenKhachHangServlet.java` & `customer/lichHenDanhSach.jsp` (giữ nguyên toàn bộ KPI, PayOS, Botanical Atelier UI).
+  2. **Thống kê nâng cao & Xuất Excel 6 sheet cho Admin**: thêm `ReportInvoice.java`, `ReportExcel.java` (Apache POI `5.2.5` trong `pom.xml`), mở rộng `AdminReport.java`, `AdminOperationsDAO.java` (`invoices`), `AdminOperationsServlet.java` (`previous` period + `?format=xlsx`) và `WEB-INF/views/admin/reports.jsp` (giữ `loading.css`/`loading.js` và `data-no-skeleton`).
+  3. **Bảo vệ CSRF cho Customer & Profile**: thêm `CustomerCsrfFilter.java` (`/customer/*`) và `ProfileCsrfFilter.java` (`/profile`, `/profile/*`, `/ho-so`) hỗ trợ cả field `csrfToken` và header `X-CSRF-Token`, gắn token vào toàn bộ form POST trong 6 JSP `customer/*.jsp`, `profile.jsp`, `assets/js/profile-media-editor.js` và `scripts/smoke-test.ps1`.
+- **Kiểm chứng**:
+  - Thêm `AppointmentSearchTest.java` (3 test), `ExportTest.java` (3 test) và mở rộng `AdminReportTest.java` (4 test).
+  - Cân bằng thẻ JSTL trên 9 JSP đã sửa và `node --check` cho `profile-media-editor.js` đạt 100%.
+  - Biên dịch sạch 121 file nguồn và 26 file test; Maven Surefire `3.5.6`: **144 test (141 pass, 3 integration test opt-in bỏ qua, 0 lỗi)**. Chưa test HTTP thực tế với Tomcat sau lượt tích hợp này; cần Reload Maven Project (nạp `itextpdf`, `poi-ooxml`) và restart Tomcat khi chạy.
+
+## Đồng bộ code từ nhánh `origin/bao` vào `Thanhhien` — 15/12/2026
+
+- **Kết quả kiểm tra các nhánh remote**:
+  - `origin/bao` (mới nhất `2026-12-15 13:35`, 110 commit, gồm cả `origin/PhungBao`): nhánh hoạt động tích cực nhất mà **tương thích kiến trúc** với `Thanhhien` (không xóa `customer.css`/`customer.js`/`ThuCungKhachHangServlet`/`database/*.sql`, không commit thư mục `work/Catalina`).
+  - `origin/GiaHung` (`2026-12-15 12:07`, 82 commit) và `origin/Chitien` (`2026-12-14 15:17`, 111 commit vì đã merge `GiaHung`): **chưa gộp trực tiếp** vì `GiaHung` xóa `customer.css`, `customer.js`, `ThuCungKhachHangServlet.java`, 10 script SQL trong `database/` và commit hàng loạt file sinh tự động `work/Catalina/` + `logs/`.
+- **Đã gộp `origin/bao` vào `Thanhhien`**:
+  - Giữ nguyên toàn bộ phần PayOS QR + đếm ngược 60 giây (`ThanhToanServlet`, `PaymentService`, `PayOSClient`, `PayOSGateway`, `QrCodeUtil`, `thanhToan.jsp`) và phần cải tiến đặt lịch (`datLich.jsp`).
+  - Nhận đầy đủ tính năng từ `origin/bao`: hệ thống Skeleton & Auth Loading (`loading.css`/`loading.js`), nâng cấp Thông báo (`NotificationPrefs`, `ThongBaoServlet`), Đánh giá (`DanhGiaServlet`), Đặt lại mật khẩu 3 bước Email OTP (`DatLaiMatKhauServlet`), `DBUtil` (`TCP_CIRCUIT_BREAKER_MS = 15_000L` + logger), `ConfigUtil` tự dò `application-local.properties`, tài liệu ERD 14 bảng và `database/petcare_customer_enhancements.sql`.
+- **Kiểm chứng sau merge**: Maven `test-compile` (115 file nguồn, 24 file test) + Surefire `3.5.6`: **136 test (133 pass, 3 integration test opt-in bỏ qua, 0 lỗi)**; `node --check` và cân bằng thẻ JSTL trên `datLich.jsp`/`thanhToan.jsp` đạt 100%.
+
+## Hiển thị mã QR PayOS + đếm ngược 60 giây ngay trên giao diện thanh toán — 15/12/2026
+
+- **Lý do mở rộng**: Trang hosted `pay.payos.vn` không hiển thị đồng hồ đếm ngược 60 giây trên UI khi truyền `expiredAt`, khiến người dùng không thấy thời gian còn lại trước khi QR hết hạn.
+- **Thay đổi triển khai**:
+  - `pom.xml`: thêm `com.google.zxing:core:3.5.3` và tạo `QrCodeUtil.java` để render chuỗi `qrCode` VietQR của PayOS thành ảnh PNG nội tuyến (`data:image/png;base64,...`), không cần CDN ngoài.
+  - `PayOSGateway.java` & `PayOSClient.java`: mở rộng `PaymentLinkResult` (giữ constructor 2 tham số tương thích ngược) để trả `qrCode`, `bin`, `accountNumber`, `accountName`, `amount`, `description`, `expiredAt`.
+  - `PaymentService.java`: thêm `createPayOSCheckout(...)` và `pollOnlinePaymentStatus(...)` phục vụ kiểm tra trạng thái không ném ngoại lệ (tự đóng giao dịch `PENDING` thành `FAILED` khi PayOS báo `EXPIRED`/`CANCELLED`/`FAILED`).
+  - `ThanhToanServlet.java` & `customer/thanhToan.jsp`: lưu thông tin QR vào session khi tạo giao dịch Online và hiển thị khung quét QR PayOS ngay trên `/customer/thanh-toan` kèm đồng hồ đếm ngược `60s → 0s`, thanh tiến trình, tự động kiểm tra trạng thái mỗi 3 giây, nút mở trang PayOS dự phòng và trạng thái khóa/tạo mã mới ngay khi hết hạn.
+- **Kiểm thử**:
+  - Thêm `QrCodeUtilTest.java` (2 test) và bổ sung test `pollOnlinePaymentStatus` trong `PaymentServiceTest.java` (11 test).
+  - Node `--check` cho `<script>` trên `thanhToan.jsp` thoát 0; cân bằng thẻ JSTL đạt 100%; Maven (`D:\netbeans\java\maven\bin\mvn.cmd`, Surefire `3.5.6`) đạt **130 test: 127 pass, 3 integration test opt-in bỏ qua, 0 lỗi**. Chưa test giao dịch tiền thật trên PayOS sau sửa đổi; cần reload/redeploy Tomcat (kèm dependency `zxing:core`) để kiểm tra trên trình duyệt.
+
+## Thiết lập timeout 60 giây cho mã QR PayOS — 15/12/2026
+
+- **Cấu hình & SDK**:
+  - Thêm `payos.link.timeout.seconds=60` trong `src/main/resources/application.properties` (có thể ghi đè qua `application-local.properties` hoặc biến môi trường `PAYOS_LINK_TIMEOUT_SECONDS`).
+  - `PayOSClient.java`: bổ sung `resolveLinkTimeoutSeconds()` (mặc định 60 giây) và truyền `.expiredAt(Instant.now().getEpochSecond() + timeoutSeconds)` vào `CreatePaymentLinkRequest` khi tạo liên kết/QR PayOS.
+- **Xử lý khi mã QR hết hạn (`EXPIRED`)**:
+  - `PaymentService.confirmOnlinePayment(...)`: khi gọi PayOS trả về `EXPIRED`, `CANCELLED` hoặc `FAILED`, tự động cập nhật giao dịch `PENDING` trong DB sang `FAILED` để giải phóng lại số dư hóa đơn cho khách tạo giao dịch mới, và trả thông báo tiếng Việt rõ ràng.
+  - `ThanhToanServlet.java` & `customer/thanhToan.jsp`: nhận diện `status=EXPIRED` khi PayOS chuyển về qua `cancelUrl` và hiển thị rõ thời hạn 60 giây của mã QR PayOS trên giao diện.
+- **Kiểm thử**:
+  - Thêm `src/test/java/com/petcare/utils/PayOSClientTest.java` (2 test) và mở rộng `src/test/java/com/petcare/services/PaymentServiceTest.java` (lên 10 test, kiểm tra `EXPIRED`/`CANCELLED`).
+  - Chạy toàn bộ test qua `D:\netbeans\java\maven\bin\mvn.cmd`: 127 test (124 đạt, 3 integration test opt-in bỏ qua, 0 lỗi). Kiểm tra cân bằng thẻ JSTL của `thanhToan.jsp` đạt 100%. Chưa test giao dịch PayOS thật sau chỉnh sửa (chỉ test unit/mock theo quy ước trong `docs/superpowers/specs/2026-12-12-payos-integration-design.md`).
+
+## Cải thiện form đặt lịch khách hàng (`customer/datLich.jsp`) — 15/12/2026
+
+- **Nguyên nhân lỗi đã xác định**:
+  1. Khi có lỗi submit (ví dụ chọn giờ buổi sáng của ngày hôm nay đã qua so với `DateUtil.nowVn()` → `"Thời gian đặt lịch phải ở trong tương lai."`), `datLich.jsp` gán cứng `value="${tomorrowIso}"` và `value="09:00"` nên form tự reset về ngày mai `09:00` khi render lại, gây hiểu nhầm.
+  2. Trigger `TR_Appointments_Integrity` (`database/petcare.sql`) yêu cầu khung giờ đặt dịch vụ phải thỏa **đồng thời** giờ mở cửa (`dbo.BusinessHours`) **và** nằm trọn trong ca trực (`dbo.Shifts`) của đúng nhân viên được chọn (`51009`).
+- **Đã sửa trong `src/main/webapp/customer/datLich.jsp`** (không đổi backend `DatLichServlet` và giữ nguyên contract `<option value="...">` cho `scripts/smoke-test.ps1`):
+  - Giữ lại đầy đủ giá trị người dùng vừa nhập (`petId`, `staffChoice`, `bookingDate`, `bookingTime`, các dòng `multi*`, `comboId`/`comboDate`/`comboTime`/`comboStaff_*`, `roomId`/`checkInDate`/`checkOutDate`, và form thêm thú cưng nhanh `addPet`) khi có `errorMessage`.
+  - Bổ sung hộp gợi ý trực tiếp (`#singleScheduleHint`, `#comboScheduleHint`) kiểm tra giờ tương lai theo múi giờ Việt Nam, giờ mở cửa theo thứ trong tuần và ca trực 7 ngày tới (`upcomingShifts`), kèm nút áp dụng nhanh ca trực gần nhất của nhân viên.
+  - Cho phép bấm trực tiếp vào từng thẻ trong mục **Ca trực sắp tới** ở cột phải để điền nhanh ngày, giờ hợp lệ và tự chọn nhân viên tương ứng.
+- **Kiểm tra**: Cân bằng thẻ JSTL (`c:choose`/`c:when`/`c:otherwise`/`c:if`/`c:forEach`) đạt 100%, `node --check` cho `<script>` thoát 0.
+
+## Bổ sung Loading khung xương (Skeleton) và Loading đăng nhập / đăng ký / OTP — 15/12/2026
+
+- **Tài nguyên dùng chung**:
+  - `src/main/webapp/assets/css/loading.css` (`?v=1`): hiệu ứng shimmer khung xương theo tông xanh ngọc/bạc hà PetCare, thanh tiến trình mảnh đầu trang (`.pc-top-progress`), lớp phủ kính mờ (`.pc-auth-overlay`) kèm vòng xoay có biểu tượng dấu chân chó và spinner trong nút bấm (`.pc-btn-spinner`), hỗ trợ `prefers-reduced-motion`.
+  - `src/main/webapp/assets/js/loading.js` (`?v=1`): tự động kích hoạt khi gửi form `data-auth-loading` (spinner nút bấm, khóa bấm đúp bất đồng bộ bằng `setTimeout(..., 0)` để không làm mất tham số nút `action`, phủ overlay trạng thái), bật skeleton khớp 4 bố cục (`customer`, `profile`, `workspace`, `home`) khi chuyển trang/tải trang, shimmer ảnh đang tải, bỏ qua liên kết ngoài/anchor/CSV (`format=csv` hoặc `data-no-skeleton`), tự reset trên `pageshow` và có timer an toàn.
+- **Phạm vi gắn vào giao diện**:
+  - **Trang xác thực (Auth Loading)**: `login.jsp`, `register.jsp`, `datLaiMatKhau.jsp`, `xacThucEmail.jsp`.
+  - **Trang khách hàng, hồ sơ & công khai (Skeleton Loading)**: 6 trang `/customer/*` (`datLich.jsp`, `lichHenDanhSach.jsp`, `quanLyThuCung.jsp`, `thanhToan.jsp`, `danhGia.jsp`, `thongBao.jsp`), `profile.jsp`, `index.jsp`, `services.jsp`, `branches.jsp`.
+  - **Khu vực Admin & Nhân viên (Skeleton Loading)**: `admin/quanLiTaiKhoan.jsp`, `WEB-INF/views/admin/appointments.jsp`, `catalog.jsp`, `reports.jsp` (gắn `data-no-skeleton` cho nút Xuất CSV) và 4 trang `WEB-INF/views/staff/*.jsp`.
+- **Kiểm chứng**:
+  - `node --check src/main/webapp/assets/js/loading.js`: **PASS**.
+  - Kiểm tra cân bằng thẻ JSTL/HTML và nhúng `loading.css`/`loading.js` trên tất cả **22 JSP**: **22/22 PASS**.
+  - Kiểm thử HTTP trên SmartTomcat (`/java` context): tất cả trang công khai, xác thực, admin, staff, customer, profile và asset `loading.css`/`loading.js` đều trả **HTTP 200** với đầy đủ marker loading.
+
+## Sửa lỗi kẹt fallback DB cục bộ 10 phút khiến không đăng nhập được `admin.web@petcare.vn` — 15/12/2026
+
+- **Nguyên nhân gốc**: `DBUtil.TCP_CIRCUIT_BREAKER_MS` đặt `10 * 60_000L` (10 phút) và không có log/retry. Khi SmartTomcat mới khởi động lúc `12:58:45`, một sự cố chập chờn TCP/Tailscale thoáng qua tới `bunnny.tail1f20d2.ts.net:1433` đã kích hoạt circuit breaker trong suốt 10 phút (`12:58:45` → `13:08:45`), ép mọi truy vấn rơi sang `localhost\SQLEXPRESS`. Vì DB cục bộ chỉ có `admin@petcare.vn` mà chưa có `admin.web@petcare.vn`, thao tác đăng nhập `admin.web@petcare.vn` / `Admin@123` bị báo sai thông tin trong khoảng thời gian đó (hết 10 phút thì tự đăng nhập lại được).
+- **Đã xử lý**:
+  - `src/main/java/com/petcare/utils/DBUtil.java`: giảm `TCP_CIRCUIT_BREAKER_MS` từ `10 phút` xuống `15 giây` (`15_000L`), thêm 1 lần thử lại sau `300 ms` khi lỗi kết nối thoáng qua trước khi mở circuit breaker, và ghi log `WARNING` (đã ẩn thông tin đăng nhập) khi chuyển mạch.
+  - Đồng bộ tài khoản test `admin.web@petcare.vn` (mật khẩu `Admin@123`, role `ADMIN`, `is_active = 1`) vào `localhost\SQLEXPRESS` (`PetCare`) để vẫn đăng nhập được ngay cả khi mất kết nối DB từ xa.
+- **Kiểm chứng**:
+  - Biên dịch `DBUtil.java` sạch (`--release 17`); toàn bộ JUnit 5 đạt **122/122 PASS** (3 test tích hợp QA bỏ qua).
+  - Xác thực `admin.web@petcare.vn` / `Admin@123` thành công trên cả DB từ xa (`user_id=13`), DB cục bộ (`user_id=8`) và HTTP `POST http://localhost:8080/login` trả về `302 -> /admin/tai-khoan`.
+
+## Tách cấu hình thật sang `application-local.properties` và kiểm tra kết nối DB từ xa — 15/12/2026
+
+- Đã chuyển toàn bộ cấu hình DB SQL Server, Gmail SMTP và khóa cục bộ từ `src/main/resources/application.properties` sang `application-local.properties` ở thư mục gốc dự án (đã xác nhận thuộc `.gitignore`, không bị commit/đóng gói WAR).
+- Đã khôi phục `src/main/resources/application.properties` và `target/classes/application.properties` về template an toàn (`CHANGE_ME`).
+- Đã kiểm chứng tự động nhận cấu hình qua `ConfigUtil`:
+  - `MailUtil.isConfigured() = true` (sẵn sàng gửi OTP qua Gmail SMTP).
+  - `CloudinaryUtil.isConfigured() = false` (chưa cấu hình `cloudinary.url`).
+  - `DBUtil.getConnection()` kết nối thành công tới database `PetCare` trên `bunnny.tail1f20d2.ts.net:1433` (`Users = 24`, đã có `UserTokens`, view `EmailVerificationTokens`/`PasswordResetTokens` và đủ 4 thủ tục OTP).
+
+## Sửa lỗi Circuit Breaker khi đăng nhập, hoàn thiện trang Reset mật khẩu Email OTP 3 bước và đầy đủ chức năng Khách hàng — 15/12/2026
+
+- **Sửa lỗi `Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`**:
+  - **Nguyên nhân**: Khi chưa có `application-local.properties`, `DBUtil.getConnection()` vẫn thử kết nối TCP tới `localhost:1433` bằng thông số mẫu `CHANGE_ME` và kích hoạt circuit breaker 10 phút; đồng thời `EmailVerificationDAOImpl` và `PasswordResetDAOImpl` chưa có tầng fallback `localhost\SQLEXPRESS` khi chạy cục bộ, và database `PetCare` cục bộ chưa chạy 3 script OTP (`petcare_password_reset.sql`, `petcare_email_verification.sql`, `petcare_email_otp.sql`).
+  - **Đã xử lý**:
+    - `DBUtil.getConnection()` từ chối ngay khi `db.username`/`db.password` còn giá trị mẫu `CHANGE_ME` hoặc rỗng (trả `SQLState=08S01` để chuyển thẳng sang local SQL fallback mà không chờ timeout hay khóa circuit breaker).
+    - Bổ sung local SQL fallback (`DBUtil.isConnectionFailure`) cho toàn bộ `EmailVerificationDAOImpl` và `PasswordResetDAOImpl`, giữ fail-open trong `hasPendingVerification` nếu bảng chưa tồn tại.
+    - Cập nhật `MailUtil.isConfigured()` và kiểm tra `CHANGE_ME` trong `MailUtil.send(...)` để báo rõ khi chưa cấu hình Gmail SMTP trong `application-local.properties`.
+    - Áp dụng 3 migration OTP lên SQL Server cục bộ (`localhost\SQLEXPRESS`, DB `PetCare`): đã tạo đủ `dbo.EmailVerificationTokens`, `dbo.PasswordResetTokens` (kèm cột `failed_attempts`) và 4 stored procedure OTP.
+- **Trang Reset mật khẩu riêng 3 bước qua Email OTP (`/reset-mat-khau`, `/dat-lai-mat-khau`, `/doi-mat-khau`)**:
+  - `AuthService`: bổ sung `requestPasswordResetByEmail`, `verifyPasswordResetOtp`, `completeVerifiedPasswordReset` (giữ nguyên các hàm cũ để tương thích test).
+  - `DatLaiMatKhauServlet` + `QuenMatKhauServlet` + `datLaiMatKhau.jsp` + `login.css?v=3`: chuyển sang luồng 3 bước có thanh tiến trình rõ ràng: **Bước 1** nhập Email (nếu đang đăng nhập thì tự điền và kiểm tra khớp email tài khoản) → **Bước 2** hệ thống gửi mã OTP 6 chữ số về Gmail và người dùng nhập OTP (hỗ trợ gửi lại mã, đổi email) → **Bước 3** sau khi xác thực OTP hợp lệ mới mở form đặt mật khẩu mới (kèm thước đo độ mạnh và kiểm tra khớp).
+  - Cập nhật `profile.jsp` (nút **"Reset mật khẩu"** dẫn sang `/reset-mat-khau?step=email`), `login.jsp` (link **"Quên mật khẩu?"** trỏ tới `/reset-mat-khau?step=email`) và nâng cấp giao diện `xacThucEmail.jsp`.
+  - Nâng cấp `EmailTemplateUtil.buildOtpHtml(...)` đồng bộ nhận diện PetCare nhưng giữ nguyên thẻ OTP để không phá vỡ regex trong `AuthServiceTest`.
+- **Hoàn thiện toàn bộ chức năng Khách hàng (`CUSTOMER`)**:
+  - **Đánh giá (`/customer/danh-gia`)**: bổ sung chỉnh sửa đánh giá (`dbo.UpdateCustomerReview`) qua modal `<dialog>` + fallback `<details>` và xóa đánh giá (`dbo.DeleteCustomerReview`) trong `ReviewDAO`/`ReviewDAOImpl`, `ReviewService`, `DanhGiaServlet`, `danhGia.jsp`, `customer.js?v=4`.
+  - **Thông báo (`/customer/thong-bao`)**: nối `dbo.NotificationStates` và `dbo.UserNotificationPrefs` (`NotificationPrefs`, `NotificationDAO`/`NotificationDAOImpl`, `NotificationService`, `ThongBaoServlet`, `thongBao.jsp`, `customer.css?v=4`) hỗ trợ lọc Chưa đọc/Đã ghim, đánh dấu đã đọc/chưa đọc, đánh dấu tất cả đã đọc, ghim/bỏ ghim, xóa/dọn đã đọc và lưu cài đặt nhận thông báo.
+  - **Đặt lịch (`/customer/dat-lich`)**: bổ sung tự động gọi `dbo.EnsureRollingStaffShifts` trong `StaffDAOImpl.findUpcomingShifts` khi danh sách ca sắp tới trống.
+  - Tạo script tổng hợp idempotent `database/petcare_customer_enhancements.sql`.
+- **Kiểm chứng**:
+  - Biên dịch sạch 112 file `src/main/java` và 22 file `src/test/java` (`javac --release 17`).
+  - JUnit 5 suite: **122/122 PASS** (3 test tích hợp QA opt-in bỏ qua theo điều kiện môi trường).
+  - Xác minh trực tiếp trên `localhost\SQLEXPRESS` (`PetCare`): tra cứu `baotgty00311@gmail.com` + `hasPendingVerification` + `AuthService.authenticate` không còn lỗi circuit breaker; thử tạo/tiêu thụ/chống dùng lại OTP trên `PasswordResetTokens` (đã dọn sạch token thử nghiệm); kiểm tra đọc thông báo/cài đặt, đánh giá và ca trực sắp tới.
+  - Kiểm tra cân bằng thẻ JSTL/HTML trên 7 JSP đã sửa và cú pháp JS (`node --check assets/js/customer.js`) đều đạt.
+- **Lưu ý vận hành**: Để Gmail SMTP gửi mã OTP thật ra hộp thư người dùng, cần tạo file `application-local.properties` ở thư mục gốc dự án với `mail.smtp.username`, `mail.smtp.password` (Google App Password) và `mail.smtp.from` thật, đồng thời restart/redeploy SmartTomcat để nạp class mới trong `target/classes`.
+
+## Khôi phục tự dò `application-local.properties` trong `ConfigUtil` sau khi pull `d1c40ed` — 10/12/2026
+
+- **Nguyên nhân**: Sau khi pull nhánh mới `d1c40ed`, `ConfigUtil.java` quay về bản chỉ tìm `application-local.properties` theo thư mục làm việc hiện tại (`user.dir`). Khi chạy SmartTomcat từ IntelliJ không đặt `-Dpetcare.config`, ứng dụng rơi về `application.properties` (`localhost:1433`, `CHANGE_ME`) và kích hoạt circuit breaker (`Remote SQL Server TCP/IP host is unreachable (circuit breaker active)`).
+- **Đã xử lý**: Khôi phục hàm `resolveExternalPath(...)` trong `ConfigUtil.java` (tự động dò `application-local.properties` ngược tối đa 12 cấp từ `CodeSource` vì `WebappClassLoader` của Tomcat 10.1 trả về URL tới tận file `WEB-INF/classes/com/petcare/utils/ConfigUtil.class`, sâu 9 cấp so với thư mục gốc dự án), khai báo tường minh `<directory>target</directory>` / `<outputDirectory>target/classes</outputDirectory>` trong `pom.xml`, biên dịch lại `target/classes` và xác nhận `bunnny.tail1f20d2.ts.net:1433` đang online (`TcpTestSucceeded = True`).
+
 ## Xử lý lỗi cache Maven `angus-mail:2.0.3` — 28/11/2026
 
 - Kiểm tra lỗi `Cannot resolve org.eclipse.angus:angus-mail:2.0.3` khi Sync Maven trong IntelliJ: `pom.xml` hợp lệ, nguyên nhân do tải `angus-mail-2.0.3.jar` bị `Read timed out` tới `repo.maven.apache.org:443`, để lại file cache lỗi `C:\Users\ADMIN\.m2\repository\org\eclipse\angus\angus-mail\2.0.3\angus-mail-2.0.3.jar.lastUpdated`.
@@ -555,85 +836,6 @@ Tiếp theo tính năng quên mật khẩu ở trên — theo yêu cầu ngườ
 - workspace-dialog.js + workspace.css chuyển 5 form danh mục Admin, thêm/sửa/reset tài khoản và thêm thú cưng quầy thành native dialog; có X/Escape/backdrop, focus và giữ nội dung nhập.
 - Form/token/action/name không clone hoặc đổi; tự mở đúng editor khi sửa hoặc báo lỗi. Không lưu mật khẩu vào context khôi phục lỗi.
 - Kiểm tra browser 10 trường hợp 5 danh mục tại 320/1440px đạt; đã thử popup tài khoản, pet390px, tự mở khi lỗi và escape dữ liệu. Node syntax/build WAR/git diff check đạt. Chi tiết: docs/WORKSPACE_FORM_POPUPS.md.
-## Mẫu email HTML thương hiệu PetCare — 21/11/2026
-
-- **`EmailTemplateUtil.java` (mới, `com.petcare.utils`)**:
-  - Thiết kế chuẩn Email Responsive dạng thẻ (Card container `max-width: 580px`, bo góc `18px`, viền `#C5ECE0`, bóng đổ mềm), tương thích đa nền tảng (Gmail app/web, Outlook, Apple Mail, Webmail).
-  - **Đồng bộ màu sắc từ UI web (`login.css` & `home.css`)**:
-    - Nền bao quanh: `#F1FBF7` (Very Light Mint).
-    - Header banner: Gradient chuyển màu từ Deep Forest Green `#075C45` sang Emerald Green `#008F68`.
-    - Biểu tượng thương hiệu: Badge `🐾 PetCare` nổi bật cùng phụ đề `Pet Spa & Grooming Lounge` màu `#D9F7EC`.
-    - Thẻ phân loại hành động (Badge pill): `✨ XÁC THỰC TÀI KHOẢN` (cho đăng ký) hoặc `🔒 BẢO MẬT TÀI KHOẢN` (cho quên mật khẩu).
-    - Lời chào cá nhân hóa tên khách hàng (tự động escape HTML chống injection), hiển thị text màu Dark Navy `#102235`.
-    - Nút bấm Call-To-Action (CTA) lớn bo tròn 10px, gradient xanh ngọc, bóng đổ 3D, dễ bấm trên điện thoại.
-    - Hộp thông báo thời hạn (Expiry box): Nền xanh bạc hà `#F0FDF4` (24 giờ cho xác thực) và nền vàng ấm `#FFFBEB` (15 phút cho đặt lại mật khẩu) giúp nhấn mạnh tính cấp thiết và an toàn bảo mật.
-    - Đường dẫn dự phòng (Fallback URL): Hiển thị link đầy đủ để người dùng sao chép dán vào trình duyệt khi app mail chặn bấm nút.
-    - Lưu ý bảo mật: Nhắc nhở người dùng an tâm bỏ qua email nếu không phải mình thực hiện.
-    - Footer chuyên nghiệp: Thông tin bản quyền © 2026 PetCare, hotline `1900 8888`, email hỗ trợ `support@petcare.vn`.
-- **Cập nhật `AuthService.java`**:
-  - `sendVerificationEmailBestEffort` gọi `EmailTemplateUtil.buildEmailVerificationHtml(user.getFullName(), link, VERIFICATION_TOKEN_VALID_HOURS)`.
-  - `requestPasswordReset` gọi `EmailTemplateUtil.buildPasswordResetHtml(user.getFullName(), link, RESET_TOKEN_VALID_MINUTES)`.
-  - Toàn bộ tham số người dùng truyền vào email đều được escape HTML an toàn.
-- **Kiểm thử**:
-  - `EmailTemplateUtilTest.java` (6 test mới): Kiểm tra thương hiệu PetCare, nội dung thẻ tag, tên người nhận, link token, thời hạn 24h / 15 phút, fallback khi tên rỗng/null ("Quý khách"), và kiểm tra escape ký tự đặc biệt (`<`, `>`, `&`, `"`, `'`).
-  - Chạy toàn bộ test suite Maven: **99 test (96 PASS, 3 tích hợp QA bỏ qua)**.
-  - Đóng gói WAR `mvn package -DskipTests`: **BUILD SUCCESS** (`target/petcare.war`).
-
-## Đính chính trạng thái DB xác thực email — 22/11/2026
-
-Người dùng xác nhận xác thực email đã có trên DB. Các ghi chú ngày 20/11/2026 nói migration `petcare_email_verification.sql` chưa áp dụng phản ánh trạng thái tại thời điểm đó, không còn là thông tin hiện hành. Phiên này chưa tự kiểm tra độc lập bảng, procedure và quyền truy cập. Việc token chưa dùng hết hạn 24 giờ làm `hasPendingVerification` trả về false là hành vi của code hiện tại, không phải do thiếu bảng DB.
-
-## Kiểm tra cấu hình đăng ký và đặt lại mật khẩu — 26/11/2026
-
-- `application-local.properties` ở root được `ConfigUtil` nạp khi chạy từ thư mục project hoặc khi chỉ định `-Dpetcare.config` tới file; file đã được gitignore. `RegisterServlet` và `QuenMatKhauServlet` gọi `AuthService`; DAO tài khoản/token dùng `DBUtil`, email dùng `MailUtil` và cùng cấu hình local.
-- Host DB cũ `hung211.tail1f20d2.ts.net` không phân giải DNS trên máy kiểm tra. Tailscale hiện thấy peer `bunnny.tail1f20d2.ts.net`; cổng 1433 mở. Đã sửa riêng host trong `db.url` của file local (không đổi tài khoản/mật khẩu). Chạy `DatabaseConnectionTest` bằng JDBC: kết nối `PetCare` thành công, đọc `dbo.Users` được 17 bản ghi. Trước sửa, JDBC lỗi `08S01` và fallback SQL Server local không đăng nhập được vào `PetCare` (4060).
-- Truy vấn chỉ đọc với tài khoản DB cấu hình xác nhận các bảng `Users`, `PasswordResetTokens`, `EmailVerificationTokens` và procedure `CreateAccount`, `FindAccountByIdentifier`, `ResetAccountPassword`, `CreatePasswordResetToken`, `ConsumePasswordResetToken`, `CreateEmailVerificationToken`, `ConsumeEmailVerificationToken` tồn tại; tài khoản có quyền EXECUTE tương ứng và SELECT `EmailVerificationTokens`. Không tạo tài khoản, token hay gửi email thật trong lần kiểm tra này.
-- SMTP trong file local có các khóa cần thiết, máy kiểm tra nối được `smtp.gmail.com:587`; chưa xác minh đăng nhập SMTP/gửi thư thật. File truststore được khai báo nhưng không tồn tại theo đường dẫn tương đối khi chạy từ root và không thấy `certs/petcare-truststore.p12`; `DBUtil` vì vậy chuyển sang `trustServerCertificate=true`. Nên cấu hình truststore hợp lệ để kiểm tra chứng chỉ máy chủ.
-- Tiến trình SmartTomcat đang chạy tại thời điểm kiểm tra không có `-Dpetcare.config`. Vì `ConfigUtil` mặc định tìm file local theo thư mục làm việc của JVM, chưa xác nhận Tomcat đã nạp file vừa sửa; cần đặt VM option tới đường dẫn tuyệt đối của file local và khởi động lại Tomcat trước khi đánh giá luồng HTTP đang triển khai.
-
-## Sửa cấu hình SmartTomcat và log lỗi đăng ký — 26/11/2026
-
-- Lỗi UI `Cannot open database "PetCare" ... DESKTOP-41Q7NMN\ADMIN` là lỗi từ nhánh fallback `localhost\SQLEXPRESS` dùng Windows Authentication, không phải tài khoản SQL của DB từ xa. Đã xác minh JVM SmartTomcat có `user.dir=C:\Users\ADMIN\.SmartTomcat\asm-jav102\asm-jav102` và không có `-Dpetcare.config`; vì thế file local ở root project không được tìm thấy theo đường dẫn mặc định.
-- Đã đặt `vmOptions` trong cấu hình SmartTomcat cá nhân `.idea/workspace.xml` (git-ignored) tới đường dẫn tuyệt đối của `application-local.properties`. Khi chạy `DatabaseConnectionTest` từ chính thư mục làm việc của Tomcat với cùng VM option, JDBC kết nối `PetCare` thành công và đọc được 17 tài khoản. Tiến trình Tomcat hiện tại vẫn cần được restart từ IntelliJ để nhận VM option mới.
-- `RegisterServlet` và `QuenMatKhauServlet` trước đây bắt `SQLException` rồi chỉ đưa `e.getMessage()` ra UI, không ghi log. Đã thêm `java.util.logging` mức SEVERE với exception ở server và đổi thông báo UI thành thông báo chung, không lộ chi tiết SQL/Windows account. Hai servlet biên dịch thành công bằng `javac`; chưa chạy HTTP đăng ký thật để tránh tạo tài khoản hoặc gửi email ngoài ý muốn.
-
-## Đính chính phạm vi chẩn đoán Tailscale — 26/11/2026
-
-- Người dùng xác nhận `bunnny.tail1f20d2.ts.net:1433` là tên Tailscale của thành viên nhóm. Phép thử JDBC thành công ở các mục trên chỉ chứng minh **máy kiểm tra hiện tại** truy cập được DB trên peer đó vào thời điểm kiểm tra; không chứng minh máy thành viên khác, IntelliJ/Tomcat của họ, hoặc Tailscale của họ hoạt động bình thường.
-- Người dùng đã làm rõ DB đích mong muốn trong `application-local.properties` là `bunnny.tail1f20d2.ts.net:1433`. Đã kiểm tra lại: file local có đúng một khóa `db.url` trỏ tới host/cổng này và không còn tên `hung211.tail1f20d2.ts.net`. Không có bằng chứng hai tên host này là cùng một máy hay một tên đã được đổi.
-- Thông báo `Login failed for user 'DESKTOP-41Q7NMN\ADMIN'` cho biết ứng dụng tại nơi phát sinh lỗi đã thử nhánh SQL Server local bằng Windows Authentication sau một lỗi kết nối DB từ xa. Chỉ từ thông báo đó không thể kết luận lỗi Tailscale nằm ở máy của ai; cần xem `db.url`, VM option `petcare.config`, `user.dir`, trạng thái Tailscale và log server trên đúng máy chạy request đăng ký.
-
-## Kiểm tra hoạt động các nhánh và chuẩn bị merge vào main — 26/11/2026
-
-Theo yêu cầu người dùng: kiểm tra nhánh nào "làm việc" nhiều để đưa lên `main`.
-
-- So sánh commit giữa 6 nhánh remote (`Chitien`, `GiaHung`, `PhungBao`, `Thanhhien`, `bao`, `hung`) bằng `git log --oneline` và `git merge-base --is-ancestor`.
-- Kết quả: `PhungBao` (74 commit, cập nhật 26/11) là superset chứa toàn bộ commit của `Thanhhien` (63 commit), `Chitien` (40 commit), `bao` (71 commit) — đã xác nhận bằng ancestor check. `GiaHung` (73 commit) gần giống `PhungBao` nhưng có thêm 2 commit rác (log Tomcat + file JSP compiled) không có trong `PhungBao`. `hung` (3 commit, dừng từ 11/11) hầu như không hoạt động.
-- **Chọn `PhungBao` làm nguồn merge vào `main`** vì mới nhất và đầy đủ nhất.
-- Trước khi merge: tạo nhánh `cleanup-PhungBao` từ `origin/PhungBao`, `git rm --cached` 5 file rác đang bị track nhầm (`logs/localhost_access_log.*.txt`, `work/Catalina/.../org/apache/jsp/*.java` — artifact runtime của Tomcat, không phải source code), thêm `logs/` và `work/` vào `.gitignore`. Không đụng tới `.idea/` dù vẫn đang bị track nhầm tương tự (ngoài phạm vi yêu cầu lần này).
-- Đã push `cleanup-PhungBao` lên GitHub và mở PR vào `main`: xem Pull Request #2 trên repo `Hien1210/asm-jav102`. Chưa merge — đang chờ review.
-- Các thay đổi trên `Thanhhien` đang làm trước đó (sửa `QuenMatKhauServlet`, `RegisterServlet`, các file `.md`) đã được `git stash` lại, chưa commit, để tách biệt với việc merge nhánh này.
-
-## PR #2 merge vào main và đồng bộ lại Thanhhien — 26/11/2026
-
-- Người dùng dùng quyền admin trên GitHub tick "Merge without waiting for requirements to be met (bypass rules)" rồi bấm "Bypass rules and merge" để merge PR #2 (yêu cầu 1 approving review không áp dụng được vì GitHub không cho tác giả tự duyệt PR của chính mình). `main` đã chứa `661f36b`. Xoá nhánh `cleanup-PhungBao` trên GitHub và local sau khi merge.
-- Khôi phục stash ở mục trên, commit riêng các thay đổi thật (`deda0dd`): `QuenMatKhauServlet`/`RegisterServlet` không còn lộ `SQLException.getMessage()` ra UI (ghi log SEVERE phía server thay vào đó), đính chính 2 note cũ nói migration xác thực email "chưa áp dụng DB chính", thêm `docs/BRANCH_REVIEW_2026-11-21.md`. 5 file `logs/`/`work/` còn lại (rác Tomcat giống PhungBao) không commit, chỉ thêm vào `.gitignore`.
-- Sau đó phát hiện `main` và `Thanhhien` đã rẽ nhánh (main có thêm 14 commit UI khách hàng từ `bao`/`GiaHung` mà Thanhhien chưa có). Đã `git merge origin/main` vào `Thanhhien` (`105bb0a`); conflict ở `.gitignore` (trùng lặp khối `logs/`/`work/`, đã gộp lại), `PROJECT_STRUCTURE.md` và `dalam.md` (cả hai nhánh cùng thêm nội dung mới vào cuối file — git căn chỉnh nhầm vị trí marker do hai đoạn nhìn giống nhau, phải tự đối chiếu `git show HEAD:<file>` và `git show origin/main:<file>` riêng để gộp đúng, không chỉ tin theo vị trí `<<<<<<<`/`=======`/`>>>>>>>`).
-- Build lại sau merge bằng Maven bundled trong IntelliJ (`D:\IntelliJ IDEA 2026.1.1\plugins\maven\lib\maven3\bin\mvn.cmd`, máy không có `mvn` trên PATH): `mvn test` → **104 test, 101 đạt, 3 tích hợp DB bỏ qua, 0 lỗi**, BUILD SUCCESS. Đã push `Thanhhien`. Xác nhận `main` là ancestor của `Thanhhien` (không còn rẽ nhánh); `Thanhhien` hiện có thêm đúng 2 commit so với `main` (merge commit + fix trên) chưa đưa lên `main`.
-
-## Tích hợp các nhánh hoạt động vào Thanhhien — 08/12/2026
-
-- Sau `git fetch --prune origin`, `PhungBao` là nhánh cập nhật gần nhất (08/12), đi trước `Thanhhien` 14 commit và chứa toàn bộ lịch sử `Thanhhien`; `GiaHung` nằm trong lịch sử `PhungBao`. `bao` còn hai commit riêng, trong đó `0d490d1` (03/12) bổ sung giao diện và xử lý khu khách hàng. `Chitien` và `hung` không có commit riêng cần đưa vào sau khi xét các nhánh trên.
-- Đã merge `origin/PhungBao` vào `Thanhhien`, giữ phần nhân viên/quản trị, tài liệu và kiểm thử. Bỏ các log và Java JSP do Tomcat sinh ra khỏi index; `.gitignore` đã chặn `logs/` và `work/`. Xóa ba marker xung đột cũ còn nằm trong `dalam.md` của nhánh nguồn, giữ nguyên nội dung hai phía.
-- Đã merge tiếp `origin/bao` để nhận phần khách hàng mới: trang thú cưng, thanh toán, lịch hẹn, thông báo, đánh giá, CSS/JavaScript và kiểm thử dịch vụ. Hai lần merge đều tự động, không có xung đột mã nguồn.
-- `README.md` có thay đổi cá nhân chưa commit trước khi tích hợp; phần đó được lưu tạm để khôi phục sau merge và không đưa vào các commit tích hợp.
-- Chạy `mvn package` bằng Maven đi kèm IntelliJ: **114 test, 111 đạt, 3 tích hợp DB bỏ qua, 0 lỗi; WAR build thành công**. Chưa kiểm thử luồng HTTP với DB thực trong lần tích hợp này.
-
-## Đối chiếu logic Gmail SMTP — 08/12/2026
-
-- `MailUtil` chỉ là kênh gửi email qua SMTP. Luồng đăng ký gửi **link xác thực email** `/xac-thuc-email?token=...` (token dùng một lần, hiệu lực 24 giờ); luồng quên mật khẩu gửi **link đặt lại mật khẩu** `/dat-lai-mat-khau?token=...` (15 phút). Không có bước nhập OTP trong hai luồng này.
-- Khi còn token xác thực email chưa dùng và chưa hết hạn, đăng nhập bị chặn. Nếu gửi email hoặc lưu token xác thực thất bại, tài khoản không bị chặn bởi bước này; token hết hạn cũng không còn khiến đăng nhập bị chặn. Đây là hành vi của mã nguồn hiện tại, chưa phải kết quả thử gửi Gmail thực tế.
-
 ## Chuyển xác thực email và quên mật khẩu sang OTP — 08/12/2026
 
 - Theo yêu cầu mới, cả hai email giờ gửi mã OTP 6 chữ số để nhập trên web, không gửi liên kết chứa token. Xác thực email hiệu lực 24 giờ; đặt lại mật khẩu hiệu lực 15 phút. OTP băm SHA-256 theo mục đích và user ID trước khi lưu; mỗi mã chỉ dùng một lần.
@@ -665,3 +867,438 @@ Theo yêu cầu người dùng: kiểm tra nhánh nào "làm việc" nhiều đ�
 - DB có `dbo.Payments` với `payment_id`, `appointment_id`, `amount`, `method`, `status`, `transaction_ref`, `paid_at`, `payment_key`, `payment_type`, `original_payment_id`; có `dbo.RecordPayment`, `dbo.SetPaymentStatus`, unique index `UX_Payments_TransactionRef` và trigger `TR_Payments_Integrity` đang bật.
 - Không thấy bảng/thủ tục/cột có tên PayOS, Webhook, `order_code`, `payment_link` hay `checkout_url` trong metadata mà tài khoản DB hiện tại nhìn thấy. Schema nguồn cũng chưa có các phần này. Vì vậy DB mới có nền tảng thanh toán chung, chưa có lưu trữ/đối soát riêng cho PayOS.
 - Dữ liệu hiện có: `ONLINE/PAID` 8 giao dịch (5 dùng mã ứng dụng `PC-ONL-*`, 3 mã khác); `CASH/PAID` 9 và `CASH/PENDING` 1. Không được mặc định xem các giao dịch `ONLINE/PAID` cũ là đã qua PayOS khi tích hợp.
+
+## Kiểm tra lại tích hợp PayOS — 15/12/2026
+
+- Nhánh `Thanhhien` tại commit `deb1912` đã có dependency `vn.payos:payos-java:2.0.1`, `PayOSClient` đọc ba khóa cấu hình và gọi API tạo link/lấy trạng thái; `PaymentService` chỉ chốt `PAID` sau khi PayOS trả trạng thái `PAID`. Hai file `ThanhToanServlet.java` và `customer/thanhToan.jsp` đang sửa nhưng chưa commit: tạo link rồi chuyển khách sang PayOS, xử lý URL quay về và có nút kiểm tra lại trạng thái; đã bỏ UI xác nhận giả lập tức thì.
+- Chưa có endpoint webhook; thiết kế trong `docs/superpowers/specs/2026-12-12-payos-integration-design.md` chọn URL quay về và nút kiểm tra thủ công vì web chạy local. Chưa kiểm thử luồng HTTP/DB/PayOS thật, chưa xác minh khóa với API, và chưa xác nhận mã mới đã được deploy trên Tomcat.
+- Đã chạy `PaymentServiceTest` bằng Maven đi kèm IntelliJ: 9 test, 0 lỗi, 0 bỏ qua. Các test PayOS dùng gateway giả lập; không phát sinh giao dịch thật.
+- Rủi ro còn thấy khi đọc mã: thao tác hủy chỉ đổi giao dịch nội bộ sang `FAILED`, không hủy link bên PayOS; nếu link còn hiệu lực và khách thanh toán sau đó, hệ thống không thể chốt lại giao dịch này bằng luồng hiện tại. Cần xử lý trước khi coi tích hợp là hoàn chỉnh.
+- Luồng thử PayOS hiện tại là luồng khách hàng `CUSTOMER` tại `/customer/thanh-toan`: chọn lịch hẹn còn nợ, chọn `ONLINE`, chuyển sang checkout PayOS, quay lại cùng route để ứng dụng kiểm tra trạng thái qua API; có nút kiểm tra lại cho giao dịch `PENDING`. Chưa chạy thử thanh toán thật. PayOS không có sandbox riêng theo tài liệu kiểm tra ngày 15/12/2026.
+
+## Sửa lỗi kết nối DB khi đăng ký — 15/12/2026
+
+- Log `Login failed for user 'DESKTOP-41Q7NMN\\ADMIN'` xuất hiện tại `DBUtil.queryLocalSql` sau khi JDBC tới DB Tailscale thất bại. Đây là lỗi fallback `localhost\\SQLEXPRESS` dùng Windows Authentication, không phải thông tin đăng nhập của DB chung. Tomcat đang chạy có `-Dpetcare.config` trỏ đúng `application-local.properties`; file cấu hình chứa DB đích `bunnny.tail1f20d2.ts.net:1433` và user/password SQL.
+- Kiểm tra chỉ đọc: `sqlcmd` đăng nhập DB chung thành công và đọc được 23 tài khoản; Java mở được cổng TCP; `DatabaseConnectionTest` trước sửa thất bại với SQLState `08S01`, rồi fallback local lỗi 4060. Một phép thử JDBC riêng với tùy chọn kết nối khác cũng thành công.
+- Đã đổi `DBUtil` từ `loginTimeout=10` thành `30` giây, `socketTimeout=15000` thành `30000` ms và thời gian circuit breaker từ 10 phút xuống 30 giây. Maven `compile` thành công; chạy lại `DatabaseConnectionTest` qua chính `DBUtil` đã kết nối JDBC tới `Bunnny\\SQLEXPRESS`/`PetCare` và đọc được 23 tài khoản. Chưa gửi form đăng ký thật hoặc email OTP. Cần khởi động lại SmartTomcat để tiến trình đang chạy nhận class mới.
+
+## Slide bảo vệ PetCare theo tiêu chí của giảng viên — 08/12/2026
+
+Đã dựng bộ PowerPoint **PetCare-BaoVe-JAV102.pptx** gồm 20 slide, tỷ lệ 16:9. Tài liệu Quản lý Sân Bóng được dùng làm mẫu bố cục. Nội dung, sơ đồ và ảnh giao diện lấy từ tài liệu và bản dựng PetCare trong repo.
+
+| Tiêu chí | Slide | Bằng chứng trên slide |
+| --- | --- | --- |
+| 1. Thành viên | 2 | Mục giới thiệu nhóm, chờ xác nhận họ tên, MSSV và phân công |
+| 2. Đặc tả bài toán | 3–5 | Tên dự án, vấn đề, giá trị, phạm vi, đối tượng và Use Case |
+| 3. Thiết kế dự án | 6–15 | ERD khái niệm, logic và vật lý, mô hình triển khai, công nghệ, sơ đồ giao diện, ảnh preview và liên kết Figma |
+| 4. Sơ đồ hoạt động | 16 | Luồng đặt dịch vụ, kiểm tra hợp lệ và nhánh chọn lại |
+| 5. Cài đặt và triển khai | 17 | Điều kiện chạy, kết nối SQL Server, build WAR và triển khai Tomcat |
+| 6. Kiểm thử | 18 | Kết quả ghi nhận ngày 28/11/2026 và ca nghiệp vụ tiêu biểu |
+| 7. Kết quả và hạn chế | 19 | Chức năng đã triển khai và giới hạn hiện tại |
+| 8. Hướng phát triển | 20 | Cổng thanh toán, mở rộng đặt tại quầy và kiểm thử đầu cuối |
+
+Liên kết Google Docs chưa mở được trong phiên này. Nội dung dùng PROJECT_STRUCTURE.md, nhật ký dự án, sơ đồ trong docs và ảnh preview Staff. Kết quả kiểm thử trên slide dẫn về đợt kiểm thử đã ghi, chưa chạy lại các ca kiểm thử ứng dụng khi dựng slide. Đã render 20 slide và kiểm tra cấu trúc gói PPTX cùng kích thước bản trình chiếu.
+
+### Bản cập nhật sau khi đối chiếu Google Docs
+
+Mở được báo cáo PetCare trong trình duyệt và đọc bản xuất Markdown. Bản PowerPoint cập nhật có 22 slide, ghi Nhóm 2 và lớp SD21308, chỉnh phạm vi theo báo cáo và dùng liên kết Figma từ mục 8. Slide 19 bổ sung bốn ví dụ CRUD gồm Services, Combos, Rooms và BusinessHours. Slide 20 tóm tắt bảy chức năng mở rộng. Kết quả và hạn chế nằm ở slide 21, hướng phát triển ở slide 22. Báo cáo chỉ xác nhận tên nhóm và lớp, nên slide 2 vẫn chờ danh sách họ tên, MSSV và phân công.
+
+## Chỉnh báo cáo PetCare theo mẫu Word của giảng viên — 08/12/2026
+
+Đã dựng PetCare-BaoCao-TheoMau.docx từ báo cáo PetCare hiện có, tham chiếu bố cục bìa, mục lục và các phần nghiệp vụ trong mẫu Quản lý Sân Bóng. Bản Word có tám phần theo tiêu chí, hai phụ lục giữ ví dụ CRUD và chức năng mở rộng, liên kết Lab/Figma, sơ đồ từ repo và ảnh preview giao diện nhân viên. Chưa xác nhận thông tin giảng viên và danh sách thành viên. Phiên Google Docs không có quyền chỉnh sửa. Kiểm tra cấu trúc DOCX, tám mục chính, 11 hình nhúng và năm liên kết đạt. Trình render thiếu LibreOffice.
+
+### Cập nhật trực tiếp Google Docs PetCare — 08/12/2026
+
+Đã chỉnh báo cáo Nhóm 2 lớp SD21308 theo bố cục mẫu Quản lý Sân Bóng. Báo cáo có trang bìa riêng, mục lục tự động có số trang, lời mở đầu và bốn chương về giới thiệu, phân tích yêu cầu, thiết kế cơ sở dữ liệu và thực hiện dự án. Giữ nội dung PetCare, 16 ảnh nhúng, bốn ví dụ CRUD, bảy chức năng mở rộng và liên kết Lab/Figma. Thông tin giảng viên và danh sách thành viên chưa được xác nhận. Đã làm mới mục lục, kiểm tra trang bìa, đề mục và trạng thái lưu trên Drive.
+
+### Đối chiếu các phần còn thiếu so với mẫu Quản lý Sân Bóng — 08/12/2026
+
+Google Docs PetCare chưa có các chương riêng về kiểm thử, đóng gói và triển khai, kết luận và tài liệu tham khảo. Cần bổ sung kiến trúc và sơ đồ nghiệp vụ, ảnh giao diện, mô tả mã nguồn và bảng phân công. Đặc tả nghiệp vụ hiện chủ yếu theo vai trò, chi tiết dữ liệu dẫn sang Lab và mục Figma chủ yếu là liên kết. Thông tin giảng viên, thành viên và trang nhận xét áp dụng theo yêu cầu nộp bài.
+
+### Bổ sung các phần có căn cứ vào báo cáo Google Docs — 08/12/2026
+
+Đã bổ sung công nghệ và kiến trúc, mô tả luồng đặt dịch vụ, cấu trúc mã nguồn, kiểm thử phần mềm, đóng gói và triển khai, kết luận và tài liệu tham khảo. Kết quả kiểm thử trích từ nhật ký dự án, gồm 52/52 ca HTTP ở một đợt và 109 ca đạt, 3 ca tích hợp bỏ qua trong đợt Maven ngày 28/11/2026. Không chạy lại kiểm thử khi sửa báo cáo. Mục lục được làm mới. Chưa điền thông tin giảng viên, thành viên và phân công vì chưa có dữ liệu xác nhận.
+
+### Bổ sung sơ đồ và bảng kiểm thử vào Google Docs — 08/12/2026
+
+Mục 2.3 có sơ đồ triển khai từ trình duyệt qua Tomcat đến SQL Server. Mục 2.4 có sơ đồ hoạt động đặt dịch vụ, gồm nhánh lưu lịch và nhánh báo lỗi để chọn lại. Mục 5.2 chuyển thành bảng tám ca kiểm thử, bổ sung đăng ký, đổi mật khẩu và quản lý tài khoản theo kết quả HTTP đã ghi nhận. Đã kiểm tra ba phần trên Google Docs, cập nhật mục lục và xác nhận tài liệu đã lưu vào Drive.
+
+### Sửa số trang trong mục lục Google Docs — 08/12/2026
+
+Đã làm mới mục lục sau khi bố cục được phân trang lại. Đối chiếu cả 42 mục với trang chứa tiêu đề trong PDF xuất từ Google Docs, không có mục nào lệch số trang.
+
+### Căn chỉnh định dạng báo cáo Google Docs — 08/12/2026
+
+Cân lại cỡ chữ, màu và khoảng cách trên bìa, đồng bộ tiêu đề mục lục, tiêu đề chương và đề mục cấp hai. Đối chiếu hai bản PDF xác nhận phần câu chữ trùng khớp, đủ 16 ảnh và 42 mục đều chỉ đúng trang. Bản báo cáo gồm 26 trang.
+
+### Đối chiếu tài liệu tham khảo 5POB — 08/12/2026
+
+Đã xem cách mẫu 5POB trình bày đặc tả Use Case theo vai trò, với các trường mục tiêu, tác nhân, tiền điều kiện, luồng chính, ngoại lệ và hậu điều kiện. Mẫu cũng tách môi trường kiểm thử, danh sách test case và tiêu chí đạt hoặc chưa đạt. Ghi nhận làm tham chiếu cho PetCare và giữ nguyên báo cáo Google Docs trong lượt đối chiếu này.
+
+### Áp dụng cấu trúc mẫu 5POB vào báo cáo PetCare — 08/12/2026
+
+Bổ sung mục 2.5 với bốn đặc tả Use Case: đặt dịch vụ, hủy lịch, xác nhận thu tiền mặt tại quầy và quản lý tài khoản. Thêm mục 5.3 về môi trường kiểm thử và 5.4 về tiêu chí đạt, chưa đạt và bỏ qua. Giữ bảng tám test case và kết quả đã ghi nhận. PDF sau cập nhật có 27 trang và 16 hình, cả 49 mục khớp số trang.
+
+### Hoàn thiện phần đầu báo cáo Google Docs — 08/12/2026
+
+Giữ lời mở đầu, thêm lời cảm ơn và sắp xếp chương giới thiệu thành giới thiệu đề tài, thông tin nhóm, lí do chọn đề tài, mục tiêu và phạm vi. Phạm vi gồm đối tượng nghiên cứu, chức năng nghiên cứu và phát triển, công nghệ sử dụng. Mục thông tin nhóm ghi Nhóm 2 lớp SD21308. Danh sách thành viên, MSSV và phân công chờ xác nhận. PDF cuối có 29 trang và 56 mục lục khớp số trang.
+
+### Định dạng phần đầu theo mẫu 5POB — 08/12/2026
+
+Đối chiếu bản xuất Word của 5POB và áp dụng cách trình bày cho phần đầu PetCare. Dùng Times New Roman 14 pt, tiêu đề đen in đậm, bảng thông tin nhóm bốn cột, bảng chức năng hai cột và ba mục đánh số dưới Phạm vi dự án. Bảng thành viên để trống các ô chưa có dữ liệu xác nhận. Các phần từ Phân tích yêu cầu trở đi giữ nguyên. Bản PDF có 30 trang, 16 hình và 55 mục lục khớp số trang.
+
+### Căn phần giới thiệu theo ảnh mẫu 5POB — 08/12/2026
+
+Đã áp dụng thứ tự và số mục theo ảnh, mở rộng bảng hai cột thành chín dòng nghiệp vụ PetCare và trình bày công nghệ bằng các nhóm có gạch đầu dòng. Bảng thành viên giữ bốn cột, các ô chưa xác nhận để trống. Đã làm mới mục lục và kiểm tra bản PDF.
+
+### Mở rộng lời mở đầu báo cáo — 08/12/2026
+
+Mở rộng riêng Lời mở đầu thành năm đoạn về bối cảnh đặt lịch chăm sóc thú cưng, việc đối chiếu lịch và hồ sơ, phạm vi của PetCare, cách nhóm triển khai nghiệp vụ và bố cục báo cáo. Đã làm mới mục lục và đối chiếu với bản PDF.
+
+### Mở rộng lời cảm ơn báo cáo — 08/12/2026
+
+Mở rộng Lời cảm ơn thành năm đoạn, giữ kiểu chữ của phần đầu và lời cảm ơn giảng viên JAV102, các thành viên, cùng phần đúc kết kinh nghiệm từ dự án. Đã làm mới mục lục và kiểm tra số trang bằng PDF.
+
+### Làm rõ lí do chọn đề tài theo mẫu 5POB — 08/12/2026
+
+Viết lại riêng mục 1.2 theo thứ tự bối cảnh, sáu khó khăn thực tế, hệ quả, lí do chọn PetCare và kiến thức vận dụng. Giữ tiêu đề cùng đoạn đầu, cập nhật mục lục và kiểm tra bản PDF.
+
+### Thêm logo PetCare vào bìa — 08/12/2026
+
+Đã xác định logo PetCare tại src/main/webapp/assets/images/logo.png. Phiên Google Docs yêu cầu đăng nhập để chèn ảnh và từ chối dán logo. Đã bỏ dòng trống tạo khi thử chèn. Việc chèn ảnh chờ phiên Google đã đăng nhập.
+
+### Hoàn tất chèn logo lên trang bìa — 08/12/2026
+
+Sau khi đăng nhập Google, đã chèn logo PetCare từ ảnh dự án, căn giữa dưới dòng Nhóm 2 · SD21308 trên trang đầu. Đã kiểm tra logo hiển thị và trạng thái lưu vào Drive.
+
+### Thay logo bìa bằng PNG gốc — 08/12/2026
+
+Thay ảnh thu nhỏ bị vỡ nét bằng tệp logo PetCare PNG gốc 500 × 500 px. Giữ khung ảnh căn giữa dưới dòng thông tin nhóm, kiểm tra hiển thị trên bìa và xác nhận đã lưu vào Drive.
+
+### Thêm khối thông tin nhóm trên bìa theo mẫu — 08/12/2026
+
+Chuyển thông tin Nhóm 2, lớp SD21308 vào khối dưới logo PetCare và thêm dòng GVHD, Thành viên, MSSV để điền khi có thông tin xác nhận. Đã kiểm tra khối nằm trọn trên trang đầu và mục lục vẫn bắt đầu ở trang 2.
+
+### Bổ sung giao diện thực tế vào báo cáo — 08/12/2026
+
+Thêm mục 4.4 sau phần Figma, gồm ảnh màn hình lịch hẹn của nhân viên và màn hình quản lý danh mục dịch vụ của quản trị viên. Hai ảnh lấy từ bản chạy thử PetCare trên Tomcat với dữ liệu minh họa, có mô tả và chú thích trong báo cáo. Đã làm mới mục lục và kiểm tra PDF.
+
+### Mở rộng mục giao diện thực tế — 08/12/2026
+
+Bổ sung các mục 4.4.3 đến 4.4.6 với ảnh lịch làm việc cá nhân, đặt lịch tại quầy, thu tiền mặt và hộp thoại thêm dịch vụ. Mục 4.4 hiện có sáu ảnh bản chạy thử, mỗi ảnh kèm mô tả và chú thích. Đã làm mới mục lục và đối chiếu PDF.
+
+### Bổ sung bộ ảnh toàn bộ các nhóm giao diện — 09/12/2026
+
+Chụp 27 màn hình công khai, xác thực, khách hàng và quản trị trên Tomcat preview; gom thành bảy trang ảnh có nhãn tại mục 4.4.10. Giữ các ảnh desktop của nhân viên và quản trị đã có. PDF đã xác nhận bảy trang ảnh mới, hai cặp ảnh mobile tại 4.4.8–4.4.9 và 66 mục lục khớp số trang. Cặp ảnh mobile ở 4.4.7 chưa được xác nhận sau khi trình tải ảnh hết thời gian, ảnh desktop lịch hẹn và ca làm vẫn có ở 4.4.1 và 4.4.3.
+
+### Lỗi SQL Server 15404 khi mở Database Diagrams — 10/12/2026
+
+SSMS kết nối được tới SQL Server Express, nhưng SQL Server không tra được tài khoản Windows được báo trong lỗi 15404 (0x534). Kiểm tra chủ sở hữu `PetCare` bằng `SELECT SUSER_SNAME(owner_sid) FROM sys.databases WHERE name = N'PetCare';`. Nếu SID không phân giải được hoặc chủ sở hữu là tài khoản Windows cũ, quản trị viên SQL Server có thể gán lại chủ sở hữu hợp lệ bằng `ALTER AUTHORIZATION ON DATABASE::[PetCare] TO [sa];` trên instance phát triển cục bộ. Chưa chạy lệnh đổi chủ sở hữu.
+
+Ảnh kết quả SSMS xác nhận chủ sở hữu hiện tại là tài khoản Windows trùng với tài khoản trong lỗi 15404. Bước tiếp theo là đổi chủ sở hữu và mở lại Database Diagrams để kiểm tra.
+
+SSMS báo lệnh đổi chủ sở hữu PetCare sang sa chạy thành công. Cần mở lại Database Diagrams để xác nhận lỗi 15404 đã hết.
+
+### Rà soát phạm vi tinh gọn database — 10/12/2026
+
+Các script SQL của PetCare khai báo 15 bảng trong schema chính và 3 bảng trong script bổ sung. Cần xác định phạm vi tinh gọn sơ đồ SSMS, schema thực tế hoặc các database thử nghiệm trước khi thay đổi.
+
+Đề xuất giảm từ 18 xuống 16 bảng trong các script SQL bằng cách chuyển dữ liệu avatar/banner từ UserMedia vào Users và dùng một bảng token có cột phân loại cho xác thực email và đặt lại mật khẩu. Cần giữ dữ liệu hiện có và hành vi của cả hai luồng token. Chưa sửa schema.
+
+Rà soát thêm các quan hệ một-một. Có thể gộp Reviews vào Appointments nếu giữ quy tắc mỗi lịch chỉ có một đánh giá, giảm còn 15 bảng theo phương án trước. Gộp thêm BoardingDetails vào Appointments sẽ còn 14 bảng, nhưng cần chuyển các ràng buộc lưu trú và kiểm tra lại luồng đặt, nhận, trả phòng. Chưa chỉnh schema.
+
+Phương án 10 bảng cho bản demo được tính từ phương án gộp còn 14 bảng. Bỏ chức năng combo (Combos và ComboServices), bỏ lịch sử thông báo (Notifications) và dùng giờ mở cửa cố định thay cho BusinessHours. Giữ StaffSkills, Shifts và Payments. Đây là phương án thu hẹp chức năng, chưa sửa schema hay dữ liệu.
+
+### Chuyển PetCare sang 14 bảng — 10/12/2026
+
+Áp dụng `database/petcare_14_tables.sql` trên `localhost\SQLEXPRESS`. Bảng vật lý của ứng dụng còn 14, tính riêng bảng hỗ trợ sơ đồ `sysdiagrams` do SSMS tạo. Combo, thông báo và giờ mở cửa vẫn được giữ. Các thủ tục và DAO tiếp tục dùng năm view tương thích. Mã nội bộ của các dòng token được cấp lại trong bảng dùng chung, còn hash, loại token, người dùng, ngày tạo, thời hạn và trạng thái đã dùng được chuyển nguyên giá trị.
+
+Đã kiểm tra chạy lại migration và thử tạo/cập nhật media, phát hành và tiêu thụ token theo từng loại, đặt phòng đến trả phòng, gửi đánh giá, cùng việc chuyển dữ liệu cũ trong database thử nghiệm. Đối chiếu PetCare trước và sau cho cùng số dòng ở các nhóm đã kiểm tra gồm 18 tài khoản, 9 lịch hẹn, 10 giao dịch, 1 token xác thực email và 0 bản ghi lưu trú, đánh giá, token đặt lại mật khẩu.
+
+SQL Server đã xác minh bản sao lưu trước khi đổi schema tại `F:\Microsoft SQL 2022\MSSQL17.SQLEXPRESS\MSSQL\Backup\PetCare_before_14_20261210_7BC949C9645744A09F5B75656DEBAEE0.bak`.
+
+### Vẽ lại ERD PetCare 14 bảng — 10/12/2026
+
+Đã xuất sơ đồ tại database/petcare-erd-14.png và database/petcare-erd-14.svg từ schema và migration hiện tại. Sơ đồ thể hiện các khóa ngoại, hai khóa ngoại ghép và ghi chú BusinessHours được tra theo thứ trong tuần để kiểm tra giờ đặt dịch vụ.
+
+Đã xuất thêm ERD 14 bảng theo ảnh mẫu, dùng khung đen trắng, cột ký hiệu khóa và đường nối chân quạ, tại database/petcare-erd-14-den-trang.png và database/petcare-erd-14-den-trang.svg.
+
+### Cập nhật ERD trong báo cáo Google Docs — 10/12/2026
+
+Đã thay hình và chú thích tại 3.1.1 và 3.2.1–3.2.3. Mục 3.1.2 đã có sơ đồ logic 14 bảng. ERD mới thể hiện thông tin lưu trú và đánh giá trong Appointments, media trong Users, và hai loại token trong UserTokens. BusinessHours được chú thích là cấu hình tra theo thứ trong tuần. Đã kiểm tra các ảnh hiển thị và trạng thái lưu vào Drive.
+
+### Slide bảo vệ PetCare trên Canva — 10/12/2026
+
+Đã tạo [PetCare – Báo cáo bảo vệ JAV102](https://www.canva.com/design/DAHdS-y_v6M/0zjK0rpVJYkK7GofipzlYA/edit) gồm 16 slide theo 7 mục. Bản trình chiếu có Use Case, ERD ba mức với lược đồ vật lý 14 bảng, mô hình triển khai, sơ đồ tổ chức giao diện, mockup lịch hẹn kèm liên kết Figma, luồng đặt dịch vụ và kết quả kiểm thử từ nhật ký. Đã kiểm tra số trang, trạng thái lưu, bìa, ERD vật lý và liên kết Figma trong trình chỉnh sửa Canva. Slide thành viên chờ họ tên, MSSV và phân công.
+
+### Nạp dữ liệu mẫu vào SQL Server cục bộ — 10/12/2026
+
+Đã chạy `database/petcare_sample_data.sql` trên `localhost\SQLEXPRESS`, database PetCare 14 bảng. Bổ sung 2 dịch vụ, 1 combo và 3 phòng lưu trú. Tài khoản demo `khach.demo@petcare.example` (mật khẩu `PetCareDemo2026!`) có 2 thú cưng, 1 lịch lưu trú đã hoàn thành kèm thanh toán tiền mặt và đánh giá 5 sao, 1 lịch lưu trú chờ xác nhận và 1 thông báo trong ứng dụng. Dùng tài khoản này trên môi trường demo cục bộ.
+
+Đã chạy script lần thứ hai và truy vấn lại để xác nhận số bản ghi và trạng thái giao dịch giữ nguyên. Khi nạp lại trên máy khác, mở script bằng SSMS và chạy sau khi cài schema và các migration.
+
+### Rà nội dung bản Canva gốc — 10/12/2026
+
+Đối chiếu [bản Canva gốc](https://www.canva.com/design/DAHc8NW515s/9Bk-JNqmnBBzGyXWp2rFTQ/edit) gồm 55 trang với 7 mục bảo vệ. Bản có phần thành viên, giới thiệu đề tài, Use Case, ERD ba mức, công nghệ và ảnh giao diện. Slide 6 có ảnh nhưng thiếu tên, slide 13 trống. Còn thiếu sơ đồ triển khai, sơ đồ tổ chức giao diện, sơ đồ hoạt động, kết quả kiểm thử, kết quả và hạn chế, hướng phát triển. Slide 31–32 trình bày MVC. Phiên rà soát chỉ đọc nội dung Canva.
+
+### Bổ sung nội dung trong bản Canva gốc — 10/12/2026
+
+Điền yêu cầu đề tài ở slide 13, chèn mô hình triển khai và sơ đồ tổ chức giao diện ở slide 33–34, rồi thêm sơ đồ hoạt động đặt dịch vụ, kết quả và hạn chế, hướng phát triển ở slide 57–59. Dùng logo từ mẫu gốc, tiêu đề xanh–cam, nền sáng và chữ xanh đậm. Cập nhật mục lục slide 8–9. Đã xác nhận Canva lưu 60 trang và slide cảm ơn ở cuối. Theo yêu cầu, bỏ qua phần kiểm thử. Slide 6 vẫn chờ xác nhận tên thành viên.
+
+### Thiết kế lại slide công nghệ trong Canva — 10/12/2026
+
+Chỉnh trực tiếp slide 24 của bản Canva gốc. Giữ danh mục công nghệ, logo FPT Polytechnic, nền và số trang. Sắp xếp nội dung thành năm khối có thể chỉnh sửa với tiêu đề xanh–cam. Đã kiểm tra bố cục và trạng thái lưu trên slide 24/60.
+
+### Chỉnh nội dung hạn chế trên slide 58 — 10/12/2026
+
+Cập nhật cột Hạn chế trong Canva để nêu rõ ba điểm: thanh toán online ở mức mô phỏng, bản demo chạy trong môi trường phát triển và chưa có nhắc lịch tự động trước giờ hẹn. Đã kiểm tra nội dung, bố cục và trạng thái lưu.
+
+Cập nhật cột Kết quả đạt được trên slide 58 theo ba vai trò: khách hàng đặt và theo dõi lịch, nhân viên cập nhật tiến độ và thu tiền mặt, quản trị viên quản lý tài khoản, dịch vụ, phòng và ca làm. Đã kiểm tra cả ba ý vừa khung và Canva đã lưu.
+
+### Lưu bộ script SQL vào src/main/database — 10/12/2026
+
+Đã sao chép 12 script SQL từ thư mục `database/` ở gốc dự án vào `src/main/database/`, gồm schema `petcare.sql`, migration `petcare_14_tables.sql` và dữ liệu mẫu `petcare_sample_data.sql`. Đã đối chiếu SHA-256 của từng tệp với bản gốc.
+
+### Gộp bộ SQL thành hai file — 10/12/2026
+
+Thư mục `src/main/database/` có `petcare.sql` để cài schema 14 bảng cùng thủ tục và phân quyền, và `petcare_sample_data.sql` để nạp tài khoản, danh mục, lịch làm và dữ liệu giao dịch demo. Chạy file schema trên database trống trước. Kiểm tra trên SQL Server Express với database tạm xác nhận schema có 14 bảng và nạp seed hai lần cho cùng số bản ghi, đạt kiểm tra toàn vẹn.
+
+### Đặt hai file SQL vào thư mục database ở gốc dự án — 10/12/2026
+
+Đã chuyển hai file SQL đã kiểm thử sang `database/petcare.sql` và `database/petcare_sample_data.sql`. Đã đối chiếu SHA-256 khi chuyển, bỏ các script SQL rời đã được gộp và giữ các sơ đồ ERD. Chạy file schema trên database trống trước, rồi chạy file mẫu.
+
+### Ghi thông tin demo ở đầu file SQL — 10/12/2026
+
+Đã thêm phần tóm tắt tài khoản đăng nhập và dữ liệu demo ở đầu `database/petcare_sample_data.sql`.
+
+### Soạn chi tiết thực thể PetCare — 10/12/2026
+
+Bổ sung bản nội dung mục 3.3 trong docs/PETCARE_ENTITY_DICTIONARY.md, đối chiếu đủ 14 bảng vật lý trong database/petcare.sql, gồm PK, FK, thuộc tính và ràng buộc chính. Ghi rõ năm view tương thích sau hợp nhất. Chưa chèn được vào báo cáo trực tuyến do Google Docs hết thời gian kết nối.
+
+### Định dạng chi tiết thực thể theo ảnh mẫu — 10/12/2026
+
+Đổi mục 3.3 sang 14 bảng riêng theo từng thực thể, gồm 105 thuộc tính với ba cột Thuộc tính, Kiểu dữ liệu và Mô tả. Bản HTML trong docs/PetCare-ChiTietThucThe.html dùng tiêu đề phân cấp và đường viền bảng theo ảnh mẫu. Bản Markdown đồng bộ tại docs/PETCARE_ENTITY_DICTIONARY.md. Google Docs tiếp tục hết thời gian kết nối nên chưa chèn vào bản trực tuyến.
+
+### Chèn 14 bảng chi tiết thực thể vào Google Docs — 10/12/2026
+
+Đã chèn mục 3.3 ngay sau ERD và trước chương 4. Mỗi thực thể có tiêu đề xanh và bảng viền đen gồm Thuộc tính, Kiểu dữ liệu, Mô tả theo ảnh mẫu. Đối chiếu và sửa các cột thời điểm dùng DATETIME2 trong bản chuẩn bị. Đã làm mới mục lục và kiểm tra bản PDF.
+
+### Bổ sung sơ đồ hoạt động và chú tích giao diện — 10/12/2026
+
+Mục 2.4 gồm sơ đồ đặt lịch có sẵn và bảy sơ đồ mới về đăng nhập, đăng ký và xác thực, đổi mật khẩu, đặt lại mật khẩu, hủy lịch, thu tiền và đánh giá. Mục 4.4 có mười bảng Description, Input, Process, Output, Role theo mẫu, gồm bảng riêng cho chín nhóm màn hình và bảng cho bộ ảnh tổng hợp. Đã cập nhật mục lục, kiểm tra mẫu sơ đồ và bảng trực tiếp trong Google Docs. Xuất PDF hết thời gian nên kiểm tra bố cục trên tài liệu trực tuyến.
+
+## 10/12/2026 - Báo cáo PetCare
+
+- Thay tám sơ đồ trong mục 2.4 của Google Docs bằng sơ đồ hoạt động hai làn theo vai trò và hệ thống. Giữ các tiêu đề 2.4.1–2.4.8 và phần mô tả luồng đặt lịch.
+- Căn tiêu đề cùng trang với sơ đồ, cập nhật mục lục và kiểm tra các sơ đồ nằm ở trang 15–22.
+
+### Khôi phục PetCare trên Tomcat cổng 8080
+
+- Log Tomcat ghi nhận `NoClassDefFoundError: jakarta/mail/MessagingException` khi khởi tạo `AuthFilter`. Context gốc khởi động thất bại nên `http://localhost:8080/` trả 404.
+- `conf/Catalina/localhost/ROOT.xml` nạp thư viện từ `target/petcare/WEB-INF/lib` của Maven. Chạy Maven `package` nếu thư mục này chưa có hoặc cần cập nhật dependency. SmartTomcat có thể ghi lại `ROOT.xml` khi khởi động từ IDE.
+- Đã khởi động lại Tomcat với cấu hình này và xác nhận `/`, `/home` và `/login` đều trả HTTP 200.
+
+### Giải phóng cổng cho SmartTomcat
+
+- Bản Tomcat chạy nền từ lần kiểm tra trước giữ cả cổng HTTP `8080` và cổng shutdown `8005`. Đã dừng bản đó bằng `catalina.bat stop`.
+- SmartTomcat đã tạo lại `ROOT.xml`. Đã bổ sung các JAR runtime còn thiếu từ `target/petcare/WEB-INF/lib` vào `F:/asm-jav102/lib` để Tomcat nạp qua `CATALINA_BASE`. Thư mục này nằm trong Git ignore. Khi đổi phiên bản dependency, cập nhật các JAR tương ứng trong thư mục này.
+- Đã chạy thử với `ROOT.xml` do SmartTomcat tạo. Ba đường dẫn `/`, `/home` và `/login` đều trả HTTP 200. Sau đó đã dừng bản chạy thử và xác nhận cả hai cổng đã trống để chạy từ IntelliJ.
+
+### Danh mục dịch vụ trên trang chủ lấy từ SQL Server — 10/12/2026
+
+- Thẻ trên `/home` và `/trang-chu` lấy dịch vụ đang mở, combo có thành phần đủ điều kiện đặt và phòng không bảo trì qua các DAO của luồng đặt lịch. Giá, mô tả, thời lượng dịch vụ, thành phần combo và loại phòng lấy từ database. Bộ lọc Grooming & Spa dùng nhóm GROOMING trong cơ sở dữ liệu.
+- Bỏ đánh giá và giá theo cân nặng viết cứng trên thẻ. Báo trạng thái rõ ràng khi danh mục rỗng hoặc truy vấn thất bại. `/index.jsp` truy cập trực tiếp chuyển về `/home`.
+- Kiểm tra trên Tomcat riêng, cả `/home`, `/` và `/index.jsp` trả HTTP 200 và hiển thị 8 thẻ từ database. Đóng gói WAR thành công. Surefire 3.5.6 chạy 112 test, 109 đạt và 3 test tích hợp bỏ qua.
+
+- Liên kết đặt lịch trên thẻ trang chủ chỉ truyền tab đặt lịch, bỏ `comboId` và `roomId` khỏi URL. Khách chọn combo hoặc phòng trong biểu mẫu. Kiểm tra mã trang chủ không chứa tham số ID và đóng gói WAR thành công.
+
+### Định dạng đặc tả Use Case PetCare — 12/12/2026
+
+- Trình bày UC01–UC04 trong mục 2.5 của Google Docs bằng bốn bảng hai cột, giữ nguyên nội dung và số mục. Đã làm mới mục lục.
+
+- Đổi bốn bảng đặc tả mục 2.5 sang viền đen, nền trắng. Khôi phục tiêu đề riêng của UC01 và UC02, rồi cập nhật mục lục.
+
+- Viết lại mục 7 Kết luận trong Google Docs, làm rõ kết quả theo từng vai trò, ví dụ luồng đặt lịch, các điểm cần kiểm tra khi triển khai và hướng phát triển.
+
+- Thêm mục 7.1 Hướng phát triển trong báo cáo PetCare, gồm mở rộng kiểm thử, thanh toán trực tuyến, nhắc lịch tự động và báo cáo vận hành. Đã xác nhận mục lục hiển thị trang 71.
+
+- Sắp xếp báo cáo Google Docs theo dàn ý tám chương. Bổ sung đặc tả bài toán và sơ đồ tổ chức giao diện, chuyển mô hình triển khai vào chương 3, chuyển tám sơ đồ hoạt động vào chương 4, đưa cài đặt lên trước kiểm thử và tách kết quả, hạn chế, hướng phát triển. Đã cập nhật mục lục và xác nhận các mục 4.1–4.8. Số hình nằm trong ảnh gốc được giữ nguyên.
+
+- Đồng bộ tiêu đề báo cáo PetCare theo Times New Roman và cỡ chữ theo cấp, chuẩn hóa số chương 1, căn chương 1 và 6 lên đầu trang, làm mới mục lục và kiểm tra số trang.
+
+- Đổi số in trong tám ảnh sơ đồ hoạt động thành Hình 4.1–4.8. Thay ảnh tại chỗ, giữ bố cục và nội dung sơ đồ. Đã kiểm tra mỗi mục 4.1–4.8 nằm trên một trang riêng từ 59 đến 66, mục 5 bắt đầu ở trang 67 và mục lục đã làm mới.
+
+- Chỉnh câu chữ và mũi tên của Hình 4.2 Đăng nhập theo LoginServlet và AuthService. Làm rõ thao tác gửi yêu cầu, kiểm tra tài khoản, hiển thị lỗi, lưu phiên và chuyển trang theo vai trò. Đã xác minh ảnh mới trong Google Docs.
+
+- Tách kết quả đối chiếu thông tin đăng nhập (Đúng/Sai) khỏi bước xét trạng thái tài khoản và xác thực email (Đạt/Chưa đạt) trong Hình 4.2. Đã kiểm tra hình thay thế trong Google Docs.
+
+- Rà và sửa bảy sơ đồ hoạt động còn lại trong chương 4. Làm rõ câu hỏi, nhánh và các bước xử lý, đặc biệt tách đăng ký khỏi xác thực email, gửi yêu cầu khỏi đặt lại mật khẩu và tra cứu khoản thu khỏi xác nhận đã nhận tiền. Đã thay ảnh trong Google Docs.
+
+- Sửa quyết định trùng email hoặc số điện thoại trong Hình 4.3 để Có báo trùng và Không đi tiếp. Tăng kích thước, độ đậm và khoảng cách nhãn nhánh của cả tám sơ đồ. Đã kiểm tra trực quan từng hình trong Google Docs.
+
+## Chạy toàn bộ phần còn lại của Test Plan — 12/12/2026
+
+- Theo yêu cầu người dùng "chạy tiếp toàn bộ" (sau khi 2 lỗi gốc đã PASS hoàn toàn ở mục 15 `docs/TEST_PLAN.md`), đã chạy thật qua browser + `curl` (cookie session thật, cả 3 vai trò) toàn bộ phần còn lại: đặt lịch 2 loại (dịch vụ/phòng), hủy lịch, thanh toán CASH/ONLINE, đánh giá, thông báo, check-in nhân viên, quản lý tài khoản/danh mục admin, báo cáo, và bảo mật (XSS/CSRF/IDOR/race condition). Chi tiết đầy đủ từng test case nằm ở mục 16 `docs/TEST_PLAN.md`.
+- **Phát hiện bảo mật thật, chưa từng ghi nhận trước đây: toàn bộ servlet `/customer/*` không có kiểm tra CSRF token** (khác với `/staff/*` có filter CSRF và `/admin/*` tự kiểm tra CSRF riêng từng servlet — cả 2 nhóm này đều chặn đúng). Xác nhận bằng `curl POST` không kèm token vào xóa thú cưng, đặt lịch, thanh toán, đánh giá, hủy lịch — tất cả đều thành công. **Cần vá**: thêm 1 `Filter` CSRF dùng chung cho `/customer/*`, có thể tái dùng gần như nguyên bản `StaffCsrfFilter`.
+- Xác nhận lại bằng test thật: hủy một lịch hẹn **đã thanh toán đủ (PAID)** vẫn thành công mà không có bất kỳ hướng dẫn hoàn tiền nào hiện ra — bất tiện mục 9.10 trong Test Plan vẫn còn tồn tại, không phải suy đoán.
+- Test lại race condition tạo khách vãng lai trùng SĐT (2 request đồng thời): **không tạo trùng tài khoản** (chỉ 1 bản ghi), nhẹ hơn lo ngại ban đầu — chỉ còn là trải nghiệm xấu (request thứ 2 báo lỗi phải thử lại) chứ không còn là rủi ro toàn vẹn dữ liệu.
+- Cố tình **không** live-test việc nâng một tài khoản lên ADMIN (ADM-ACC-10) dù đã đọc code xác nhận được phép — vì đọc code (`QuanLyTaiKhoanServlet.requireUnprotectedAccount`) cho thấy thao tác này **không thể hoàn tác** qua giao diện (không ai, kể cả admin khác, khóa/sửa/hạ quyền lại được tài khoản ADMIN), nên không tự ý tạo ra một tài khoản ADMIN vĩnh viễn trên DB chia sẻ thật.
+- Không test CUS-AUTH liên quan xác thực email/đặt lại mật khẩu qua link thật (cần hộp thư thật, không có công cụ đọc email trong phiên này) và không test upload avatar thật qua Cloudinary (cần file ảnh/giả mạo nhị phân thật) — cả hai cần người kiểm tra tay.
+- Dữ liệu QA tạo ra trong lượt test (tài khoản `QA Create Test 1212`, `QA Race Test A` #22, ca trực `staff.demo` 2026-12-20 09:00–12:00, lịch hẹn #25/#27/#29/#30) được giữ lại, đặt tên rõ ràng, không cần dọn — không ảnh hưởng dữ liệu thật.
+- Không sửa code/DB trong lượt này — chỉ test và ghi nhận kết quả. Việc vá lỗ hổng CSRF `/customer/*` và quyết định có vá bất tiện hoàn tiền/race condition walk-in hay không, để người dùng quyết định ở bước tiếp theo.
+
+## Vá lỗ hổng CSRF `/customer/*` (SEC-02) — 12/12/2026
+
+- Theo yêu cầu người dùng "vá CSRF ngay", đã tạo `src/main/java/com/petcare/filter/CustomerCsrfFilter.java` theo đúng mẫu `StaffCsrfFilter` có sẵn (sinh `customerCsrfToken` trong session, bắt buộc mọi POST của vai trò CUSTOMER phải gửi đúng token, sai/thiếu thì 403) và thêm hidden input `csrfToken` vào cả 8 form POST trong 5 trang customer (`quanLyThuCung.jsp`, `datLich.jsp`, `thanhToan.jsp`, `danhGia.jsp`, `lichHenDanhSach.jsp`).
+- Máy này không có `mvn` hay IDE build tool nào khả dụng cho Claude Code — biên dịch file filter mới trực tiếp bằng `javac` (JDK tại `C:\Program Files\Java\jdk-26.0.2`, classpath gồm `target/classes` + `servlet-api.jar` của Tomcat) ra thẳng `target/classes`, sau đó tự restart Tomcat (đã có quyền từ trước) để nạp `@WebFilter` mới.
+- Verify lại thật bằng `curl`: POST không kèm `csrfToken` tới `/customer/lich-hen` và `/customer/thanh-toan` đều bị chặn **403** (trước đây đi qua trót lọt); gửi kèm đúng token lấy từ session thì vẫn hoạt động bình thường — test thật một giao dịch thanh toán ONLINE (GD #17) và một lượt đặt lịch (lịch #32) để xác nhận không bị gãy chức năng. Xác nhận STAFF/ADMIN không bị ảnh hưởng.
+- Chi tiết đầy đủ ở mục 17 `docs/TEST_PLAN.md`. **Lỗ hổng SEC-02 đã được vá và xác nhận PASS.**
+
+## Chạy tiếp các test case "an toàn" còn lại — 12/12/2026
+
+- Theo yêu cầu người dùng, chạy tiếp các nhóm test case tự làm được mà không cần quyền đặc biệt (CUS-AUTH/PROFILE/BOOK/APPT/PAY, STF, ADM-CAT/OPS, E2E-01/02/03) — không đụng tới ADM-ACC-10, E2E-04/05, SEC-05 (rủi ro/không thể hoàn tác, đã nói rõ với người dùng trước khi bắt đầu).
+- Kết quả đầy đủ (PASS/FAIL/không kiểm được + lý do) nằm ở mục 18 `docs/TEST_PLAN.md`.
+- **Phát hiện bảo mật mới: `/profile` (dùng chung cho cả 3 vai trò, gồm cả upload avatar `/profile/media`) cũng KHÔNG có bảo vệ CSRF** — cùng họ lỗ hổng với `/customer/*` đã vá ở mục 17, nhưng filter mới không che được route này vì nó không nằm trong `/customer/*`. Xác nhận thật bằng `curl POST` không token đã đổi được tên thật của khách (đã khôi phục ngay).
+- **Phát hiện lỗi "CUS-PROFILE-02 FAIL" ban đầu — SAU ĐÓ TỰ RÚT LẠI, là lỗi test của chính tôi**: lúc đầu tưởng đổi SĐT trùng tài khoản khác không bị chặn, nhưng nguyên nhân là tôi dùng regex `0[0-9]{9}` (bắt đúng 10 số) đọc nhầm SĐT 11-số thật của tài khoản #18 (`03959240241`) thành 10 số (`0395924024`) — một SĐT chưa ai dùng, nên hệ thống chấp nhận là đúng. Test lại với đúng 11 số thì bị chặn chính xác. **Không có lỗi thật ở đây, đã sửa lại kết luận trong `docs/TEST_PLAN.md`.**
+- **Đính chính 1 phát hiện sai trước đó**: nhận định "hủy lịch đã thanh toán không có hướng dẫn hoàn tiền nào" (mục 16) là sai — thực ra form hủy CÓ cảnh báo rõ ràng kèm đúng số tiền khi lịch đã thanh toán, chỉ là tôi kiểm tra sau khi đã hủy xong nên không còn thấy form nữa. Đã sửa lại trong `docs/TEST_PLAN.md`.
+- Phát hiện seed-data: không có admin UI nào quản lý `StaffSkills`, và chỉ có đúng 1 nhân viên (staff.demo) có 1 kỹ năng (Grooming) đang hoạt động — khiến không thể live-test Combo nhiều dịch vụ (CUS-BOOK-07, CUS-APPT-03); đã xác nhận logic liên quan qua đọc code thay vì test trực tiếp.
+
+## Vá lỗ hổng CSRF còn sót ở `/profile` (mọi vai trò) — 12/12/2026
+
+- Theo yêu cầu người dùng "Vá cả 2" (gồm cả phát hiện CUS-PROFILE-02 ở trên, nhưng phát hiện đó hóa ra là lỗi test, không cần vá gì).
+- Tạo filter mới `src/main/java/com/petcare/filter/ProfileCsrfFilter.java`, cùng khuôn mẫu `StaffCsrfFilter`/`CustomerCsrfFilter`: `@WebFilter(urlPatterns={"/profile","/profile/*","/ho-so"})`, kiểm tra `SessionUtil.isLoggedIn()` (áp dụng mọi vai trò, không giới hạn CUSTOMER), session attribute `profileCsrfToken`.
+- Thêm `csrfToken` hidden field vào 2 form POST trong `profile.jsp` (`updateProfile`, `changePassword`); thêm `data-csrf-token` vào `<body>`; sửa `assets/js/profile-media-editor.js` để gắn `csrfToken` vào `FormData` của cả 2 request upload/remove ảnh tới `/profile/media`.
+- Biên dịch bằng `javac` thẳng vào `target/classes` (không có Maven), khởi động lại Tomcat, verify thật bằng 1 tài khoản QA mới đăng ký (không dùng tài khoản thật vì không biết mật khẩu): POST không token → 403 (cả `/profile` và `/profile/media`); POST có token đúng → thành công, đổi tên/xóa ảnh đại diện hoạt động bình thường.
+- STAFF/ADMIN không re-test live (mất phiên do restart Tomcat, không biết mật khẩu thật, không đoán/brute-force) nhưng xác nhận qua code: `isLoggedIn()` không phân biệt vai trò, `profile.jsp` dùng chung form cho cả 3 vai trò → hành vi chắc chắn giống nhau.
+- Chi tiết đầy đủ ở mục 18 `docs/TEST_PLAN.md`. **Lỗ hổng CSRF ở `/profile` và `/profile/media` đã được vá và xác nhận PASS.**
+
+### Giải phóng cổng SmartTomcat — 12/12/2026
+- Tomcat nền của PetCare (PID 23856) giữ 8005 và 8080. Đã dừng bằng `catalina.bat stop` với `CATALINA_BASE=F:\asm-jav102` và xác nhận cả hai cổng đều trống. Chạy lại từ IntelliJ để tránh mở hai bản cùng lúc.
+
+### Kịch bản demo PetCare 5 phút — 12/12/2026
+- [Kịch bản và lời thoại](docs/DEMO_5_PHUT.md) theo luồng E2E-01, có bước quản trị viên xác nhận, chuẩn bị dữ liệu và phương án dự phòng.
+- Bổ sung phần xem chi tiết hóa đơn ngay trong Lịch hẹn (3:25–4:00), giữ 20 giây đánh giá và tổng thời lượng 5 phút.
+
+### Chi tiết hóa đơn khách hàng — 12/12/2026
+- Từ Lịch hẹn hoặc Thanh toán, chọn **Chi tiết hóa đơn** để mở `/customer/lich-hen?invoiceId=<mã lịch>`. Servlet kiểm tra chủ lịch theo tài khoản đăng nhập và loại lịch nháp trước khi đọc giao dịch.
+- `WEB-INF/views/customer/hoaDon.jsp` dùng chung `WEB-INF/includes/appointmentItems.jspf` với danh sách lịch. Hiển thị dịch vụ hoặc phòng, số tiền đã thu, chờ, hoàn và lịch sử giao dịch. Có thể in và chuyển sang thanh toán nếu còn được phép thu.
+- Đã biên dịch servlet bằng javac và chạy thử ba JSP với dữ liệu mẫu trên Tomcat tạm. Cả ba trả HTTP 200, kiểm tra được hai liên kết và dòng giao dịch. Chưa thử với phiên khách hàng và SQL Server thật.
+
+### Tìm kiếm nâng cao lịch hẹn và hóa đơn — 12/12/2026
+- Trong Lịch hẹn của tôi, nhập mã lịch (ví dụ #123), tên thú cưng, dịch vụ, combo, nhân viên hoặc phòng. Hỗ trợ tiếng Việt không dấu và kết hợp trạng thái lịch, loại lịch, thanh toán, ngày tạo lịch và tổng tiền (đồng). Khoảng lọc gồm cả hai đầu.
+- `AppointmentSearch` lọc danh sách của khách đang đăng nhập, dùng lại dữ liệu đã tải cho thống kê. Hiển thị số kết quả và nút xóa bộ lọc. Mở hóa đơn từ lịch tìm được.
+- Đã chạy trực tiếp 3 phương thức kiểm thử trong `AppointmentSearchTest` và thử hiển thị 3 JSP trên Tomcat tạm bằng dữ liệu mẫu. Chưa kiểm thử với tài khoản thực và SQL Server.
+
+### Thống kê nâng cao cho quản trị viên — 12/12/2026
+- Tại `/admin/bao-cao`, chọn khoảng ngày để so sánh thu, hoàn, thực thu, lịch tạo, lịch hoàn thành, khách và thú cưng mới với kỳ liền trước cùng số ngày. Chênh lệch bằng kỳ này trừ kỳ trước.
+- Bình quân thực thu tính cả ngày không giao dịch. Tỷ lệ hoàn thành và hủy/vắng tính trên lịch tạo trong kỳ trừ nháp, hiện dấu gạch khi không có mẫu. Ngày cao điểm dựa trên số lịch tạo, lấy ngày đầu nếu bằng nhau.
+- Biểu đồ bao quát toàn kỳ theo ngày đến 31 ngày, kỳ dài hơn gộp theo tháng trong phạm vi đã chọn. CSV giữ dữ liệu từng ngày.
+- Đã biên dịch Java 17, chạy trực tiếp cả 4 phương thức AdminReportTest đạt và thử JSP với dữ liệu mẫu rỗng, 20 ngày và 40 ngày trên Tomcat tạm (HTTP 200). Chưa kiểm thử truy vấn với SQL Server thật.
+
+### Tải hóa đơn PDF và báo cáo Excel — 12/12/2026
+- Khách hàng mở Chi tiết hóa đơn → Tải PDF. `/customer/lich-hen?invoiceId=42&format=pdf` dùng cùng kiểm tra chủ lịch và loại lịch nháp như trang chi tiết. `InvoicePdf` dùng iText 5.5.13.3 (AGPL hoặc giấy phép thương mại), logo PetCare, nhúng phông Arial trên Windows hoặc DejaVu Sans trên Linux. Có thể chỉ định đường dẫn TTF hỗ trợ tiếng Việt qua `-Dpetcare.pdf.font=...`.
+- Admin mở Báo cáo hệ thống → Áp dụng khoảng ngày → Xuất Excel. `/admin/bao-cao?from=2026-12-01&to=2026-12-12&format=xlsx` dùng Apache POI 5.2.5. Bốn trang tính gồm Tổng quan (so sánh kỳ trước, biểu đồ thực thu ngày), Theo ngày, Trạng thái và Top dịch vụ. Vẫn hỗ trợ CSV.
+- Đã khai báo Maven trong pom.xml và bổ sung JAR vào lib cục bộ cho SmartTomcat. Khi dùng IDE, đồng bộ Maven và khởi động lại Tomcat. POI có thể báo thiếu Log4j implementation và dùng SimpleLogger khi chạy trực tiếp.
+- Đã biên dịch với --release 17, chạy 2 phương thức ExportTest đọc lại PDF nhiều trang và XLSX. Tomcat tạm trả HTTP 200 cho cả hai JSP, kiểm tra URL tải đúng mã lịch và ngày. Chưa thử tải qua phiên đăng nhập kết nối SQL Server.
+
+### Đối soát hóa đơn trong Excel quản trị — 12/12/2026
+- Xuất Excel tại /admin/bao-cao có 6 trang tính. Hai trang mới là Danh sách hóa đơn và Chi tiết hóa đơn, có liên kết hai chiều theo mã HD + mã lịch, lọc cột, màu trạng thái và SUBTOTAL theo bộ lọc.
+- AdminOperationsDAO.invoices truy vấn theo ngày tạo lịch trong kỳ, loại nháp. Tiền thu, chờ, hoàn là số liệu tại lúc xuất. Lịch hủy/vắng vẫn giữ giá đặt và không tính phải trả thêm. Tổng quan vẫn tính dòng tiền theo ngày xác nhận.
+- Combo tính một lần, dòng thành phần để trống giá. Lưu trú tính theo đêm. Điều chỉnh là dòng riêng.
+- Kiểm tra SQL Server cục bộ năm 2026 bằng truy vấn đọc, tạo và đọc lại workbook trong bộ nhớ. Đủ 18/18 hóa đơn, 0 sai lệch tổng chi tiết. Cả 3 phương thức ExportTest đạt. Chưa kiểm tra thao tác trong Excel desktop.
+
+### Mở rộng dữ liệu mẫu cho lịch hẹn và hóa đơn — 12/12/2026
+
+Bổ sung 56 lịch vào `database/petcare_sample_data.sql`, nâng tổng khi cài mới lên 58 lịch/hóa đơn, 52 giao dịch (8 khoản hoàn), 13 đánh giá và 29 thông báo. Dữ liệu gồm dịch vụ lẻ, nhiều dịch vụ, combo và lưu trú, với các ca thanh toán đủ, một phần, thất bại, chờ và hoàn tiền. Đã cập nhật tóm tắt và tài khoản demo ở đầu file.
+
+Đã cài schema và chạy script mẫu hai lần trên cùng database thử nghiệm SQL Server Express. Hai lần cho cùng số bản ghi và vượt qua kiểm tra toàn vẹn SQL. Chưa nạp phần mở rộng vào PetCare đang dùng.
+
+### Bổ sung minh chứng báo cáo PetCare — 15/12/2026
+
+- Thêm bảng vấn đề, chức năng và giá trị ở mục 2.1.1; sơ đồ trạng thái lịch hẹn ở mục 3.9; hướng dẫn chạy thử theo vai trò ở mục 5.3; và bảng KT-09 đến KT-12 ở mục 6.2.1. Kết quả lấy từ nhật ký và báo cáo kiểm thử hiện có. Ca đồng thời và xác nhận lặp chưa được chạy. Đã cập nhật mục lục. Phân công nhóm chờ xác nhận.
+
+- Bổ sung chức vụ và phương án phân công đề xuất cho sáu thành viên ở mục 1.1 báo cáo PetCare. Đã rà bảng và cập nhật mục lục.
+
+- Chỉnh Hình 4.1 và 4.3 trong báo cáo PetCare để dùng động từ cho các bước xử lý. Hình đăng ký gộp hai nhánh xác thực vào một nút kết thúc; nhánh trùng vẫn quay lại biểu mẫu. Đã rà hai hình trong Google Docs.
+
+- Bỏ hình thoi gộp nhánh ở Hình 4.3. Hai nhánh xác thực đi thẳng vào một nút kết thúc chung. Đã xác nhận ảnh mới trong Google Docs.
+
+### Đổi tên 14 bảng SQL Server sang tiếng Việt — 15/12/2026
+
+- Dùng tên tiếng Việt không dấu cho 14 bảng vật lý. Cập nhật schema, dữ liệu mẫu, truy vấn Java, fixture kiểm thử và từ điển thực thể. Tên cột, lớp Java và năm view tương thích vẫn dùng quy ước hiện có.
+- `database/petcare_rename_tables_vi.sql` đổi tên tại chỗ trong một giao dịch và cập nhật các thủ tục, view, trigger liên quan. Với database hiện có, sao lưu và dừng ứng dụng, chọn đúng database trong SSMS, chạy migration rồi triển khai WAR mới. Chưa áp dụng vào database đang dùng.
+- Đã kiểm tra cài mới và nâng cấp trên SQL Server Express riêng. Hai đường đều có 58 lịch hẹn mẫu. Chạy lại migration thành công, kiểm tra toàn vẹn đạt; đối chiếu dữ liệu lịch hẹn, thanh toán và tài khoản trước/sau. Maven chạy 120 test, 117 đạt và 3 test tích hợp bỏ qua.
+
+### Đổi tên thuộc tính SQL Server sang tiếng Việt — 15/12/2026
+
+- Việt hóa 105 cột trên 14 bảng, gồm khóa chính và khóa ngoại. Ví dụ `user_id` → `ma_tai_khoan`, `full_name` → `ho_ten`, `created_at` → `ngay_tao`. Cập nhật schema, dữ liệu mẫu, truy vấn JDBC, biểu mẫu quản trị và từ điển thực thể. Tham số thủ tục và kiểu dữ liệu bảng dùng khi truyền danh sách đặt lịch giữ tên hiện có để tương thích với lời gọi.
+- `database/petcare_rename_columns_vi.sql` chạy sau migration đổi tên bảng và xử lý ràng buộc kiểm tra, chỉ mục lọc, cột tính tổng tiền, thủ tục, view và trigger trong cùng transaction. Chưa chạy trên database đang dùng.
+- Đã kiểm tra cài mới và nâng cấp trên SQL Server Express QA, chạy lại migration, kiểm tra toàn vẹn và đối chiếu dữ liệu lịch hẹn, thanh toán, tài khoản. Hai đường đều có 58 lịch mẫu.
+
+### Gộp script nâng cấp tên bảng và tên cột
+
+- Chạy một lần `database/petcare_upgrade_vi.sql` trong database PetCare hiện có để đổi 14 tên bảng và 105 tên cột trong cùng giao dịch.
+- Đã kiểm tra trên SQL Server Express QA với schema tiếng Anh và schema đã Việt hóa. Chạy lại thành công, đối chiếu dữ liệu lịch hẹn, thanh toán và tài khoản, kiểm tra toàn vẹn và xác nhận 58 lịch hẹn mẫu.
+
+- Sửa lỗi 51172 khi mở file gộp từ phiên SSMS đang chọn `master`. Script tự chọn `PetCare` bằng `USE [PetCare]`. Đã thử từ `master` sang database QA và xác nhận nâng cấp, chạy lại, đối chiếu dữ liệu đều đạt.
+
+- Sửa lỗi 51176 trên PetCare cục bộ. Metadata cho thấy `UserTokens.failed_attempts` là cột mở rộng. Hai script nâng cấp xử lý cột này khi có và đổi tên thành `so_lan_that_bai`. SQL Server QA xác nhận giữ nguyên giá trị và chạy lại được. Database PetCare đang dùng chỉ được đọc metadata.
+
+- Sửa lỗi 51177 ở `dbo.sp_helpdiagrams`. Các bước nâng cấp bỏ qua thủ tục và hàm Database Diagrams của SSMS, đồng bộ với việc giữ nguyên `dbo.sysdiagrams`. Đã kiểm tra SQL Server QA với cả cột mở rộng `failed_attempts` và thủ tục sơ đồ, xác nhận thủ tục sơ đồ giữ nguyên và chạy được sau nâng cấp.
+
+### Đồng bộ khóa trong file cài mới PetCare
+
+- `database/petcare.sql` đặt tên rõ ràng cho khóa chính, khóa ngoại và ràng buộc duy nhất. Giữ các quan hệ ghép và bổ sung `MaXacThuc.so_lan_that_bai` với mặc định 0 theo schema trên SQL Server cục bộ.
+- Cài mới trên SQL Server QA và xác nhận 14 bảng, 106 cột, 14 khóa chính, 20 khóa ngoại đang được kiểm tra, hai khóa ngoại ghép và 58 lịch hẹn mẫu. PetCare đang dùng chỉ được đọc metadata.
+
+### Bổ sung dữ liệu nhiều kỳ cho Báo cáo vận hành
+
+- Thêm `database/petcare_operations_sample_data.sql`, chạy sau dữ liệu mẫu cơ bản trên database demo. Thêm lịch dịch vụ, lưu trú, giao dịch tiền mặt/online, hoàn tiền, đánh giá và hồ sơ mới. Phạm vi gồm ba năm dương lịch trước và năm hiện tại tới hôm qua theo giờ Việt Nam.
+- SQL Server QA ngày 15/12/2026 ghi nhận thêm 4.538 lịch, 4.410 giao dịch gồm 284 khoản hoàn, 959 đánh giá và 168 khách đăng ký theo tháng. Có lịch, giao dịch đã chốt và hồ sơ khách mới trong đủ 48 tháng. Chạy lại không tăng số lịch, giao dịch hay đánh giá. Kiểm tra toàn vẹn đạt.
+
+- Khi SSMS hiện nhiều lỗi IntelliSense sau đổi tên bảng, kiểm tra kết quả trong Messages. Đã đọc metadata và xác nhận `dbo.TaiKhoan.thu_dien_tu` tồn tại trên PetCare. Phiên SSMS trong ảnh vẫn chạy bản seed cũ dùng `@batch`; bản trên ổ đĩa xử lý theo lô và đã chạy thành công trong khoảng 57 giây trên QA.
+
+### Dữ liệu demo lịch đang xử lý và hoàn tiền khác kỳ
+
+- `database/petcare_operations_scenarios.sql` chạy sau seed báo cáo. Tạo một lịch chờ xác nhận, một lịch đã xác nhận và một lịch đang thực hiện trong cửa sổ 7 ngày. Thêm sáu cặp giao dịch thu vào ngày cuối tháng và hoàn vào ngày đầu tháng sau.
+- Đánh dấu dữ liệu mẫu theo tuần và tháng để chạy lại cùng kỳ không tạo trùng. Chỉ chạy trên database demo.
+
+- SQL Server QA xác nhận mỗi trạng thái có một lịch, sáu cặp giao dịch nằm ở hai tháng liền kề và chạy lần hai không tăng số lượng. Kiểm tra toàn vẹn đạt.
+
+- Cập nhật bản `petcare_operations_scenarios.sql` với alias đủ hai cột `v(case_id,final_status)` và đánh dấu bản đã sửa lỗi 8158 ở đầu file. File dữ liệu mẫu cơ bản ghi thứ tự chạy hai script báo cáo.
+
+### Gộp toàn bộ dữ liệu demo vào petcare_sample_data.sql
+
+- `database/petcare_sample_data.sql` chứa dữ liệu cơ bản, lịch sử báo cáo nhiều năm và các ca vận hành bổ sung đã sửa lỗi 8158. Chạy một lần sau khi có schema PetCare tiếng Việt trên database demo. Hai script con vẫn dùng được khi chỉ cần chạy một phần.
+
+- Kiểm tra file gộp trên SQL Server QA. Database mới có 4.605 lịch hẹn, đủ ba trạng thái đang xử lý và sáu cặp thu–hoàn khác tháng. Chạy toàn bộ file lần hai giữ nguyên số lịch hẹn, giao dịch và thông báo.
+
+## Xác minh đổi tên bảng/cột tiếng Việt đã áp dụng xong trên database chia sẻ — 15/12/2026
+
+- Theo yêu cầu người dùng ("database đã đổi tên các bảng, phải cập nhật models vân vân"), đã kiểm tra lại: phần code (models, DAO, `database/petcare.sql` và các script migration) **đã được cập nhật xong trong commit `fd8980f`** (đã nằm trên `HEAD`, không còn gì uncommitted) — DAO đọc/ghi đều dùng tên bảng/cột tiếng Việt (`dbo.TaiKhoan`, `ma_tai_khoan`, `ho_ten`...), không còn nơi nào trong `src/` tham chiếu tên bảng tiếng Anh cũ (`dbo.Users`, `dbo.Pets`...). Riêng model Java (`Users.java`, `Pets.java`...) không cần đổi vì tên trường Java độc lập với tên cột DB, chỉ `StaffSkills.java` (scaffold, chỉ có comment nêu tên bảng) đã được sửa comment ở đúng commit trên.
+- `mvn compile` và `mvn test-compile` (Maven IntelliJ, `-Dmaven.repo.local=C:/Users/ADMIN/.m2/repository`) chạy sạch, không lỗi.
+- Các mục "Chưa áp dụng vào database đang dùng" / "Chưa chạy trên database đang dùng" ghi ở hai mục phía trên (lúc viết migration) **nay đã lỗi thời**: chạy `DatabaseConnectionTest` (chỉ đọc) nhắm database chia sẻ `bunnny.tail1f20d2.ts.net` xác nhận `dbo.TaiKhoan` tồn tại và có 200 dòng; truy vấn `sys.tables` (chỉ đọc) xác nhận đủ 13 bảng tên tiếng Việt (`TaiKhoan`, `ThuCung`, `DichVu`, `GoiDichVu`, `ChiTietGoiDichVu`, `KyNangNhanVien`, `CaLamViec`, `GioMoCua`, `PhongLuuTru`, `LichHen`, `ChiTietLichHen`, `ThanhToan`, `ThongBao`) và không còn bảng tiếng Anh cũ nào (`Users`, `Pets`, `Services`...) — tức ai đó đã tự chạy `petcare_upgrade_vi.sql` (hoặc tương đương) trên database chính sau khi viết các mục ghi chú trên.
+- Kết luận: không còn việc gì cần làm thêm cho yêu cầu này — code và database chia sẻ đã khớp nhau hoàn toàn về tên bảng/cột tiếng Việt. Không sửa thêm file nào trong lượt này ngoài cập nhật ghi chú này.
+
+## Kiểm tra lại (phiên khác) — xác nhận không cần sửa code, phát hiện 1 việc cần hỏi người dùng — 15/12/2026
+
+- Theo yêu cầu người dùng "kiểm tra xem có cần sửa code nào không vì database đã thay đổi", đã tự grep độc lập toàn bộ `src/main/java` (không dựa vào ghi chú mục trên) tìm `rs.get*(...)` và `dbo.<Tên bảng cũ>` theo 14 bảng tiếng Anh cũ: không còn chỗ nào đọc cột hoặc gọi bảng bằng tên tiếng Anh cũ. Các chỗ còn thấy `dbo.Reviews` trong `AppointmentDAOImpl`/`ReviewDAOImpl` là view tương thích có thật trong `petcare.sql` (dòng ~2195, `CREATE VIEW dbo.Reviews AS ...`), không phải sót tên bảng. Xác nhận lại kết luận mục trên vẫn đúng: **không cần sửa code nào thêm**.
+- ⚠️ Phát hiện khi kiểm tra `git status`: toàn bộ `database/.gitkeep`, `database/petcare.sql`, `database/petcare_operations_sample_data.sql`, `database/petcare_operations_scenarios.sql`, `database/petcare_rename_columns_vi.sql`, `database/petcare_rename_tables_vi.sql`, `database/petcare_sample_data.sql`, `database/petcare_upgrade_vi.sql` đang ở trạng thái **staged để xóa** (đã `git add` sau khi xóa khỏi thư mục, chưa commit) — không rõ do ai/phiên nào làm, không phải do lượt kiểm tra này. Việc này **mâu thuẫn** với `PROJECT_STRUCTURE.md` (mục "database", dòng 123-132) vẫn mô tả các file này là script cài đặt/migration chính thức đang dùng, và với chính mục ghi chú phía trên (`fd8980f`) coi các file này là một phần đã hoàn thành của migration.
+- Đã hỏi người dùng; người dùng xác nhận **giữ lại, không xóa**. Đã `git restore --staged database/` rồi `git restore database/` để khôi phục nguyên 7 file (`petcare.sql`, `petcare_operations_sample_data.sql`, `petcare_operations_scenarios.sql`, `petcare_rename_columns_vi.sql`, `petcare_rename_tables_vi.sql`, `petcare_sample_data.sql`, `petcare_upgrade_vi.sql`) về đúng nội dung ở commit `fd8980f`; `database/.gitkeep` không khôi phục lại (file rỗng, không cần thiết vì thư mục đã có nội dung). `git status` sau khi khôi phục chỉ còn `dalam.md` modified (ghi chú này), không còn gì khác uncommitted.
+## Sửa rủi ro "Hủy online không hủy link PayOS" — 15/12/2026
+
+- Rủi ro đã ghi ở mục "Kiểm tra lại tích hợp PayOS — 15/12/2026": `cancelPendingPayment` trước đây chỉ đổi trạng thái nội bộ sang `FAILED`, không gọi PayOS hủy link/QR đã tạo — nếu khách bấm Hủy đúng lúc link còn hiệu lực (60 giây) thì vẫn có thể bị quét/trả tiền sau đó mà hệ thống không đối soát lại được.
+- Đã thêm `cancel(long orderCode)` vào `PayOSGateway` (không throws, best-effort — theo đúng mẫu `CloudinaryUtil.deleteByUrl`) và triển khai trong `PayOSClient` gọi `payOS.paymentRequests().cancel(orderCode)` của SDK `vn.payos:payos-java:2.0.1`, nuốt lỗi + log SLF4J nếu PayOS từ chối (link đã PAID/đã hết hạn/mất mạng...) — không chặn việc khách hủy phía ứng dụng.
+- `PaymentService.cancelPendingPayment` gọi `payOSGateway.cancel(paymentId)` trước khi đổi `FAILED` nội bộ, chỉ khi `method == ONLINE` (CASH không có link PayOS nên bỏ qua); có thêm lớp bọc `try/catch` ở tầng service để chắc chắn lỗi gateway không bao giờ chặn việc hủy cục bộ.
+- 3 test mới trong `PaymentServiceTest` (TDD, theo đúng kiểu mock `Proxy` sẵn có của `PayOSGateway`/`PaymentDAO`): gọi `cancel` đúng mã khi hủy ONLINE, bỏ qua khi hủy CASH, và vẫn hủy cục bộ thành công khi `cancel` ném lỗi. `mvn test`: 147 test, 0 lỗi, 3 tích hợp bỏ qua.
+- Chưa test bằng tiền thật cho đúng nhánh "hủy giữa chừng rồi quét QR cũ" (rủi ro thấp sau khi đã sửa, do PayOS tự chặn link đã bị hủy phía họ) — chỉ xác minh qua test giả lập.
+
+## Sửa lỗi OTP xác thực email/đặt lại mật khẩu bị gãy sau migration 14 bảng — 15/12/2026
+
+- Người dùng báo lỗi "Không thể xử lý lúc này. Vui lòng thử lại sau." khi nhập đúng mã OTP ở `/xac-thuc-email`. Dùng quy trình debug có hệ thống (đọc code → tái hiện lỗi thật trên DB dùng chung qua `sqlcmd` → xác nhận nguyên nhân) thay vì đoán.
+- Nguyên nhân gốc: migration `petcare_14_tables.sql` (10/12/2026) gộp `EmailVerificationTokens`/`PasswordResetTokens` thành view trên `UserTokens`, nhưng bảng mới và 2 view không có cột `failed_attempts` — trong khi `ConsumeEmailVerificationOtp`/`ConsumePasswordResetOtp` (từ `petcare_email_otp.sql`) vẫn đọc/ghi cột này. Gọi thử trực tiếp 2 procedure trên DB dùng chung tái hiện đúng lỗi SQL 207 `Invalid column name 'failed_attempts'` — xảy ra với **mọi** mã OTP, không phân biệt đúng/sai, nên ảnh hưởng toàn bộ người dùng đăng ký từ sau 10/12, cả luồng xác thực email lẫn quên mật khẩu.
+- Xác nhận riêng: bước tạo tài khoản (`AuthService.registerCustomer`) ghi `Users` và gửi OTP **trước, độc lập** với bước nhập OTP — nên tài khoản test trước đó của người dùng vẫn được tạo thành công bình thường, chỉ riêng bước xác thực bị lỗi. Không phải dữ liệu rác.
+- Đã thêm `database/petcare_usertokens_failed_attempts.sql` (idempotent): thêm cột `failed_attempts INT NOT NULL DEFAULT 0` vào `UserTokens`, `CREATE OR ALTER` lại 2 view để lộ cột này ra. Không đổi 2 procedure (vốn đã đúng từ đầu, lỗi nằm ở schema).
+- Tài khoản ứng dụng `petcare_backend` không có quyền `ALTER TABLE` (đúng thiết kế phân quyền) nên người dùng tự chạy migration bằng SSMS trên DB dùng chung `bunnny.tail1f20d2.ts.net`. Sau khi chạy: gọi lại đúng 2 lệnh đã tái hiện lỗi trước đó qua `sqlcmd`, xác nhận hết lỗi 207; người dùng tự xác thực email thật qua web cho tài khoản bị kẹt trước đó, thành công.
+- Lưu ý khi test đăng ký lại: tài khoản dùng email/SĐT cũ **đã tồn tại** (đăng ký thành công từ trước, chỉ chưa xác thực) — đăng ký lại cùng email/SĐT sẽ báo "đã được sử dụng"; cần vào thẳng `/xac-thuc-email` xác thực hoặc dùng "Gửi lại mã" cho đúng tài khoản đó, không đăng ký mới.
+- Chưa chạy lại toàn bộ Maven test suite sau thay đổi này vì không đụng code Java, chỉ sửa schema DB dùng chung.

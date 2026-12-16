@@ -111,6 +111,28 @@ public class DanhGiaServlet extends HttpServlet {
                         "new_review",
                         "Đánh giá mới từ khách hàng",
                         customerName + " vừa đánh giá " + rating + "/5 sao cho lịch hẹn #" + appointmentId + ".");
+            } else if ("update".equals(action)) {
+                int reviewId;
+                int rating;
+                try {
+                    reviewId = Integer.parseInt(trim(request.getParameter("reviewId")));
+                    rating = Integer.parseInt(trim(request.getParameter("rating")));
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Thông tin đánh giá cần sửa không hợp lệ.");
+                }
+                String comment = request.getParameter("comment");
+                reviewService.updateReview(customerId, reviewId, rating, comment);
+                session.setAttribute("reviewSuccess",
+                        "Đã cập nhật đánh giá (#" + reviewId + ") thành " + rating + " sao.");
+            } else if ("delete".equals(action)) {
+                int reviewId;
+                try {
+                    reviewId = Integer.parseInt(trim(request.getParameter("reviewId")));
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Mã đánh giá không hợp lệ.");
+                }
+                reviewService.deleteReview(customerId, reviewId);
+                session.setAttribute("reviewSuccess", "Đã xóa đánh giá #" + reviewId + ".");
             } else {
                 throw new IllegalArgumentException("Hành động không hợp lệ.");
             }

@@ -14,5 +14,27 @@ public interface PayOSGateway {
 
     String getPaymentStatus(long orderCode) throws IOException;
 
-    record PaymentLinkResult(String checkoutUrl, long orderCode) { }
+    /**
+     * Best-effort: cancels the PayOS checkout link itself so it can no longer be paid. Never
+     * throws a checked exception — implementations swallow and log their own failures, matching
+     * how {@code CloudinaryUtil.deleteByUrl} treats a cleanup side effect that must never block
+     * the caller's primary operation.
+     */
+    void cancel(long orderCode);
+
+    record PaymentLinkResult(
+            String checkoutUrl,
+            long orderCode,
+            String qrCode,
+            String bin,
+            String accountNumber,
+            String accountName,
+            long amount,
+            String description,
+            long expiredAt
+    ) {
+        public PaymentLinkResult(String checkoutUrl, long orderCode) {
+            this(checkoutUrl, orderCode, null, null, null, null, 0L, null, 0L);
+        }
+    }
 }

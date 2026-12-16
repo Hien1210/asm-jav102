@@ -105,7 +105,7 @@ public class LoginServlet extends HttpServlet {
         } catch (SQLException e) {
             if (e.getErrorCode() == 229) {
                 request.setAttribute("errorMessage",
-                        "Tài khoản SQL 'petcare_backend' chưa được cấp quyền SELECT trên bảng dbo.Users. "
+                        "Tài khoản SQL 'petcare_backend' chưa được cấp quyền SELECT trên bảng dbo.TaiKhoan. "
                         + "Vui lòng kiểm tra quyền của tài khoản ứng dụng trên SQL Server.");
             } else {
                 request.setAttribute("errorMessage", "Lỗi truy vấn cơ sở dữ liệu SQL Server: " + e.getMessage());

@@ -12,12 +12,82 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=3" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
+    <style>
+        .bk-schedule-hint {
+            margin: 4px 0 14px;
+            padding: 10px 13px;
+            border-radius: 12px;
+            font-size: 0.82rem;
+            line-height: 1.45;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            border: 1px solid var(--pc-border);
+            background: var(--pc-surface-alt);
+            color: var(--pc-text-2);
+        }
+        .bk-schedule-hint.is-ok {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+        .bk-schedule-hint.is-warn {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+        .bk-schedule-hint.is-error {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #991b1b;
+        }
+        .bk-hint-apply-btn {
+            border: 1px solid currentColor;
+            background: #ffffff;
+            color: inherit;
+            border-radius: 999px;
+            padding: 4px 11px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .bk-hint-apply-btn:hover {
+            opacity: 0.88;
+        }
+        .bk-shift-item[data-shift-date] {
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+        }
+        .bk-shift-item[data-shift-date]:hover,
+        .bk-shift-item[data-shift-date]:focus-visible {
+            border-color: var(--pc-primary);
+            background: #f0fdf8;
+            outline: none;
+        }
+        .bk-shift-use {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--pc-primary);
+            background: var(--pc-primary-soft);
+            padding: 3px 9px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+    </style>
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}">
+<body data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-today="${todayIso}" data-tomorrow="${tomorrowIso}" data-skeleton-variant="customer" data-skeleton-entry>
     <%@ include file="/WEB-INF/includes/customerNav.jspf" %>
 
     <c:set var="petCount" value="${fn:length(pets)}" />
     <c:set var="hasPets" value="${not empty pets}" />
+    <c:set var="hasBookingError" value="${not empty errorMessage}" />
+    <c:set var="effectivePetId" value="${hasBookingError && not empty param.petId ? param.petId : preselectedPetId}" />
+    <c:set var="effectiveComboId" value="${hasBookingError && not empty param.comboId ? param.comboId : preselectedComboId}" />
+    <c:set var="effectiveRoomId" value="${hasBookingError && not empty param.roomId ? param.roomId : preselectedRoomId}" />
 
     <main class="pc-main">
         <!-- BOOKING HERO BANNER + 2-STEP PROGRESS -->
@@ -160,7 +230,7 @@
                         <c:otherwise>
                             <div class="bk-pet-chips" role="group" aria-label="Chọn nhanh thú cưng">
                                 <c:forEach var="pet" items="${pets}" varStatus="pst">
-                                    <c:set var="isSelectedPet" value="${(not empty preselectedPetId && preselectedPetId == pet.petId.toString()) || (empty preselectedPetId && pst.first)}" />
+                                    <c:set var="isSelectedPet" value="${(not empty effectivePetId && effectivePetId == pet.petId.toString()) || (empty effectivePetId && pst.first)}" />
                                     <button type="button"
                                             class="bk-pet-chip${isSelectedPet ? ' is-selected' : ''}"
                                             data-quick-pet="${pet.petId}">
@@ -177,7 +247,7 @@
                         </c:otherwise>
                     </c:choose>
 
-                    <details class="bk-quick-add" ${empty pets ? 'open' : ''}>
+                    <details class="bk-quick-add" ${empty pets || (hasBookingError && param.action == 'addPet') ? 'open' : ''}>
                         <summary>
                             <span class="bk-summary-left">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
@@ -192,12 +262,13 @@
                         </summary>
                         <div class="bk-quick-add-body">
                             <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich">
+                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                 <input type="hidden" name="action" value="addPet" />
                                 <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                 <div class="pc-form-row">
                                     <div class="pc-form-group">
                                         <label for="quickPetName">Tên thú cưng <span class="pc-req">*</span></label>
-                                        <input id="quickPetName" class="pc-input" type="text" name="petName" required maxlength="100" placeholder="Ví dụ: Bé Miu, Mochi..." />
+                                        <input id="quickPetName" class="pc-input" type="text" name="petName" required maxlength="100" value="${hasBookingError && param.action == 'addPet' ? fn:escapeXml(param.petName) : ''}" placeholder="Ví dụ: Bé Miu, Mochi..." />
                                     </div>
                                     <div class="pc-form-group">
                                         <label for="quickPetSpecies">
@@ -207,17 +278,17 @@
                                                 <button type="button" class="bk-species-pill" data-fill-species="Mèo">Mèo</button>
                                             </span>
                                         </label>
-                                        <input id="quickPetSpecies" class="pc-input" type="text" name="petSpecies" required maxlength="50" placeholder="Chó / Mèo..." />
+                                        <input id="quickPetSpecies" class="pc-input" type="text" name="petSpecies" required maxlength="50" value="${hasBookingError && param.action == 'addPet' ? fn:escapeXml(param.petSpecies) : ''}" placeholder="Chó / Mèo..." />
                                     </div>
                                 </div>
                                 <div class="pc-form-row">
                                     <div class="pc-form-group">
                                         <label for="quickPetBreed">Giống (không bắt buộc)</label>
-                                        <input id="quickPetBreed" class="pc-input" type="text" name="petBreed" maxlength="100" placeholder="Poodle, Corgi, Anh Lông Ngắn..." />
+                                        <input id="quickPetBreed" class="pc-input" type="text" name="petBreed" maxlength="100" value="${hasBookingError && param.action == 'addPet' ? fn:escapeXml(param.petBreed) : ''}" placeholder="Poodle, Corgi, Anh Lông Ngắn..." />
                                     </div>
                                     <div class="pc-form-group">
                                         <label for="quickPetWeight">Cân nặng kg (không bắt buộc)</label>
-                                        <input id="quickPetWeight" class="pc-input" type="number" name="petWeight" step="0.01" min="0.01" max="999.99" placeholder="Ví dụ: 4.5" />
+                                        <input id="quickPetWeight" class="pc-input" type="number" name="petWeight" step="0.01" min="0.01" max="999.99" value="${hasBookingError && param.action == 'addPet' ? fn:escapeXml(param.petWeight) : ''}" placeholder="Ví dụ: 4.5" />
                                     </div>
                                 </div>
                                 <div class="bk-form-footer">
@@ -380,7 +451,8 @@
 
                             <!-- TAB 1: Đặt 1 dịch vụ lẻ -->
                             <div class="pc-tab-panel ${activeTab == 'service' || empty activeTab ? 'active' : ''}" id="tab-service">
-                                <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich">
+                                <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich" id="singleServiceForm">
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                     <input type="hidden" name="action" value="book" />
                                     <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
@@ -388,7 +460,7 @@
                                         <label>Thú cưng <span class="pc-req">*</span></label>
                                         <select class="pc-select" name="petId" required>
                                             <c:forEach var="pet" items="${pets}">
-                                                <option value="${pet.petId}"${preselectedPetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                             </c:forEach>
                                         </select>
                                     </div>
@@ -400,11 +472,12 @@
                                                 <p class="pc-hint">Hiện chưa có dịch vụ nào mở để đặt lịch.</p>
                                             </c:when>
                                             <c:otherwise>
-                                                <select class="pc-select" name="staffChoice" required>
+                                                <select class="pc-select" name="staffChoice" id="singleStaffChoice" required>
                                                     <c:forEach var="entry" items="${staffByService}">
-                                                        <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
+                                                        <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})" data-duration="${entry.key.durationMinutes}">
                                                             <c:forEach var="staff" items="${entry.value}">
-                                                                <option value="${entry.key.serviceId}_${staff.staffId}">${fn:escapeXml(staff.fullName)}</option>
+                                                                <c:set var="singleChoiceKey" value="${entry.key.serviceId}_${staff.staffId}" />
+                                                                <option value="${entry.key.serviceId}_${staff.staffId}"${hasBookingError && param.action == 'book' && param.staffChoice == singleChoiceKey ? ' selected' : ''}>${fn:escapeXml(staff.fullName)}</option>
                                                             </c:forEach>
                                                             <c:if test="${empty entry.value}">
                                                                 <option disabled>Chưa có nhân viên nhận dịch vụ này</option>
@@ -418,17 +491,19 @@
 
                                     <div class="pc-form-row">
                                         <div class="pc-form-group">
-                                            <label>Ngày hẹn <span class="pc-req">*</span></label>
-                                            <input class="pc-input" type="date" name="bookingDate" min="${todayIso}" value="${tomorrowIso}" required />
+                                            <label for="singleBookingDate">Ngày hẹn <span class="pc-req">*</span></label>
+                                            <input id="singleBookingDate" class="pc-input" type="date" name="bookingDate" min="${todayIso}" value="${hasBookingError && param.action == 'book' && not empty param.bookingDate ? fn:escapeXml(param.bookingDate) : tomorrowIso}" required />
                                         </div>
                                         <div class="pc-form-group">
-                                            <label>Giờ hẹn <span class="pc-req">*</span></label>
-                                            <input class="pc-input" type="time" name="bookingTime" value="09:00" required />
+                                            <label for="singleBookingTime">Giờ hẹn <span class="pc-req">*</span></label>
+                                            <input id="singleBookingTime" class="pc-input" type="time" name="bookingTime" value="${hasBookingError && param.action == 'book' && not empty param.bookingTime ? fn:escapeXml(param.bookingTime) : '09:00'}" required />
                                         </div>
                                     </div>
 
+                                    <div class="bk-schedule-hint" id="singleScheduleHint" hidden></div>
+
                                     <div class="bk-form-footer">
-                                        <span class="bk-form-note">Hệ thống kiểm tra tự động theo giờ mở cửa và ca trực nhân viên.</span>
+                                        <span class="bk-form-note">Khung giờ cần ở tương lai, trong giờ mở cửa và khớp ca trực nhân viên (xem cột bên phải).</span>
                                         <button type="submit" class="pc-btn pc-btn-primary">Xác nhận đặt lịch</button>
                                     </div>
                                 </form>
@@ -437,6 +512,7 @@
                             <!-- TAB 2: Đặt nhiều dịch vụ trong 1 lịch hẹn -->
                             <div class="pc-tab-panel ${activeTab == 'multi' ? 'active' : ''}" id="tab-multi">
                                 <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich" id="multiServiceForm">
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                     <input type="hidden" name="action" value="bookMulti" />
                                     <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
@@ -444,40 +520,76 @@
                                         <label>Thú cưng <span class="pc-req">*</span></label>
                                         <select class="pc-select" name="petId" required>
                                             <c:forEach var="pet" items="${pets}">
-                                                <option value="${pet.petId}"${preselectedPetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                             </c:forEach>
                                         </select>
                                     </div>
 
                                     <p class="pc-hint" style="margin-top:0;margin-bottom:14px;">
-                                        Mỗi dịch vụ trong cùng lịch hẹn phải là dịch vụ khác nhau và khung giờ không chồng chéo nhau trên cùng thú cưng.
+                                        Mỗi dịch vụ trong cùng lịch hẹn phải là dịch vụ khác nhau, khung giờ không chồng chéo và nằm trong ca trực của nhân viên được chọn.
                                     </p>
 
                                     <div id="multiRowsContainer">
-                                        <div class="pc-multi-row">
-                                            <div class="pc-form-group">
-                                                <label>Dịch vụ &amp; nhân viên #1 <span class="pc-req">*</span></label>
-                                                <select class="pc-select" name="multiStaffChoice" required>
-                                                    <c:forEach var="entry" items="${staffByService}">
-                                                        <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
-                                                            <c:forEach var="staff" items="${entry.value}">
-                                                                <option value="${entry.key.serviceId}_${staff.staffId}">${fn:escapeXml(staff.fullName)}</option>
+                                        <c:choose>
+                                            <c:when test="${hasBookingError && param.action == 'bookMulti' && not empty paramValues.multiStaffChoice}">
+                                                <c:forEach var="selMultiChoice" items="${paramValues.multiStaffChoice}" varStatus="mst">
+                                                    <div class="pc-multi-row">
+                                                        <div class="pc-form-group">
+                                                            <label>Dịch vụ &amp; nhân viên #${mst.count} <span class="pc-req">*</span></label>
+                                                            <select class="pc-select" name="multiStaffChoice" required>
+                                                                <c:forEach var="entry" items="${staffByService}">
+                                                                    <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
+                                                                        <c:forEach var="staff" items="${entry.value}">
+                                                                            <c:set var="multiChoiceKey" value="${entry.key.serviceId}_${staff.staffId}" />
+                                                                            <option value="${entry.key.serviceId}_${staff.staffId}"${selMultiChoice == multiChoiceKey ? ' selected' : ''}>${fn:escapeXml(staff.fullName)}</option>
+                                                                        </c:forEach>
+                                                                    </optgroup>
+                                                                </c:forEach>
+                                                            </select>
+                                                        </div>
+                                                        <div class="pc-form-row">
+                                                            <div class="pc-form-group" style="margin-bottom:0;">
+                                                                <label>Ngày hẹn</label>
+                                                                <input class="pc-input" type="date" name="multiDate" min="${todayIso}" value="${not empty paramValues.multiDate[mst.index] ? fn:escapeXml(paramValues.multiDate[mst.index]) : tomorrowIso}" required />
+                                                            </div>
+                                                            <div class="pc-form-group" style="margin-bottom:0;">
+                                                                <label>Giờ bắt đầu</label>
+                                                                <input class="pc-input" type="time" name="multiTime" value="${not empty paramValues.multiTime[mst.index] ? fn:escapeXml(paramValues.multiTime[mst.index]) : '09:00'}" required />
+                                                            </div>
+                                                        </div>
+                                                        <c:if test="${mst.index > 0}">
+                                                            <button type="button" class="pc-btn pc-btn-danger-outline pc-btn-sm" data-remove-multi-row style="margin-top:12px;">Xóa dòng này</button>
+                                                        </c:if>
+                                                    </div>
+                                                </c:forEach>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <div class="pc-multi-row">
+                                                    <div class="pc-form-group">
+                                                        <label>Dịch vụ &amp; nhân viên #1 <span class="pc-req">*</span></label>
+                                                        <select class="pc-select" name="multiStaffChoice" required>
+                                                            <c:forEach var="entry" items="${staffByService}">
+                                                                <optgroup label="${fn:escapeXml(entry.key.name)} (${entry.key.durationMinutes} phút - ${entry.key.formattedPrice})">
+                                                                    <c:forEach var="staff" items="${entry.value}">
+                                                                        <option value="${entry.key.serviceId}_${staff.staffId}">${fn:escapeXml(staff.fullName)}</option>
+                                                                    </c:forEach>
+                                                                </optgroup>
                                                             </c:forEach>
-                                                        </optgroup>
-                                                    </c:forEach>
-                                                </select>
-                                            </div>
-                                            <div class="pc-form-row">
-                                                <div class="pc-form-group" style="margin-bottom:0;">
-                                                    <label>Ngày hẹn</label>
-                                                    <input class="pc-input" type="date" name="multiDate" min="${todayIso}" value="${tomorrowIso}" required />
+                                                        </select>
+                                                    </div>
+                                                    <div class="pc-form-row">
+                                                        <div class="pc-form-group" style="margin-bottom:0;">
+                                                            <label>Ngày hẹn</label>
+                                                            <input class="pc-input" type="date" name="multiDate" min="${todayIso}" value="${tomorrowIso}" required />
+                                                        </div>
+                                                        <div class="pc-form-group" style="margin-bottom:0;">
+                                                            <label>Giờ bắt đầu</label>
+                                                            <input class="pc-input" type="time" name="multiTime" value="09:00" required />
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                                <div class="pc-form-group" style="margin-bottom:0;">
-                                                    <label>Giờ bắt đầu</label>
-                                                    <input class="pc-input" type="time" name="multiTime" value="09:00" required />
-                                                </div>
-                                            </div>
-                                        </div>
+                                            </c:otherwise>
+                                        </c:choose>
                                     </div>
 
                                     <div class="bk-form-footer">
@@ -497,6 +609,7 @@
                                     </c:when>
                                     <c:otherwise>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich" id="comboBookingForm">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                             <input type="hidden" name="action" value="bookCombo" />
                                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
@@ -504,7 +617,7 @@
                                                 <label>Thú cưng <span class="pc-req">*</span></label>
                                                 <select class="pc-select" name="petId" required>
                                                     <c:forEach var="pet" items="${pets}">
-                                                        <option value="${pet.petId}"${preselectedPetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                        <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                                     </c:forEach>
                                                 </select>
                                             </div>
@@ -513,8 +626,8 @@
                                                 <label>Chọn gói Combo <span class="pc-req">*</span></label>
                                                 <select class="pc-select" name="comboId" id="comboSelector" required>
                                                     <c:forEach var="combo" items="${combos}" varStatus="st">
-                                                        <option value="${combo.comboId}"
-                                                                ${(not empty preselectedComboId && preselectedComboId == combo.comboId.toString()) || (empty preselectedComboId && st.first) ? 'selected' : ''}>
+                                                        <option value="${combo.comboId}" data-duration="${combo.totalDurationMinutes}"
+                                                                ${(not empty effectiveComboId && effectiveComboId == combo.comboId.toString()) || (empty effectiveComboId && st.first) ? 'selected' : ''}>
                                                             ${fn:escapeXml(combo.name)} — ${combo.formattedPrice} (${combo.totalDurationMinutes} phút)
                                                         </option>
                                                     </c:forEach>
@@ -523,19 +636,21 @@
 
                                             <div class="pc-form-row">
                                                 <div class="pc-form-group">
-                                                    <label>Ngày hẹn <span class="pc-req">*</span></label>
-                                                    <input class="pc-input" type="date" name="comboDate" min="${todayIso}" value="${tomorrowIso}" required />
+                                                    <label for="comboBookingDate">Ngày hẹn <span class="pc-req">*</span></label>
+                                                    <input id="comboBookingDate" class="pc-input" type="date" name="comboDate" min="${todayIso}" value="${hasBookingError && param.action == 'bookCombo' && not empty param.comboDate ? fn:escapeXml(param.comboDate) : tomorrowIso}" required />
                                                 </div>
                                                 <div class="pc-form-group">
-                                                    <label>Giờ bắt đầu dịch vụ đầu tiên <span class="pc-req">*</span></label>
-                                                    <input class="pc-input" type="time" name="comboTime" value="09:00" required />
+                                                    <label for="comboBookingTime">Giờ bắt đầu dịch vụ đầu tiên <span class="pc-req">*</span></label>
+                                                    <input id="comboBookingTime" class="pc-input" type="time" name="comboTime" value="${hasBookingError && param.action == 'bookCombo' && not empty param.comboTime ? fn:escapeXml(param.comboTime) : '09:00'}" required />
                                                     <div class="pc-hint">Hệ thống tự động xếp nối tiếp thời lượng các dịch vụ trong gói.</div>
                                                 </div>
                                             </div>
 
+                                            <div class="bk-schedule-hint" id="comboScheduleHint" hidden></div>
+
                                             <c:forEach var="combo" items="${combos}" varStatus="st">
                                                 <div class="pc-item-card combo-detail-box" data-combo-id="${combo.comboId}"
-                                                     style="${(not empty preselectedComboId && preselectedComboId == combo.comboId.toString()) || (empty preselectedComboId && st.first) ? '' : 'display:none;'}">
+                                                     style="${(not empty effectiveComboId && effectiveComboId == combo.comboId.toString()) || (empty effectiveComboId && st.first) ? '' : 'display:none;'}">
                                                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                                                         <strong style="font-size:0.95rem;">${fn:escapeXml(combo.name)}</strong>
                                                         <div>
@@ -552,14 +667,16 @@
                                                         <p style="margin:0 0 14px;font-size:0.82rem;color:var(--pc-muted);">${fn:escapeXml(combo.description)}</p>
                                                     </c:if>
                                                     <c:forEach var="svc" items="${combo.services}">
+                                                        <c:set var="comboStaffKey" value="comboStaff_${combo.comboId}_${svc.serviceId}" />
                                                         <div class="pc-form-group">
                                                             <label>
                                                                 Nhân viên cho <strong>${fn:escapeXml(svc.name)}</strong> (${svc.durationMinutes} phút) <span class="pc-req">*</span>
                                                             </label>
                                                             <select class="pc-select combo-staff-select"
-                                                                    name="comboStaff_${combo.comboId}_${svc.serviceId}">
+                                                                    name="comboStaff_${combo.comboId}_${svc.serviceId}"
+                                                                    data-service-duration="${svc.durationMinutes}">
                                                                 <c:forEach var="staff" items="${staffByServiceId[svc.serviceId]}">
-                                                                    <option value="${staff.staffId}">${fn:escapeXml(staff.fullName)}</option>
+                                                                    <option value="${staff.staffId}"${hasBookingError && param.action == 'bookCombo' && param[comboStaffKey] == staff.staffId.toString() ? ' selected' : ''}>${fn:escapeXml(staff.fullName)}</option>
                                                                 </c:forEach>
                                                                 <c:if test="${empty staffByServiceId[svc.serviceId]}">
                                                                     <option value="" disabled selected>Chưa có nhân viên phụ trách dịch vụ này</option>
@@ -589,6 +706,7 @@
                                     </c:when>
                                     <c:otherwise>
                                         <form method="post" action="${pageContext.request.contextPath}/customer/dat-lich" id="boardingForm">
+                                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
                                             <input type="hidden" name="action" value="bookBoarding" />
                                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.customerCsrfToken)}" />
 
@@ -596,7 +714,7 @@
                                                 <label>Thú cưng <span class="pc-req">*</span></label>
                                                 <select class="pc-select" name="petId" required>
                                                     <c:forEach var="pet" items="${pets}">
-                                                        <option value="${pet.petId}"${preselectedPetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
+                                                        <option value="${pet.petId}"${effectivePetId == pet.petId.toString() ? ' selected' : ''}>${fn:escapeXml(pet.name)} (${fn:escapeXml(pet.species)})</option>
                                                     </c:forEach>
                                                 </select>
                                             </div>
@@ -606,7 +724,7 @@
                                                 <select class="pc-select" name="roomId" id="boardingRoomSelect" required>
                                                     <c:forEach var="room" items="${rooms}">
                                                         <option value="${room.roomId}" data-rate="${room.dailyRate}"
-                                                                ${preselectedRoomId == room.roomId.toString() ? 'selected' : ''}>
+                                                                ${effectiveRoomId == room.roomId.toString() ? 'selected' : ''}>
                                                             ${fn:escapeXml(room.roomCode)} — ${fn:escapeXml(room.roomType)} (${room.formattedDailyRate}/đêm)
                                                         </option>
                                                     </c:forEach>
@@ -617,12 +735,12 @@
                                                 <div class="pc-form-group">
                                                     <label>Ngày nhận phòng (Check-in) <span class="pc-req">*</span></label>
                                                     <input class="pc-input" type="date" name="checkInDate" id="checkInDate"
-                                                           min="${todayIso}" value="${tomorrowIso}" required />
+                                                           min="${todayIso}" value="${hasBookingError && param.action == 'bookBoarding' && not empty param.checkInDate ? fn:escapeXml(param.checkInDate) : tomorrowIso}" required />
                                                 </div>
                                                 <div class="pc-form-group">
                                                     <label>Ngày trả phòng (Check-out) <span class="pc-req">*</span></label>
                                                     <input class="pc-input" type="date" name="checkOutDate" id="checkOutDate"
-                                                           min="${tomorrowIso}" value="${dayAfterTomorrowIso}" required />
+                                                           min="${tomorrowIso}" value="${hasBookingError && param.action == 'bookBoarding' && not empty param.checkOutDate ? fn:escapeXml(param.checkOutDate) : dayAfterTomorrowIso}" required />
                                                 </div>
                                             </div>
 
@@ -675,7 +793,12 @@
                         <c:otherwise>
                             <div class="bk-hours-list">
                                 <c:forEach var="bh" items="${businessHours}">
-                                    <div class="bk-hour-row">
+                                    <div class="bk-hour-row"
+                                         data-bh-day="${bh.dayOfWeek}"
+                                         data-bh-label="${fn:escapeXml(bh.dayLabel)}"
+                                         data-bh-open="${bh.openTime}"
+                                         data-bh-close="${bh.closeTime}"
+                                         data-bh-closed="${bh.closed}">
                                         <span class="bk-hour-day">${bh.dayLabel}</span>
                                         <span class="bk-hour-pill${bh.closed ? ' is-closed' : ''}">${bh.formattedRange}</span>
                                     </div>
@@ -712,7 +835,17 @@
                         <c:otherwise>
                             <div class="bk-shift-list">
                                 <c:forEach var="sh" items="${upcomingShifts}">
-                                    <div class="bk-shift-item">
+                                    <div class="bk-shift-item"
+                                         role="button"
+                                         tabindex="0"
+                                         title="Bấm để điền nhanh ngày, giờ và nhân viên theo ca trực này"
+                                         data-shift-staff-id="${sh.staffId}"
+                                         data-shift-staff-name="${fn:escapeXml(sh.staffName)}"
+                                         data-shift-date="${sh.workDate}"
+                                         data-shift-date-label="${sh.formattedWorkDate}"
+                                         data-shift-start="${sh.startTime}"
+                                         data-shift-end="${sh.endTime}"
+                                         data-shift-range="${sh.formattedRange}">
                                         <span class="bk-shift-av" aria-hidden="true">
                                             ${fn:toUpperCase(fn:substring(fn:trim(sh.staffName), 0, 1))}
                                         </span>
@@ -724,6 +857,7 @@
                                                 <span>${sh.formattedRange}</span>
                                             </div>
                                         </div>
+                                        <span class="bk-shift-use">Chọn ca</span>
                                     </div>
                                 </c:forEach>
                             </div>
@@ -736,6 +870,10 @@
                         <h2>Lưu ý khi đặt lịch</h2>
                     </div>
                     <ul class="bk-tips-list">
+                        <li>
+                            <span class="bk-tip-dot" aria-hidden="true">&#10003;</span>
+                            <span>Thời gian đặt lịch phải ở <strong>tương lai</strong>, nằm trong <strong>giờ mở cửa</strong> và khớp <strong>ca trực của nhân viên</strong> (bấm trực tiếp vào một ca ở trên để điền nhanh).</span>
+                        </li>
                         <li>
                             <span class="bk-tip-dot" aria-hidden="true">&#10003;</span>
                             <span>Vui lòng đưa bé đến trước giờ hẹn khoảng <strong>10 phút</strong> để nhân viên kiểm tra tình trạng lông &amp; da.</span>
@@ -809,9 +947,18 @@
                 updateComboBoxes();
             }
 
-            // Multi-service dynamic row cloning
+            // Multi-service dynamic row cloning & removal
             var addBtn = document.getElementById("btnAddServiceRow");
             var container = document.getElementById("multiRowsContainer");
+            function bindMultiRowRemove(btn, row) {
+                if (!btn || !row) return;
+                btn.addEventListener("click", function () { row.remove(); });
+            }
+            if (container) {
+                container.querySelectorAll("[data-remove-multi-row]").forEach(function (btn) {
+                    bindMultiRowRemove(btn, btn.closest(".pc-multi-row"));
+                });
+            }
             if (addBtn && container) {
                 addBtn.addEventListener("click", function () {
                     var rows = container.querySelectorAll(".pc-multi-row");
@@ -825,11 +972,402 @@
                     removeBtn.className = "pc-btn pc-btn-danger-outline pc-btn-sm";
                     removeBtn.style.marginTop = "12px";
                     removeBtn.textContent = "Xóa dòng này";
-                    removeBtn.addEventListener("click", function () { clone.remove(); });
+                    bindMultiRowRemove(removeBtn, clone);
                     clone.appendChild(removeBtn);
                     container.appendChild(clone);
                 });
             }
+
+            // Live schedule validation hints (future time + BusinessHours + upcoming Shifts)
+            var todayIso = document.body.getAttribute("data-today") || "";
+            var bhByDay = {};
+            document.querySelectorAll("[data-bh-day]").forEach(function (el) {
+                bhByDay[el.getAttribute("data-bh-day")] = {
+                    label: el.getAttribute("data-bh-label") || "",
+                    open: (el.getAttribute("data-bh-open") || "").slice(0, 5),
+                    close: (el.getAttribute("data-bh-close") || "").slice(0, 5),
+                    closed: el.getAttribute("data-bh-closed") === "true"
+                };
+            });
+
+            function toMinutes(hhmm) {
+                if (!hhmm || hhmm.indexOf(":") === -1) return null;
+                var parts = hhmm.split(":");
+                var h = parseInt(parts[0], 10);
+                var m = parseInt(parts[1], 10);
+                return (isNaN(h) || isNaN(m)) ? null : (h * 60 + m);
+            }
+
+            function minutesToTime(totalMin) {
+                var h = Math.floor(totalMin / 60);
+                var m = totalMin % 60;
+                return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+            }
+
+            function getVnNowParts() {
+                try {
+                    var fmt = new Intl.DateTimeFormat("en-GB", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                        year: "numeric",
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: false
+                    });
+                    var map = {};
+                    fmt.formatToParts(new Date()).forEach(function (p) { map[p.type] = p.value; });
+                    var hr = map.hour === "24" ? "00" : map.hour;
+                    return {
+                        date: map.year + "-" + map.month + "-" + map.day,
+                        time: hr + ":" + map.minute
+                    };
+                } catch (e) {
+                    var d = new Date();
+                    var pad = function (n) { return n < 10 ? "0" + n : "" + n; };
+                    return {
+                        date: d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()),
+                        time: pad(d.getHours()) + ":" + pad(d.getMinutes())
+                    };
+                }
+            }
+
+            function addDaysIso(isoDate, days) {
+                var p = isoDate.split("-");
+                if (p.length !== 3) return "";
+                var dt = new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + days));
+                return dt.toISOString().slice(0, 10);
+            }
+
+            var maxShiftDate = todayIso ? addDaysIso(todayIso, 6) : "";
+            var shifts = [];
+            document.querySelectorAll(".bk-shift-item[data-shift-date]").forEach(function (el) {
+                var startStr = (el.getAttribute("data-shift-start") || "").slice(0, 5);
+                var endStr = (el.getAttribute("data-shift-end") || "").slice(0, 5);
+                shifts.push({
+                    el: el,
+                    staffId: el.getAttribute("data-shift-staff-id") || "",
+                    staffName: el.getAttribute("data-shift-staff-name") || "",
+                    date: el.getAttribute("data-shift-date") || "",
+                    dateLabel: el.getAttribute("data-shift-date-label") || "",
+                    start: startStr,
+                    end: endStr,
+                    startMin: toMinutes(startStr),
+                    endMin: toMinutes(endStr),
+                    range: el.getAttribute("data-shift-range") || (startStr + " - " + endStr)
+                });
+            });
+
+            function suggestStartTimeForShift(shift, durationMin, nowParts) {
+                var startMin = shift.startMin;
+                if (shift.date === nowParts.date) {
+                    var nowMin = toMinutes(nowParts.time);
+                    if (nowMin !== null && nowMin >= startMin) {
+                        var bumped = Math.ceil((nowMin + 5) / 5) * 5;
+                        startMin = Math.max(startMin, bumped);
+                    }
+                }
+                if (startMin === null || shift.endMin === null || (startMin + durationMin) > shift.endMin) {
+                    return null;
+                }
+                return minutesToTime(startMin);
+            }
+
+            function findSuggestedShift(staffId, durationMin) {
+                var nowParts = getVnNowParts();
+                var match = null;
+                for (var i = 0; i < shifts.length; i++) {
+                    var sh = shifts[i];
+                    if (staffId && sh.staffId !== staffId) continue;
+                    if (sh.date < nowParts.date) continue;
+                    var suggestedTime = suggestStartTimeForShift(sh, durationMin, nowParts);
+                    if (suggestedTime) {
+                        match = { shift: sh, time: suggestedTime };
+                        break;
+                    }
+                }
+                return match;
+            }
+
+            function renderScheduleHint(box, state, message, suggestion, onApply) {
+                if (!box) return;
+                box.className = "bk-schedule-hint" + (state ? (" is-" + state) : "");
+                box.textContent = "";
+                var span = document.createElement("span");
+                span.textContent = message;
+                box.appendChild(span);
+                if (suggestion && onApply) {
+                    var btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "bk-hint-apply-btn";
+                    btn.textContent = "Chọn " + suggestion.shift.dateLabel + " (" + suggestion.time + ")";
+                    btn.addEventListener("click", function () { onApply(suggestion); });
+                    box.appendChild(btn);
+                }
+                box.hidden = false;
+            }
+
+            function evaluateTimeSlot(dateStr, timeStr, durationMin, staffId) {
+                if (!dateStr || !timeStr) return null;
+                var nowParts = getVnNowParts();
+                var startMin = toMinutes(timeStr);
+                var nowMin = toMinutes(nowParts.time);
+                if (startMin === null) return null;
+
+                if (dateStr < nowParts.date || (dateStr === nowParts.date && nowMin !== null && startMin <= nowMin)) {
+                    return {
+                        state: "error",
+                        message: "Thời gian đặt lịch phải ở trong tương lai (hiện tại là " + nowParts.time + ").",
+                        suggestion: findSuggestedShift(staffId, durationMin)
+                    };
+                }
+
+                var endMin = startMin + durationMin;
+                if (endMin > 24 * 60) {
+                    return {
+                        state: "error",
+                        message: "Dịch vụ (" + durationMin + " phút) phải bắt đầu và kết thúc trong cùng một ngày.",
+                        suggestion: findSuggestedShift(staffId, durationMin)
+                    };
+                }
+
+                var dParts = dateStr.split("-");
+                if (dParts.length === 3) {
+                    var dow = new Date(parseInt(dParts[0], 10), parseInt(dParts[1], 10) - 1, parseInt(dParts[2], 10)).getDay();
+                    var bh = bhByDay[String(dow)];
+                    if (bh) {
+                        if (bh.closed) {
+                            return {
+                                state: "error",
+                                message: "Cơ sở nghỉ vào " + bh.label + ". Vui lòng chọn ngày khác.",
+                                suggestion: findSuggestedShift(staffId, durationMin)
+                            };
+                        }
+                        var openMin = toMinutes(bh.open);
+                        var closeMin = toMinutes(bh.close);
+                        if (openMin !== null && closeMin !== null && (startMin < openMin || endMin > closeMin)) {
+                            return {
+                                state: "error",
+                                message: "Khung giờ (" + timeStr + " - " + minutesToTime(endMin) + ") nằm ngoài giờ mở cửa " + bh.label + " (" + bh.open + " - " + bh.close + ").",
+                                suggestion: findSuggestedShift(staffId, durationMin)
+                            };
+                        }
+                    }
+                }
+
+                if (todayIso && maxShiftDate && dateStr >= todayIso && dateStr <= maxShiftDate) {
+                    var matchedShift = null;
+                    for (var i = 0; i < shifts.length; i++) {
+                        var sh = shifts[i];
+                        if ((!staffId || sh.staffId === staffId) && sh.date === dateStr
+                                && sh.startMin !== null && sh.endMin !== null
+                                && sh.startMin <= startMin && sh.endMin >= endMin) {
+                            matchedShift = sh;
+                            break;
+                        }
+                    }
+                    if (matchedShift) {
+                        return {
+                            state: "ok",
+                            message: "Khung giờ hợp lệ: khớp giờ mở cửa và ca trực " + matchedShift.staffName + " (" + matchedShift.range + ").",
+                            suggestion: null
+                        };
+                    }
+                    var nextShift = findSuggestedShift(staffId, durationMin);
+                    return {
+                        state: "warn",
+                        message: nextShift
+                            ? "Nhân viên này chưa có ca trực khớp khung giờ đã chọn. Hãy chọn theo ca trực bên dưới hoặc ở cột bên phải."
+                            : "Nhân viên này chưa có ca trực phù hợp trong 7 ngày tới — hãy chọn nhân viên khác hoặc ngày xa hơn.",
+                        suggestion: nextShift
+                    };
+                }
+
+                return {
+                    state: "info",
+                    message: "Khung giờ nằm trong giờ mở cửa; hệ thống sẽ đối chiếu ca trực nhân viên khi bạn xác nhận.",
+                    suggestion: null
+                };
+            }
+
+            // Tab 1 (single service) hint wiring
+            var singleStaffSel = document.getElementById("singleStaffChoice");
+            var singleDateEl = document.getElementById("singleBookingDate");
+            var singleTimeEl = document.getElementById("singleBookingTime");
+            var singleHintEl = document.getElementById("singleScheduleHint");
+            function updateSingleHint() {
+                if (!singleStaffSel || !singleDateEl || !singleTimeEl || !singleHintEl) return;
+                var opt = singleStaffSel.options[singleStaffSel.selectedIndex];
+                if (!opt || !opt.value || opt.value.indexOf("_") === -1) {
+                    singleHintEl.hidden = true;
+                    return;
+                }
+                var staffId = opt.value.split("_")[1];
+                var parentGrp = opt.parentElement;
+                var duration = parentGrp ? parseInt(parentGrp.getAttribute("data-duration") || "30", 10) : 30;
+                if (isNaN(duration) || duration <= 0) duration = 30;
+                var res = evaluateTimeSlot(singleDateEl.value, singleTimeEl.value, duration, staffId);
+                if (!res) {
+                    singleHintEl.hidden = true;
+                    return;
+                }
+                renderScheduleHint(singleHintEl, res.state, res.message, res.suggestion, function (sug) {
+                    singleDateEl.value = sug.shift.date;
+                    singleTimeEl.value = sug.time;
+                    updateSingleHint();
+                });
+            }
+            if (singleStaffSel && singleDateEl && singleTimeEl) {
+                singleStaffSel.addEventListener("change", updateSingleHint);
+                singleDateEl.addEventListener("change", updateSingleHint);
+                singleTimeEl.addEventListener("change", updateSingleHint);
+                singleTimeEl.addEventListener("input", updateSingleHint);
+                updateSingleHint();
+            }
+
+            // Tab 3 (combo) hint wiring
+            var comboDateEl = document.getElementById("comboBookingDate");
+            var comboTimeEl = document.getElementById("comboBookingTime");
+            var comboHintEl = document.getElementById("comboScheduleHint");
+            function updateComboHint() {
+                if (!comboSelect || !comboDateEl || !comboTimeEl || !comboHintEl) return;
+                var opt = comboSelect.options[comboSelect.selectedIndex];
+                var totalDuration = opt ? parseInt(opt.getAttribute("data-duration") || "60", 10) : 60;
+                if (isNaN(totalDuration) || totalDuration <= 0) totalDuration = 60;
+                var activeBox = document.querySelector('.combo-detail-box[data-combo-id="' + comboSelect.value + '"]');
+                var staffSelects = activeBox ? Array.prototype.slice.call(activeBox.querySelectorAll(".combo-staff-select")) : [];
+
+                if (!staffSelects.length) {
+                    var res = evaluateTimeSlot(comboDateEl.value, comboTimeEl.value, totalDuration, "");
+                    if (!res) { comboHintEl.hidden = true; return; }
+                    renderScheduleHint(comboHintEl, res.state, res.message, res.suggestion, function (sug) {
+                        comboDateEl.value = sug.shift.date;
+                        comboTimeEl.value = sug.time;
+                        updateComboHint();
+                    });
+                    return;
+                }
+
+                var cursorMin = toMinutes(comboTimeEl.value);
+                if (cursorMin === null) { comboHintEl.hidden = true; return; }
+                var finalRes = null;
+                for (var idx = 0; idx < staffSelects.length; idx++) {
+                    var sSel = staffSelects[idx];
+                    var svcDur = parseInt(sSel.getAttribute("data-service-duration") || "30", 10);
+                    if (isNaN(svcDur) || svcDur <= 0) svcDur = 30;
+                    var segRes = evaluateTimeSlot(comboDateEl.value, minutesToTime(cursorMin), svcDur, sSel.value || "");
+                    if (!segRes) { comboHintEl.hidden = true; return; }
+                    if (segRes.state === "error" || segRes.state === "warn") {
+                        finalRes = segRes;
+                        break;
+                    }
+                    finalRes = segRes;
+                    cursorMin += svcDur;
+                }
+                if (!finalRes) { comboHintEl.hidden = true; return; }
+                renderScheduleHint(comboHintEl, finalRes.state, finalRes.message, finalRes.suggestion, function (sug) {
+                    comboDateEl.value = sug.shift.date;
+                    comboTimeEl.value = sug.time;
+                    updateComboHint();
+                });
+            }
+            if (comboSelect && comboDateEl && comboTimeEl) {
+                comboSelect.addEventListener("change", updateComboHint);
+                comboDateEl.addEventListener("change", updateComboHint);
+                comboTimeEl.addEventListener("change", updateComboHint);
+                comboTimeEl.addEventListener("input", updateComboHint);
+                document.querySelectorAll(".combo-staff-select").forEach(function (s) {
+                    s.addEventListener("change", updateComboHint);
+                });
+                updateComboHint();
+            }
+
+            // Clickable sidebar shift cards -> auto-fill active form
+            function applyShiftCardToForm(sh) {
+                var nowParts = getVnNowParts();
+                var activeBtn = document.querySelector(".pc-tab-btn.active");
+                var activeTab = activeBtn ? activeBtn.getAttribute("data-tab") : "service";
+                if (activeTab === "boarding") {
+                    var serviceTabBtn = document.querySelector('.pc-tab-btn[data-tab="service"]');
+                    if (serviceTabBtn) serviceTabBtn.click();
+                    activeTab = "service";
+                }
+
+                if (activeTab === "combo" && comboDateEl && comboTimeEl) {
+                    var cTime = suggestStartTimeForShift(sh, 15, nowParts) || sh.start;
+                    comboDateEl.value = sh.date;
+                    comboTimeEl.value = cTime;
+                    if (comboSelect) {
+                        var activeBox = document.querySelector('.combo-detail-box[data-combo-id="' + comboSelect.value + '"]');
+                        if (activeBox) {
+                            activeBox.querySelectorAll(".combo-staff-select").forEach(function (sel) {
+                                for (var i = 0; i < sel.options.length; i++) {
+                                    if (sel.options[i].value === sh.staffId) {
+                                        sel.value = sh.staffId;
+                                        break;
+                                    }
+                                }
+                            });
+                        }
+                    }
+                    updateComboHint();
+                    comboDateEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                    return;
+                }
+
+                if (activeTab === "multi" && container) {
+                    var firstRow = container.querySelector(".pc-multi-row");
+                    if (firstRow) {
+                        var mSel = firstRow.querySelector('select[name="multiStaffChoice"]');
+                        var mDate = firstRow.querySelector('input[name="multiDate"]');
+                        var mTime = firstRow.querySelector('input[name="multiTime"]');
+                        if (mSel) {
+                            for (var j = 0; j < mSel.options.length; j++) {
+                                if (mSel.options[j].value.endsWith("_" + sh.staffId)) {
+                                    mSel.value = mSel.options[j].value;
+                                    break;
+                                }
+                            }
+                        }
+                        if (mDate) mDate.value = sh.date;
+                        if (mTime) mTime.value = suggestStartTimeForShift(sh, 15, nowParts) || sh.start;
+                        firstRow.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                    return;
+                }
+
+                if (singleStaffSel && singleDateEl && singleTimeEl) {
+                    var currentVal = singleStaffSel.value || "";
+                    if (!currentVal.endsWith("_" + sh.staffId)) {
+                        for (var k = 0; k < singleStaffSel.options.length; k++) {
+                            var o = singleStaffSel.options[k];
+                            if (!o.disabled && o.value.endsWith("_" + sh.staffId)) {
+                                singleStaffSel.value = o.value;
+                                break;
+                            }
+                        }
+                    }
+                    var chosenOpt = singleStaffSel.options[singleStaffSel.selectedIndex];
+                    var dur = chosenOpt && chosenOpt.parentElement
+                        ? parseInt(chosenOpt.parentElement.getAttribute("data-duration") || "30", 10)
+                        : 30;
+                    if (isNaN(dur) || dur <= 0) dur = 30;
+                    singleDateEl.value = sh.date;
+                    singleTimeEl.value = suggestStartTimeForShift(sh, dur, nowParts) || sh.start;
+                    updateSingleHint();
+                    singleDateEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }
+
+            shifts.forEach(function (sh) {
+                sh.el.addEventListener("click", function () { applyShiftCardToForm(sh); });
+                sh.el.addEventListener("keydown", function (ev) {
+                    if (ev.key === "Enter" || ev.key === " ") {
+                        ev.preventDefault();
+                        applyShiftCardToForm(sh);
+                    }
+                });
+            });
 
             // Boarding price estimator
             var roomSel = document.getElementById("boardingRoomSelect");
@@ -859,5 +1397,6 @@
         })();
     </script>
     <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 </html>

@@ -295,7 +295,64 @@
         });
     }
 
-    /* 8. Auto-scroll & highlight deep-linked appointment (#appt-123) */
+    /* 8. Edit Review Modal (/customer/danh-gia) */
+    var editReviewDialog = document.getElementById("pcEditReviewDialog");
+    if (editReviewDialog && typeof editReviewDialog.showModal === "function") {
+        bindDialogBackdropAndClose(editReviewDialog);
+        var editReviewIdInput = document.getElementById("pcEditReviewId");
+        var editReviewLabelEl = document.getElementById("pcEditReviewLabel");
+        var editCommentEl = document.getElementById("pcEditReviewComment");
+        var editCharCountEl = document.getElementById("pcEditReviewCharCount");
+        var editSentimentEl = document.getElementById("pcEditStarSentiment");
+
+        var updateEditReviewCount = function () {
+            if (editCommentEl && editCharCountEl) {
+                editCharCountEl.textContent = editCommentEl.value.length + " / 1000";
+            }
+        };
+        if (editCommentEl) {
+            editCommentEl.addEventListener("input", updateEditReviewCount);
+        }
+
+        editReviewDialog.querySelectorAll('input[name="rating"]').forEach(function (radio) {
+            radio.addEventListener("change", function () {
+                if (editSentimentEl && radio.checked) {
+                    editSentimentEl.textContent = starLabels[radio.value] || "";
+                }
+            });
+        });
+
+        document.querySelectorAll("[data-open-edit-review]").forEach(function (btn) {
+            btn.hidden = false;
+            var fallbackDetails = btn.nextElementSibling;
+            if (fallbackDetails && fallbackDetails.tagName === "DETAILS") {
+                fallbackDetails.hidden = true;
+            }
+            btn.addEventListener("click", function () {
+                var reviewId = btn.getAttribute("data-review-id") || "";
+                var apptId = btn.getAttribute("data-appt-id") || "";
+                var petName = btn.getAttribute("data-pet-name") || "";
+                var rating = btn.getAttribute("data-rating") || "5";
+                var comment = btn.getAttribute("data-comment") || "";
+
+                if (editReviewIdInput) editReviewIdInput.value = reviewId;
+                if (editReviewLabelEl) {
+                    editReviewLabelEl.textContent = "#" + apptId + (petName ? " — Bé " + petName : "");
+                }
+                if (editCommentEl) editCommentEl.value = comment;
+                updateEditReviewCount();
+
+                var starInput = document.getElementById("editStar" + rating);
+                if (starInput) starInput.checked = true;
+                if (editSentimentEl) editSentimentEl.textContent = starLabels[rating] || "";
+
+                editReviewDialog.showModal();
+                if (editCommentEl) editCommentEl.focus();
+            });
+        });
+    }
+
+    /* 9. Auto-scroll & highlight deep-linked appointment (#appt-123) */
     if (window.location.hash && window.location.hash.indexOf("#appt-") === 0) {
         var targetCard = document.querySelector(window.location.hash);
         if (targetCard) {

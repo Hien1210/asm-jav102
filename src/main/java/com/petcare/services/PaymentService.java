@@ -106,12 +106,44 @@ public class PaymentService {
         return recordPaymentFriendly(appointmentId, amount, method, paymentKey, ref);
     }
 
+    public record OnlineStatusCheck(String status, String message, Payments payment) { }
+
     /**
      * Customer confirms their own ONLINE payment completed. Verifies the real status with PayOS
      * before marking PAID — never trusts the caller. CASH charges must be confirmed by staff at
      * the counter instead — a customer cannot self-confirm that they paid in cash.
      */
     public Payments confirmOnlinePayment(int customerId, int paymentId) throws SQLException, IOException {
+        Payments payment = requireOwnedOnlinePayment(customerId, paymentId);
+        if (payment.getStatus() != null && !Payments.STATUS_PENDING.equals(payment.getStatus())) {
+            throw new IllegalArgumentException("Giao dịch này đã ở trạng thái cuối (" + payment.getStatusLabel() + ").");
+        }
+        OnlineStatusCheck check = checkAndSyncPayOSStatus(payment);
+        if (!Payments.STATUS_PAID.equals(check.status())) {
+            throw new IllegalArgumentException(check.message());
+        }
+        return check.payment();
+    }
+
+    /**
+     * Non-throwing status check used by AJAX polling on the embedded PayOS QR screen.
+     * Returns PAID, EXPIRED, CANCELLED, FAILED, or PENDING alongside a user-friendly message.
+     */
+    public OnlineStatusCheck pollOnlinePaymentStatus(int customerId, int paymentId) throws SQLException, IOException {
+        Payments payment = requireOwnedOnlinePayment(customerId, paymentId);
+        String currentStatus = payment.getStatus();
+        if (Payments.STATUS_PAID.equals(currentStatus)) {
+            return new OnlineStatusCheck(Payments.STATUS_PAID,
+                    "Thanh toán trực tuyến thành công! Giao dịch #" + paymentId + " đã hoàn tất.", payment);
+        }
+        if (Payments.STATUS_FAILED.equals(currentStatus)) {
+            return new OnlineStatusCheck(Payments.STATUS_FAILED,
+                    "Giao dịch #" + paymentId + " đã được đóng hoặc hết hạn.", payment);
+        }
+        return checkAndSyncPayOSStatus(payment);
+    }
+
+    private Payments requireOwnedOnlinePayment(int customerId, int paymentId) throws SQLException {
         Payments payment = paymentDAO.findByIdForCustomer(paymentId, customerId);
         if (payment == null) {
             throw new IllegalArgumentException("Không tìm thấy thanh toán này.");
@@ -119,23 +151,49 @@ public class PaymentService {
         if (Payments.METHOD_CASH.equals(payment.getMethod())) {
             throw new IllegalArgumentException("Thanh toán tiền mặt phải được nhân viên xác nhận tại quầy.");
         }
-        if (payment.getStatus() != null && !Payments.STATUS_PENDING.equals(payment.getStatus())) {
-            throw new IllegalArgumentException("Giao dịch này đã ở trạng thái cuối (" + payment.getStatusLabel() + ").");
-        }
+        return payment;
+    }
+
+    private OnlineStatusCheck checkAndSyncPayOSStatus(Payments payment) throws SQLException, IOException {
+        int paymentId = payment.getPaymentId();
         String payosStatus = payOSGateway.getPaymentStatus(paymentId);
-        if (!Payments.STATUS_PAID.equals(payosStatus)) {
-            throw new IllegalArgumentException(
-                    "PayOS chưa ghi nhận thanh toán này (trạng thái: " + payosStatus
-                            + "). Vui lòng hoàn tất thanh toán trên PayOS rồi kiểm tra lại.");
+        if (Payments.STATUS_PAID.equals(payosStatus)) {
+            try {
+                paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
+                payment.setStatus(Payments.STATUS_PAID);
+                return new OnlineStatusCheck(Payments.STATUS_PAID,
+                        "Thanh toán trực tuyến thành công! Giao dịch #" + paymentId
+                                + " (" + payment.getFormattedAmount() + ") đã hoàn tất.",
+                        payment);
+            } catch (SQLException e) {
+                throw new SQLException(FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(),
+                        "Không thể xác nhận thanh toán trực tuyến. Vui lòng thử lại."), e.getSQLState(), e.getErrorCode(), e);
+            }
         }
-        try {
-            paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
-            payment.setStatus(Payments.STATUS_PAID);
-            return payment;
-        } catch (SQLException e) {
-            throw new SQLException(FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(),
-                    "Không thể xác nhận thanh toán trực tuyến. Vui lòng thử lại."), e.getSQLState(), e.getErrorCode(), e);
+        if ("EXPIRED".equalsIgnoreCase(payosStatus)
+                || "CANCELLED".equalsIgnoreCase(payosStatus)
+                || Payments.STATUS_FAILED.equalsIgnoreCase(payosStatus)) {
+            try {
+                paymentDAO.setStatus(paymentId, Payments.STATUS_FAILED);
+                payment.setStatus(Payments.STATUS_FAILED);
+            } catch (SQLException e) {
+                throw new SQLException(FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(),
+                        "Không thể cập nhật trạng thái giao dịch đã hết hạn."), e.getSQLState(), e.getErrorCode(), e);
+            }
+            if ("EXPIRED".equalsIgnoreCase(payosStatus)) {
+                return new OnlineStatusCheck("EXPIRED",
+                        "Mã QR thanh toán PayOS đã hết hạn. Yêu cầu cũ đã được đóng để bạn tạo giao dịch mới.",
+                        payment);
+            }
+            return new OnlineStatusCheck("CANCELLED",
+                    "Giao dịch trên PayOS đã bị hủy hoặc thất bại (trạng thái: " + payosStatus
+                            + "). Yêu cầu cũ đã được đóng để bạn tạo giao dịch mới.",
+                    payment);
         }
+        return new OnlineStatusCheck("PENDING",
+                "PayOS chưa ghi nhận thanh toán này (trạng thái: " + payosStatus
+                        + "). Vui lòng hoàn tất thanh toán trên PayOS rồi kiểm tra lại.",
+                payment);
     }
 
     /**
@@ -152,6 +210,13 @@ public class PaymentService {
         }
         if (!Payments.STATUS_PENDING.equals(payment.getStatus())) {
             throw new IllegalArgumentException("Chỉ có thể hủy giao dịch đang ở trạng thái Đang chờ.");
+        }
+        if (Payments.METHOD_ONLINE.equals(payment.getMethod())) {
+            try {
+                payOSGateway.cancel(paymentId);
+            } catch (Exception gatewayFailure) {
+                // Best-effort cleanup; the customer's own cancellation must not be blocked by it.
+            }
         }
         try {
             paymentDAO.setStatus(paymentId, Payments.STATUS_FAILED);
@@ -173,6 +238,15 @@ public class PaymentService {
      */
     public String createPayOSCheckoutUrl(int customerId, int paymentId, String returnUrl, String cancelUrl)
             throws SQLException, IOException {
+        return createPayOSCheckout(customerId, paymentId, returnUrl, cancelUrl).checkoutUrl();
+    }
+
+    /**
+     * Creates a real PayOS payment link and returns full QR/transfer details + checkoutUrl.
+     */
+    public PayOSGateway.PaymentLinkResult createPayOSCheckout(int customerId, int paymentId,
+                                                              String returnUrl, String cancelUrl)
+            throws SQLException, IOException {
         Payments payment = paymentDAO.findByIdForCustomer(paymentId, customerId);
         if (payment == null) {
             throw new IllegalArgumentException("Không tìm thấy giao dịch thuộc tài khoản của bạn.");
@@ -188,9 +262,8 @@ public class PaymentService {
         String description = truncate("PetCare LH" + payment.getAppointmentId(), 25);
 
         try {
-            PayOSGateway.PaymentLinkResult result = payOSGateway.createPaymentLink(
+            return payOSGateway.createPaymentLink(
                     paymentId, roundedAmount, description, returnUrl, cancelUrl);
-            return result.checkoutUrl();
         } catch (IOException e) {
             try {
                 cancelPendingPayment(customerId, paymentId);

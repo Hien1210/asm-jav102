@@ -10,6 +10,7 @@ import vn.payos.model.v2.paymentRequests.PaymentLink;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Instant;
 
 /**
  * Production PayOSGateway backed by the vn.payos:payos-java SDK. Credentials
@@ -19,11 +20,39 @@ import java.math.BigDecimal;
 public final class PayOSClient implements PayOSGateway {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PayOSClient.class);
+    public static final long DEFAULT_LINK_TIMEOUT_SECONDS = 60L;
 
     private final PayOS payOS;
 
     public PayOSClient() {
         this.payOS = buildFromConfig();
+    }
+
+    public static long resolveLinkTimeoutSeconds() {
+        String raw = ConfigUtil.get("payos.link.timeout.seconds", "PAYOS_LINK_TIMEOUT_SECONDS",
+                String.valueOf(DEFAULT_LINK_TIMEOUT_SECONDS));
+        if (raw == null || raw.isBlank()) {
+            return DEFAULT_LINK_TIMEOUT_SECONDS;
+        }
+        try {
+            long seconds = Long.parseLong(raw.trim());
+            return seconds > 0 ? seconds : DEFAULT_LINK_TIMEOUT_SECONDS;
+        } catch (NumberFormatException e) {
+            return DEFAULT_LINK_TIMEOUT_SECONDS;
+        }
+    }
+
+    static CreatePaymentLinkRequest buildCreatePaymentLinkRequest(long orderCode, BigDecimal amount,
+                                                                    String description, String returnUrl,
+                                                                    String cancelUrl, long expiredAtEpochSeconds) {
+        return CreatePaymentLinkRequest.builder()
+                .orderCode(orderCode)
+                .amount(amount.longValueExact())
+                .description(description)
+                .returnUrl(returnUrl)
+                .cancelUrl(cancelUrl)
+                .expiredAt(expiredAtEpochSeconds)
+                .build();
     }
 
     private static PayOS buildFromConfig() {
@@ -46,15 +75,25 @@ public final class PayOSClient implements PayOSGateway {
     public PaymentLinkResult createPaymentLink(long orderCode, BigDecimal amount, String description,
                                                 String returnUrl, String cancelUrl) throws IOException {
         try {
-            CreatePaymentLinkRequest request = CreatePaymentLinkRequest.builder()
-                    .orderCode(orderCode)
-                    .amount(amount.longValueExact())
-                    .description(description)
-                    .returnUrl(returnUrl)
-                    .cancelUrl(cancelUrl)
-                    .build();
+            long expiredAt = Instant.now().getEpochSecond() + resolveLinkTimeoutSeconds();
+            CreatePaymentLinkRequest request = buildCreatePaymentLinkRequest(
+                    orderCode, amount, description, returnUrl, cancelUrl, expiredAt);
             CreatePaymentLinkResponse result = payOS.paymentRequests().create(request);
-            return new PaymentLinkResult(result.getCheckoutUrl(), orderCode);
+            long effectiveExpiredAt = result.getExpiredAt() != null && result.getExpiredAt() > 0
+                    ? result.getExpiredAt()
+                    : expiredAt;
+            long effectiveAmount = result.getAmount() != null ? result.getAmount() : amount.longValueExact();
+            String effectiveDescription = result.getDescription() != null ? result.getDescription() : description;
+            return new PaymentLinkResult(
+                    result.getCheckoutUrl(),
+                    orderCode,
+                    result.getQrCode(),
+                    result.getBin(),
+                    result.getAccountNumber(),
+                    result.getAccountName(),
+                    effectiveAmount,
+                    effectiveDescription,
+                    effectiveExpiredAt);
         } catch (Exception e) {
             LOGGER.warn("PayOS createPaymentLink thất bại orderCode={}: {}", orderCode, e.getMessage());
             throw new IOException("Không thể tạo liên kết thanh toán PayOS. Vui lòng thử lại.", e);
@@ -69,6 +108,20 @@ public final class PayOSClient implements PayOSGateway {
         } catch (Exception e) {
             LOGGER.warn("PayOS getPaymentStatus thất bại orderCode={}: {}", orderCode, e.getMessage());
             throw new IOException("Không thể kiểm tra trạng thái thanh toán PayOS. Vui lòng thử lại.", e);
+        }
+    }
+
+    /**
+     * Best-effort: asks PayOS to cancel the checkout link so it can no longer be paid. Swallows
+     * and logs any failure (e.g. the link is already PAID, already CANCELLED, or PayOS is
+     * unreachable) — the caller's own cancellation must never be blocked by this cleanup step.
+     */
+    @Override
+    public void cancel(long orderCode) {
+        try {
+            payOS.paymentRequests().cancel(orderCode);
+        } catch (Exception e) {
+            LOGGER.warn("PayOS cancel thất bại orderCode={}: {}", orderCode, e.getMessage());
         }
     }
 }

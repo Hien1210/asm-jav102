@@ -6,6 +6,7 @@
 
     var ctx = document.body.getAttribute("data-ctx") || "";
     var mediaEndpoint = ctx + "/profile/media";
+    var csrfToken = document.body.getAttribute("data-csrf-token") || "";
 
     /* Modal elements */
     var titleEl = document.getElementById("pfMediaTitle");
@@ -707,10 +708,12 @@
                 var fd = new FormData();
                 fd.append("action", "upload");
                 fd.append("type", state.type);
+                fd.append("csrfToken", csrfToken);
                 fd.append("file", blob, state.type + ".jpg");
 
                 fetch(mediaEndpoint, {
                     method: "POST",
+                    headers: { "X-CSRF-Token": csrfToken },
                     body: fd,
                     credentials: "same-origin"
                 })
@@ -748,9 +751,11 @@
             var fd = new FormData();
             fd.append("action", "remove");
             fd.append("type", state.type);
+            fd.append("csrfToken", csrfToken);
 
             fetch(mediaEndpoint, {
                 method: "POST",
+                headers: { "X-CSRF-Token": csrfToken },
                 body: fd,
                 credentials: "same-origin"
             })

@@ -25,7 +25,7 @@ function PostRaw($path,$body,$webSession=$session) {
 }
 function PostAdmin($path,$body) {
     $page=GetPage "/admin/$path"
-    $token=[regex]::Match($page.Content,'name="csrfToken" value="([^"]+)"').Groups[1].Value
+    $token=[regex]::Match($page.Content,'ten="csrfToken" value="([^"]+)"').Groups[1].Value
     Check "CSRF token $path" (![string]::IsNullOrEmpty($token))
     $body['csrfToken']=$token
     PostRaw "/admin/$path" $body
@@ -35,7 +35,7 @@ function CreateRow($path,$body) {
     $page=PostAdmin $path $body
     if(!$page.Content.Contains('Đã lưu thay đổi.')) {
         $page.Content | Set-Content (Join-Path $PSScriptRoot '../target/admin-http-failure.html') -Encoding utf8
-        Write-Output ([regex]::Match($page.Content,'(?s)role="alert">(.*?)</p>').Groups[1].Value)
+        Write-Output ([regex]::Match($page.Content,'(?s)vai_tro="alert">(.*?)</p>').Groups[1].Value)
     }
     Check "Create $path" ($page.StatusCode -eq 200 -and $page.Content.Contains('Đã lưu thay đổi.'))
     $id=[regex]::Match($page.Content,'\?id=(\d+)').Groups[1].Value
@@ -66,31 +66,31 @@ try {
         $blocked=PostRaw "/admin/$path" @{action='delete';id='1'}
         Check "Missing CSRF rejected $path" ($blocked.StatusCode -eq 403)
     }
-    $service=@{name="$tag <script>alert(1)</script>";category='GROOMING';duration_minutes='30';price='125000';is_active='1'}
+    $service=@{ten="$tag <script>alert(1)</script>";nhom_dich_vu='GROOMING';thoi_luong_phut='30';gia='125000';dang_hoat_dong='1'}
     $sid=CreateRow 'dich-vu' $service
     $page=GetPage '/admin/dich-vu'
     Check 'Stored HTML escaped' ($page.Content.Contains('&lt;script&gt;') -and !$page.Content.Contains('<script>alert(1)</script>'))
     $service['id']=$sid; $service['name']="$tag updated"
     $page=PostAdmin 'dich-vu' $service
     Check 'Update service' ($page.Content.Contains('Đã lưu thay đổi.') -and $page.Content.Contains("$tag updated"))
-    $cid=CreateRow 'combo' @{name=$tag;price='100000';is_active='1';serviceIds=$sid}
+    $cid=CreateRow 'combo' @{ten=$tag;gia='100000';dang_hoat_dong='1';serviceIds=$sid}
     $page=GetPage "/admin/combo?id=$cid"
-    Check 'Combo membership retained in edit' ($page.Content -match ('name="serviceIds" value="'+$sid+'" checked'))
+    Check 'Combo membership retained in edit' ($page.Content -match ('ten="serviceIds" value="'+$sid+'" checked'))
     $page=PostAdmin 'dich-vu' @{action='delete';id=$sid}
     Check 'Referenced service cannot be deleted' ($page.Content.Contains('Dữ liệu đang được sử dụng'))
-    $rid=CreateRow 'phong' @{room_code=$tag;room_type='Mèo';daily_rate='200000';status='AVAILABLE'}
-    $page=PostAdmin 'phong' @{action='save';room_code=$tag;daily_rate='100';status='AVAILABLE'}
+    $rid=CreateRow 'phong' @{ky_hieu_phong=$tag;loai_phong='Mèo';gia_moi_ngay='200000';trang_thai='AVAILABLE'}
+    $page=PostAdmin 'phong' @{action='save';ky_hieu_phong=$tag;gia_moi_ngay='100';trang_thai='AVAILABLE'}
     Check 'Duplicate room rejected' ($page.Content.Contains('Dữ liệu bị trùng'))
     $page=GetPage '/admin/thu-cung'
     $owner=[regex]::Match($page.Content,'<option value="(\d+)"[^>]*>QA Customer').Groups[1].Value
-    $null=CreateRow 'thu-cung' @{owner_id=$owner;name=$tag;species='Mèo';weight_kg='2.50';birth_date='2025-01-01'}
+    $null=CreateRow 'thu-cung' @{ma_chu_so_huu=$owner;ten=$tag;loai_thu_cung='Mèo';can_nang_kg='2.50';ngay_sinh='2025-01-01'}
     $page=GetPage '/admin/ca-lam-viec'
     $staff=[regex]::Match($page.Content,'<option value="(\d+)"[^>]*>QA Staff').Groups[1].Value
-    $shift=@{staff_id=$staff;work_date='2099-12-02';start_time='09:00';end_time='10:00'}
+    $shift=@{ma_nhan_vien=$staff;ngay_lam_viec='2099-12-02';gio_bat_dau='09:00';gio_ket_thuc='10:00'}
     $null=CreateRow 'ca-lam-viec' $shift
     $page=PostAdmin 'ca-lam-viec' $shift
     Check 'Overlapping shift rejected' ($page.Content.Contains('Ca làm việc trùng'))
-    $page=PostAdmin 'ca-lam-viec' @{action='save';staff_id=$staff;work_date='2099-12-02';start_time='12:00';end_time='11:00'}
+    $page=PostAdmin 'ca-lam-viec' @{action='save';ma_nhan_vien=$staff;ngay_lam_viec='2099-12-02';gio_bat_dau='12:00';gio_ket_thuc='11:00'}
     Check 'Invalid time range rejected' ($page.Content.Contains('Giờ kết thúc phải sau'))
     $page=GetPage '/admin/quanLyPhong.jsp'
     Check 'Legacy page redirects to live module' ($page.BaseResponse.RequestMessage.RequestUri.AbsolutePath.EndsWith('/admin/phong'))

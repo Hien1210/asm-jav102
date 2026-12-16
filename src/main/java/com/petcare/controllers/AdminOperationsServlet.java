@@ -1,8 +1,10 @@
 package com.petcare.controllers;
 
 import com.petcare.daos.AdminOperationsDAO;
+import com.petcare.models.AdminReport;
 import com.petcare.models.Users;
 import com.petcare.services.AdminOperationsPolicy;
+import com.petcare.services.ReportExcel;
 import com.petcare.utils.DateUtil;
 import com.petcare.utils.SessionUtil;
 import jakarta.servlet.ServletException;
@@ -46,6 +48,26 @@ public class AdminOperationsServlet extends HttpServlet {
                     data.writeCsv(resp.getWriter()); return;
                 }
                 req.setAttribute("report",data);
+                AdminReport previous = null;
+                LocalDate previousFrom = range.getFrom().minusDays(data.getDays().size());
+                if (previousFrom.getYear() >= 1900) {
+                    LocalDate previousTo = range.getFrom().minusDays(1);
+                    var previousRange = AdminOperationsPolicy.range(null, null, previousFrom, previousTo);
+                    previous = dao.report(previousRange);
+                    req.setAttribute("previous", previous);
+                    req.setAttribute("previousFrom", previousFrom);
+                    req.setAttribute("previousTo", previousTo);
+                }
+                if ("xlsx".equals(req.getParameter("format"))) {
+                    byte[] excel = ReportExcel.create(data, previous, dao.invoices(range));
+                    resp.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                    resp.setHeader("Cache-Control", "private, no-store");
+                    resp.setHeader("Content-Disposition", "attachment; filename=petcare-report-"
+                            + range.getFrom() + "-" + range.getTo() + ".xlsx");
+                    resp.setContentLength(excel.length);
+                    resp.getOutputStream().write(excel);
+                    return;
+                }
             } else {
                 String status=AdminOperationsPolicy.statusFilter(req.getParameter("status"));
                 String type=AdminOperationsPolicy.typeFilter(req.getParameter("type"));
@@ -57,7 +79,7 @@ public class AdminOperationsServlet extends HttpServlet {
                 if(req.getParameter("id")!=null) {
                     var detail=dao.detail(positiveInt(req.getParameter("id")));
                     if(detail==null) { resp.sendError(404); return; }
-                    req.setAttribute("detail",detail); req.setAttribute("nextStatuses",AdminOperationsPolicy.nextStates((String)detail.get("status")));
+                    req.setAttribute("detail",detail); req.setAttribute("nextStatuses",AdminOperationsPolicy.nextStates((String)detail.get("trang_thai")));
                 }
             }
         } catch(IllegalArgumentException e) { resp.setStatus(400); req.setAttribute("errorMessage",e.getMessage()); }

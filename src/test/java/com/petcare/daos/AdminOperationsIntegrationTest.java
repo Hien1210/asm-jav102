@@ -38,15 +38,15 @@ class AdminOperationsIntegrationTest {
         assertEquals(1,dao.appointments(range,"ALL","ALL","",999).getPage());
         assertNotNull(dao.detail(1)); assertNull(dao.detail(Integer.MAX_VALUE));
         assertEquals(2,((java.util.List<?>)dao.detail(1).get("services")).size());
-        assertThrows(IllegalArgumentException.class,()->dao.changeStatus(2,1,"PENDING","CONFIRMED",null),"STAFF actor cannot manage admin status");
+        assertThrows(IllegalArgumentException.class,()->dao.changeStatus(2,1,"PENDING","CONFIRMED",null),"STAFF actor cannot manage admin trang_thai");
         dao.changeStatus(1,1,"PENDING","CONFIRMED",null);
         assertThrows(IllegalArgumentException.class,()->dao.changeStatus(1,1,"PENDING","CONFIRMED",null),"Stale requests cannot overwrite current state");
         dao.changeStatus(1,1,"CONFIRMED","CHECKED_IN",null);
         dao.changeStatus(1,1,"CHECKED_IN","IN_PROGRESS",null);
         dao.changeStatus(1,1,"IN_PROGRESS","COMPLETED",null);
-        assertEquals("COMPLETED",dao.detail(1).get("status"));
+        assertEquals("COMPLETED",dao.detail(1).get("trang_thai"));
         dao.changeStatus(1,2,"PENDING","CANCELLED","QA hủy lịch");
-        assertEquals("QA hủy lịch",dao.detail(2).get("cancel_reason"));
-        assertEquals("PENDING",dao.detail(3).get("status"));
+        assertEquals("QA hủy lịch",dao.detail(2).get("ly_do_huy"));
+        assertEquals("PENDING",dao.detail(3).get("trang_thai"));
     }
 }

@@ -20,22 +20,22 @@ import java.util.List;
 public class PetDAOImpl implements PetDAO {
 
     private static final String SELECT_WITH_COUNT =
-            "SELECT p.pet_id, p.owner_id, p.name, p.species, p.breed, p.weight_kg, p.birth_date, "
-            + "p.medical_notes, p.created_at, "
-            + "(SELECT COUNT(*) FROM dbo.Appointments a WHERE a.pet_id = p.pet_id) AS appointment_count "
-            + "FROM dbo.Pets p ";
+            "SELECT p.ma_thu_cung, p.ma_chu_so_huu, p.ten, p.loai_thu_cung, p.giong, p.can_nang_kg, p.ngay_sinh, "
+            + "p.ghi_chu_suc_khoe, p.ngay_tao, "
+            + "(SELECT COUNT(*) FROM dbo.LichHen a WHERE a.ma_thu_cung = p.ma_thu_cung) AS appointment_count "
+            + "FROM dbo.ThuCung p ";
 
     private Pets mapRow(ResultSet rs) throws SQLException {
         Pets pet = new Pets();
-        pet.setPetId(rs.getInt("pet_id"));
-        pet.setOwnerId(rs.getInt("owner_id"));
-        pet.setName(rs.getString("name"));
-        pet.setSpecies(rs.getString("species"));
-        pet.setBreed(rs.getString("breed"));
-        pet.setWeightKg(rs.getBigDecimal("weight_kg"));
-        pet.setBirthDate(rs.getDate("birth_date"));
-        pet.setMedicalNotes(rs.getString("medical_notes"));
-        Timestamp createdTs = rs.getTimestamp("created_at");
+        pet.setPetId(rs.getInt("ma_thu_cung"));
+        pet.setOwnerId(rs.getInt("ma_chu_so_huu"));
+        pet.setName(rs.getString("ten"));
+        pet.setSpecies(rs.getString("loai_thu_cung"));
+        pet.setBreed(rs.getString("giong"));
+        pet.setWeightKg(rs.getBigDecimal("can_nang_kg"));
+        pet.setBirthDate(rs.getDate("ngay_sinh"));
+        pet.setMedicalNotes(rs.getString("ghi_chu_suc_khoe"));
+        Timestamp createdTs = rs.getTimestamp("ngay_tao");
         pet.setCreatedAt(createdTs != null ? createdTs.toLocalDateTime() : null);
         pet.setAppointmentCount(rs.getInt("appointment_count"));
         return pet;
@@ -61,7 +61,7 @@ public class PetDAOImpl implements PetDAO {
     @Override
     public List<Pets> findByOwner(int ownerId) throws SQLException {
         List<Pets> pets = new ArrayList<>();
-        String sql = SELECT_WITH_COUNT + "WHERE p.owner_id = ? ORDER BY p.created_at DESC, p.name";
+        String sql = SELECT_WITH_COUNT + "WHERE p.ma_chu_so_huu = ? ORDER BY p.ngay_tao DESC, p.ten";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, ownerId);
@@ -73,7 +73,7 @@ public class PetDAOImpl implements PetDAO {
             return pets;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = SELECT_WITH_COUNT + "WHERE p.owner_id = @p0 ORDER BY p.created_at DESC, p.name";
+                String localSql = SELECT_WITH_COUNT + "WHERE p.ma_chu_so_huu = @p0 ORDER BY p.ngay_tao DESC, p.ten";
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(ownerId))) {
                     pets.add(mapLocalRow(cols));
                 }
@@ -85,7 +85,7 @@ public class PetDAOImpl implements PetDAO {
 
     @Override
     public Pets findById(int petId) throws SQLException {
-        String sql = SELECT_WITH_COUNT + "WHERE p.pet_id = ?";
+        String sql = SELECT_WITH_COUNT + "WHERE p.ma_thu_cung = ?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, petId);
@@ -94,7 +94,7 @@ public class PetDAOImpl implements PetDAO {
             }
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = SELECT_WITH_COUNT + "WHERE p.pet_id = @p0";
+                String localSql = SELECT_WITH_COUNT + "WHERE p.ma_thu_cung = @p0";
                 List<String[]> rows = DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(petId));
                 return rows.isEmpty() ? null : mapLocalRow(rows.get(0));
             }
@@ -175,8 +175,8 @@ public class PetDAOImpl implements PetDAO {
                 return true;
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "UPDATE dbo.Pets SET name = ?, species = ?, breed = ?, weight_kg = ?, "
-                            + "birth_date = ?, medical_notes = ? WHERE pet_id = ? AND owner_id = ?";
+                    String sql = "UPDATE dbo.ThuCung SET ten = ?, loai_thu_cung = ?, giong = ?, can_nang_kg = ?, "
+                            + "ngay_sinh = ?, ghi_chu_suc_khoe = ? WHERE ma_thu_cung = ? AND ma_chu_so_huu = ?";
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setString(1, pet.getName());
                         ps.setString(2, pet.getSpecies());
@@ -220,7 +220,7 @@ public class PetDAOImpl implements PetDAO {
                 return true;
             } catch (SQLException procErr) {
                 if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "DELETE FROM dbo.Pets WHERE pet_id = ? AND owner_id = ?";
+                    String sql = "DELETE FROM dbo.ThuCung WHERE ma_thu_cung = ? AND ma_chu_so_huu = ?";
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setInt(1, petId);
                         ps.setInt(2, ownerId);
@@ -242,7 +242,7 @@ public class PetDAOImpl implements PetDAO {
     }
 
     private int insertDirect(Connection conn, Pets pet) throws SQLException {
-        String sql = "INSERT INTO dbo.Pets(owner_id, name, species, breed, weight_kg, birth_date, medical_notes) "
+        String sql = "INSERT INTO dbo.ThuCung(ma_chu_so_huu, ten, loai_thu_cung, giong, can_nang_kg, ngay_sinh, ghi_chu_suc_khoe) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, pet.getOwnerId());
@@ -261,7 +261,7 @@ public class PetDAOImpl implements PetDAO {
 
     private void tryUpdateMedicalNotesDirect(Connection conn, int petId, int ownerId, String notes) {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE dbo.Pets SET medical_notes = ? WHERE pet_id = ? AND owner_id = ?")) {
+                "UPDATE dbo.ThuCung SET ghi_chu_suc_khoe = ? WHERE ma_thu_cung = ? AND ma_chu_so_huu = ?")) {
             ps.setString(1, notes);
             ps.setInt(2, petId);
             ps.setInt(3, ownerId);

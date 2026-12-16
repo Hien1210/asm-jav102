@@ -282,4 +282,62 @@ class AuthServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.resetPasswordWithOtp("qa@example.test", "123456", "short"));
     }
+
+    @Test void dedicatedResetRejectsLoggedInEmailMismatch() {
+        FakePasswordResetDAO resetDao = new FakePasswordResetDAO();
+        AuthService service = new AuthService(dao(true), resetDao, (to, subject, html) -> { });
+        assertThrows(IllegalArgumentException.class,
+                () -> service.requestPasswordResetByEmail("other@example.test", 7));
+        assertEquals(0, resetDao.createCalls);
+    }
+
+    @Test void dedicatedResetThrowsWhenMailConfigMissing() {
+        AccountDAO repo = (AccountDAO) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class[]{AccountDAO.class}, (p, m, a) -> switch (m.getName()) {
+                    case "findById", "findByEmail", "findByIdentifier" -> new Users(7, "QA", "qa@example.test",
+                            "0901111222", "OldPass@123", "CUSTOMER", true, null);
+                    default -> null;
+                });
+        FakePasswordResetDAO resetDao = new FakePasswordResetDAO();
+        AuthService service = new AuthService(repo, resetDao, (to, subject, html) -> {
+            throw new RuntimeException("Chưa cấu hình Gmail SMTP");
+        });
+        assertThrows(IllegalStateException.class,
+                () -> service.requestPasswordResetByEmail("qa@example.test", 7));
+    }
+
+    @Test void dedicatedThreeStepResetVerifiesOtpThenUpdatesPassword() throws Exception {
+        AccountDAO repo = (AccountDAO) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class[]{AccountDAO.class}, (p, m, a) -> switch (m.getName()) {
+                    case "findById", "findByEmail", "findByIdentifier" -> new Users(7, "QA", "qa@example.test",
+                            "0901111222", "OldPass@123", "CUSTOMER", true, null);
+                    case "updatePassword" -> true;
+                    default -> null;
+                });
+        FakePasswordResetDAO resetDao = new FakePasswordResetDAO() {
+            boolean used;
+            @Override public boolean consumeOtp(int userId, String hash) {
+                if (userId != 7 || used || !hash.equals(lastTokenHash)) return false;
+                used = true;
+                return true;
+            }
+        };
+        String[] body = new String[1];
+        AuthService service = new AuthService(repo, resetDao, (to, subject, html) -> body[0] = html);
+        service.requestPasswordResetByEmail("qa@example.test", 7);
+        String otp = body[0].replaceFirst("(?s).*letter-spacing:8px;color:#075C45\\\">([0-9]{6})</p>.*", "$1");
+
+        String wrong = otp.equals("000000") ? "000001" : "000000";
+        assertThrows(IllegalArgumentException.class,
+                () -> service.verifyPasswordResetOtp("qa@example.test", wrong));
+
+        Users verified = service.verifyPasswordResetOtp("qa@example.test", otp);
+        assertEquals(7, verified.getUserId());
+        assertThrows(IllegalArgumentException.class,
+                () -> service.verifyPasswordResetOtp("qa@example.test", otp));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.completeVerifiedPasswordReset(7, "short"));
+        assertDoesNotThrow(() -> service.completeVerifiedPasswordReset(7, "NewStrong@123"));
+    }
 }
