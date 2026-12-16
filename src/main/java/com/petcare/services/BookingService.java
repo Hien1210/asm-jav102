@@ -182,6 +182,28 @@ public class BookingService {
         try {
             return appointmentDAO.bookBoarding(customerId, petId, roomId, checkIn, checkOut);
         } catch (SQLException e) {
+            if (e.getErrorCode() == 51013) {
+                try {
+                    var conflict = roomDAO.overlappingService(customerId, petId, checkIn, checkOut);
+                    if (conflict != null) throw new IllegalArgumentException(conflict.message(), e);
+                } catch (SQLException lookupFailure) {
+                    e.addSuppressed(lookupFailure);
+                }
+            }
+            if (e.getErrorCode() == 51012) {
+                try {
+                    var stay = roomDAO.overlappingStay(customerId, petId, checkIn, checkOut);
+                    if (stay != null) throw new IllegalArgumentException(stay.message(), e);
+                    var free = roomDAO.findAvailableRoomsForDates(checkIn, checkOut);
+                    if (free.stream().noneMatch(r -> r.getRoomId().equals(roomId))) {
+                        throw new IllegalArgumentException("Phòng " + room.getRoomCode() + " đã có khách trong khoảng ngày này. "
+                                + (free.isEmpty() ? "Hãy đổi ngày nhận hoặc trả phòng." : "Hãy chọn phòng khác còn trống."), e);
+                    }
+                } catch (SQLException lookupFailure) {
+                    e.addSuppressed(lookupFailure);
+                }
+                throw new IllegalArgumentException("Lịch lưu trú vừa thay đổi. Hãy kiểm tra lại phòng trống và lịch của bé.", e);
+            }
             throw translate(e, "Không thể đặt phòng lưu trú. Vui lòng kiểm tra lịch phòng và thử lại.");
         }
     }

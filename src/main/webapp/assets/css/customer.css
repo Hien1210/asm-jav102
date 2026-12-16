@@ -1432,7 +1432,7 @@ a:hover {
     margin-bottom: 2px;
 }
 
-.bk-preview-item span {
+.bk-preview-item > div span {
     display: block;
     font-size: 0.75rem;
     color: var(--pc-muted);

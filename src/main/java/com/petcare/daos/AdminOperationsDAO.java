@@ -131,7 +131,14 @@ public class AdminOperationsDAO {
             Object[] bounds={range.getStart(),range.getUntil()};
             var bookings=query(c,"SELECT CONVERT(date,ngay_tao) day,trang_thai,COUNT_BIG(*) total FROM dbo.LichHen WHERE ngay_tao>=? AND ngay_tao<? GROUP BY CONVERT(date,ngay_tao),trang_thai",bounds);
             var payments=query(c,"SELECT CONVERT(date,thanh_toan_luc) day,SUM(CASE WHEN loai_thanh_toan='CHARGE' THEN so_tien ELSE 0 END) charges,SUM(CASE WHEN loai_thanh_toan='REFUND' THEN so_tien ELSE 0 END) refunds FROM dbo.ThanhToan WHERE trang_thai='PAID' AND thanh_toan_luc>=? AND thanh_toan_luc<? GROUP BY CONVERT(date,thanh_toan_luc)",bounds);
-            var services=query(c,"SELECT TOP(10) s.ma_dich_vu AS service_id,s.ten AS name,COUNT_BIG(*) uses FROM dbo.ChiTietLichHen l JOIN dbo.DichVu s ON s.ma_dich_vu=l.ma_dich_vu JOIN dbo.LichHen a ON a.ma_lich_hen=l.ma_lich_hen WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') AND l.trang_thai_chi_tiet<>'CANCELLED' GROUP BY s.ma_dich_vu,s.ten ORDER BY uses DESC,s.ma_dich_vu",bounds);
+            Object[] serviceBounds={bounds[0],bounds[1],bounds[0],bounds[1],bounds[0],bounds[1]};
+            var services=query(c,"SELECT TOP(10) name,uses FROM (" +
+                    "SELECT s.ten AS name,COUNT_BIG(*) uses FROM dbo.ChiTietLichHen l JOIN dbo.DichVu s ON s.ma_dich_vu=l.ma_dich_vu JOIN dbo.LichHen a ON a.ma_lich_hen=l.ma_lich_hen WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') AND l.trang_thai_chi_tiet<>'CANCELLED' GROUP BY s.ma_dich_vu,s.ten " +
+                    "UNION ALL " +
+                    "SELECT N'Lưu trú (phòng)' AS name,COUNT_BIG(*) uses FROM dbo.LichHen a WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.loai_lich_hen='BOARDING' AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') HAVING COUNT_BIG(*)>0 " +
+                    "UNION ALL " +
+                    "SELECT N'Combo: '+co.ten AS name,COUNT_BIG(*) uses FROM dbo.LichHen a JOIN dbo.GoiDichVu co ON co.ma_goi_dich_vu=a.ma_goi_dich_vu WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') GROUP BY co.ma_goi_dich_vu,co.ten" +
+                    ") combined ORDER BY uses DESC,name",serviceBounds);
             var counts=query(c,"SELECT (SELECT COUNT_BIG(*) FROM dbo.TaiKhoan WHERE vai_tro='CUSTOMER' AND ngay_tao>=? AND ngay_tao<?) customers,(SELECT COUNT_BIG(*) FROM dbo.ThuCung WHERE ngay_tao>=? AND ngay_tao<?) pets",range.getStart(),range.getUntil(),range.getStart(),range.getUntil()).get(0);
             Map<String,Long> statuses=new LinkedHashMap<>();
             Map<LocalDate,Long> dailyBookings=new HashMap<>();

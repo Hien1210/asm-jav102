@@ -6,10 +6,22 @@ import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PayOSClientTest {
+
+    @Test
+    void verifyPaidAcceptsExactAmountAndRejectsUnderpaidOrMismatch() {
+        assertDoesNotThrow(() -> PayOSClient.verifyPaid(
+                new BigDecimal("150000"), 150000L, 150000L, 0L));
+        assertThrows(java.io.IOException.class, () -> PayOSClient.verifyPaid(
+                new BigDecimal("150000"), 100000L, 100000L, 0L));
+        assertThrows(java.io.IOException.class, () -> PayOSClient.verifyPaid(
+                new BigDecimal("150000"), 150000L, 100000L, 50000L));
+    }
 
     @Test
     void defaultLinkTimeoutIsSixtySeconds() {

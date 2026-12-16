@@ -54,6 +54,15 @@ public enum AdminModule {
     public String getPath() { return path; }
     public String getTitle() { return title; }
     public String getTable() { return table; }
+    public String getProcedureSuffix() {
+        return switch (this) {
+            case SERVICES -> "Services";
+            case COMBOS -> "Combos";
+            case ROOMS -> "Rooms";
+            case SHIFTS -> "Shifts";
+            case PETS -> "Pets";
+        };
+    }
     public String getId() { return id; }
     public List<Field> getFields() { return fields; }
 

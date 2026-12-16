@@ -1,9 +1,15 @@
 # PetCare Java structure
 
-## Sửa xung đột CSS selector ở `/home` và `/customer/dat-lich` — 16/12/2026
-- Nguyên nhân: hai selector tổng quát `.p4b-step span` (`assets/css/home.css`) và `.bk-mode-btn span` / `.bk-mode-btn.active span` (`assets/css/customer.css`) có độ ưu tiên `(0,1,1)` cao hơn `.p4b-num` và `.bk-mode-ico` `(0,1,0)`, ghi đè `display: inline-flex` thành `display: block` và ghi đè màu chữ/icon.
-- Đã thu hẹp selector mô tả phụ thành `.p4b-step > div span` trong `src/main/webapp/assets/css/home.css` và `.bk-mode-btn > span:not(.bk-mode-ico)` / `.bk-mode-btn.active > span:not(.bk-mode-ico)` trong `src/main/webapp/assets/css/customer.css`.
-- Tăng tham số cache-bust trên `src/main/webapp/index.jsp` (`home.css?v=17`) và `src/main/webapp/customer/datLich.jsp` (`customer.css?v=5`), đóng gói `mvn -q war:exploded` thành công.
+## Tích hợp chọn lọc các bản vá lỗi từ `origin/GiaHung` — 17/12/2026
+- Admin (`f2bca5c`, `16b8b84`): thêm `AdminModule.getProcedureSuffix()` và cập nhật `AdminCatalogDAO` để sửa lỗi SQL `2812` khi lưu/xóa ca (`CaLamViec` dùng `AdminSaveShifts`/`AdminDeleteShifts`); sửa query dịch vụ phổ biến trong `AdminOperationsDAO.report()` bằng `UNION ALL` để tính thêm lịch lưu trú `BOARDING` và gói combo `GoiDichVu`.
+- PayOS & Thanh toán (`de2f1d6`, `924d843`, giữ nguyên timeout 60 giây trên `Thanhhien`): `PayOSClient` khởi tạo SDK lười (`client()`) kèm `isConfigured()` và kiểm tra trước ở `ThanhToanServlet`; `PayOSGateway`/`PayOSClient.verifyPaid` đối soát `orderCode`, `amount`, `amountPaid`, `amountRemaining == 0`; `PaymentService` chặn xác nhận online với bản ghi `REFUND`; `PaymentDAOImpl.setStatus` tự chuyển lịch `PENDING` sang `CONFIRMED` trong cùng transaction khi giao dịch `ONLINE` đóng `PAID` đủ tiền.
+- Đặt lịch & Nhân viên (`2fe4f2a`, `fec1926`, `924d843`): `RoomDAO`/`RoomDAOImpl` + `BookingService.bookBoarding` phân biệt lỗi `51012`/`51013` theo lịch lưu trú trùng bé, phòng bận hoặc dịch vụ trùng giờ; `StaffScheduleService`/`LichHenNhanVienServlet`/`quanLyLichHen.jsp` hỗ trợ nhân viên phụ trách chính xác nhận lịch `PENDING` và chỉ cho check-in/bắt đầu/hoàn thành trong ngày hẹn (kèm `Cache-Control: no-store`); `AdminCatalogServlet` đẩy thông báo WebSocket khi xếp ca mới và gắn `assets/js/notifications.js` (`data-user-id`) lên 4 trang nhân viên (`quanLyLichHen.jsp`, `lichLamViec.jsp`, `datLichTaiQuay.jsp`, `thuTienMat.jsp`).
+- Kiểm tra: `mvn test war:exploded` chạy `152` test (`149` đạt, `3` test tích hợp opt-in bỏ qua, `0` lỗi) và đóng gói `target/petcare` thành công; chưa chạy test trực tiếp với SQL Server thật hoặc giao dịch PayOS thật.
+
+## Sửa xung đột CSS selector ở `/home`, `/services.jsp` và `/customer/dat-lich` — 16/12/2026
+- Nguyên nhân: các selector tổng quát `.p4b-step span`, `.svc-row-service span` (`assets/css/home.css`) và `.bk-mode-btn span` / `.bk-mode-btn.active span` / `.bk-preview-item span` (`assets/css/customer.css`) có độ ưu tiên `(0,1,1)` cao hơn các class icon/badge `(0,1,0)`, ghi đè `display: inline-flex` thành `display: block`, cỡ chữ hoặc màu chữ/icon.
+- Đã thu hẹp selector mô tả phụ thành `.p4b-step > div span`, `.svc-row-service > div > span` (khôi phục chữ trắng `#FFFFFF` cho `.svc-row-badge` *Phổ biến* / *Tiết kiệm 20%* và màu xanh cho `.svc-row-icon` trên bảng giá `services.jsp`) trong `src/main/webapp/assets/css/home.css`, và `.bk-mode-btn > span:not(.bk-mode-ico)` / `.bk-mode-btn.active > span:not(.bk-mode-ico)` / `.bk-preview-item > div span` (khối xem trước 4 hình thức khi chưa có thú cưng) trong `src/main/webapp/assets/css/customer.css`.
+- Tăng tham số cache-bust trên `src/main/webapp/index.jsp` (`home.css?v=17`), `src/main/webapp/services.jsp` (`home.css?v=18`) và `src/main/webapp/customer/datLich.jsp` (`customer.css?v=6`), đóng gói `mvn -q war:exploded` thành công.
 
 ## Đồng bộ schema tiếng Việt trên nhánh Thanhhien — 16/12/2026
 

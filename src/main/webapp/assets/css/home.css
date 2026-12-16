@@ -3773,7 +3773,7 @@ textarea.modal-input {
     margin-bottom: 2px;
 }
 
-.svc-row-service span {
+.svc-row-service > div > span {
     font-size: 0.8rem;
     color: var(--text-gray);
     line-height: 1.45;
