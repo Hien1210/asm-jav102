@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body data-skeleton-variant="workspace" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="workspace" data-skeleton-entry>
     <c:set var="staffPage" value="appointments"/>
     <%@ include file="/WEB-INF/includes/staffHeader.jspf" %>
     <main id="staff-main">
@@ -61,6 +61,7 @@
                     </div>
                     <div class="appointment-details"><div><h3>${fn:escapeXml(line.petName)} <small>${fn:escapeXml(line.petSpecies)}</small></h3><p class="service-name">${fn:escapeXml(line.petBreed)}</p><p class="service-name">${fn:escapeXml(line.serviceName)}</p></div><div class="medical-note ${empty line.medicalNotes ? 'is-clear' : ''}"><strong>${empty line.medicalNotes ? 'Thông tin sức khỏe' : 'Ghi chú sức khỏe'}</strong><p><c:out value="${empty line.medicalNotes ? 'Chưa có ghi chú sức khỏe đặc biệt.' : line.medicalNotes}"/></p></div></div>
                     <c:if test="${!isToday && line.appointmentStatus == 'CONFIRMED'}"><p>Check-in vào ngày hẹn.</p></c:if>
+                    <a target="_blank" rel="noopener" href="${pageContext.request.contextPath}/staff/hoa-don?invoiceId=${PublicIds.code('appointment',line.appointmentId)}">Xem / In hóa đơn</a>
                     <div class="appointment-footer"><div class="customer-info"><strong>${fn:escapeXml(line.customerName)}</strong><span>${fn:escapeXml(line.customerPhone)}</span></div>
                 <c:if test="${line.appointmentStatus == 'PENDING' || (isToday && (line.appointmentStatus == 'CONFIRMED' || line.appointmentStatus == 'CHECKED_IN' || line.appointmentStatus == 'IN_PROGRESS'))}">
                     <form method="post" action="${pageContext.request.contextPath}/staff/lich-hen">
@@ -100,5 +101,6 @@
     </main>
 <script src="${pageContext.request.contextPath}/assets/js/staff.js?v=figma-20261128" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
 </body>
 </html>

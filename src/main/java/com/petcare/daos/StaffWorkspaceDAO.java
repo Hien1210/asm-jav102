@@ -11,6 +11,11 @@ public class StaffWorkspaceDAO {
         return query("SELECT s.ma_dich_vu AS service_id,s.ten AS name,s.nhom_dich_vu AS category FROM dbo.KyNangNhanVien k JOIN dbo.DichVu s ON s.ma_dich_vu=k.ma_dich_vu WHERE k.ma_nhan_vien=? ORDER BY s.ten",staffId);
     }
     public List<Map<String,Object>> charges(Integer appointmentId, LocalDate day, String method) throws SQLException {
+        return charges(appointmentId,day,method,"","");
+    }
+
+    public List<Map<String,Object>> charges(Integer appointmentId, LocalDate day, String method,
+                                             String term,String state) throws SQLException {
         String sql = """
             SELECT p.ma_thanh_toan payment_id,p.ma_lich_hen appointment_id,p.so_tien amount,
                    u.ho_ten customer_name,t.ten pet_name,p.trang_thai payment_status,p.thanh_toan_luc paid_at,
@@ -21,14 +26,24 @@ public class StaffWorkspaceDAO {
             OUTER APPLY (SELECT MIN(bat_dau_du_kien) starts FROM dbo.ChiTietLichHen WHERE ma_lich_hen=a.ma_lich_hen) s
             WHERE p.phuong_thuc=? AND p.loai_thanh_toan='CHARGE'
               AND ((p.trang_thai='PENDING' AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW'))
-                   OR (p.phuong_thuc='ONLINE' AND p.trang_thai='PAID'))
+                   OR (p.phuong_thuc='ONLINE' AND p.trang_thai IN ('PAID','FAILED')))
+              AND (?='' OR p.trang_thai=?) AND (CHARINDEX(?,u.ho_ten)>0 OR CHARINDEX(?,u.so_dien_thoai)>0)
             """;
         String order=" ORDER BY p.ma_thanh_toan DESC";
-        if (appointmentId!=null) return query(sql+" AND p.ma_lich_hen=?"+order,method,appointmentId);
+        if (appointmentId!=null) return query(sql+" AND p.ma_lich_hen=?"+order,method,state,state,term,term,appointmentId);
         return query(sql+"""
              AND CASE WHEN p.trang_thai='PAID' THEN CAST(p.thanh_toan_luc AS date)
                  ELSE COALESCE(b.ngay_nhan_phong,CAST(s.starts AS date)) END=?
-            """+order,method,day);
+            """+order,method,state,state,term,term,day);
+    }
+
+    public Map<String,Object> invoiceOwner(int appointment) throws SQLException {
+        var rows=query("""
+            SELECT u.ma_tai_khoan customer_id,u.ho_ten customer_name
+            FROM dbo.LichHen a JOIN dbo.TaiKhoan u ON u.ma_tai_khoan=a.ma_khach_hang
+            WHERE a.ma_lich_hen=? AND a.trang_thai<>'DRAFT'
+            """,appointment);
+        return rows.isEmpty() ? null : rows.get(0);
     }
 
     public int onlineOwner(int payment, int appointment) throws SQLException {

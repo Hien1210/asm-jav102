@@ -57,7 +57,17 @@ public class ThuTienMatServlet extends HttpServlet {
             var day=StaffViewPolicy.date(request.getParameter("date"),DateUtil.todayVn());
             request.setAttribute("cashDay",day);
             var rows=workspace.charges(selected,day,"CASH");
-            request.setAttribute("onlineRows",workspace.charges(selected,day,"ONLINE"));
+            String term=java.util.Objects.toString(request.getParameter("q"),"").trim();
+            String state=java.util.Objects.toString(request.getParameter("state"),"");
+            if (term.length()>100 || !java.util.Set.of("","PAID","FAILED","PENDING").contains(state))
+                throw new IllegalArgumentException();
+            String code=java.util.Objects.toString(request.getParameter("booking"),"").trim().replaceFirst("^#","");
+            Integer onlineId=selected;
+            if (!code.isEmpty()) {
+                String resolved=PublicIds.lookup("appointment",code);
+                onlineId=resolved==null ? -1 : Integer.valueOf(resolved);
+            }
+            request.setAttribute("onlineRows",workspace.charges(onlineId,day,"ONLINE",term,state));
             var history=workspace.cashHistory(day);
             request.setAttribute("pendingCashRows",rows);
             request.setAttribute("cashHistory",history);
@@ -66,7 +76,7 @@ public class ThuTienMatServlet extends HttpServlet {
             request.setAttribute("cashLoaded",true);
         } catch(IllegalArgumentException e) {
             response.setStatus(400);
-            request.setAttribute("error","Ngày không hợp lệ.");
+            request.setAttribute("error","Kiểm tra lại ngày, từ khóa và trạng thái thanh toán.");
         } catch(SQLException e) {
             log("Could not load cash workspace",e);
             request.setAttribute("cashWorkspaceError","Không tải được tổng quan thu tiền. Vui lòng thử lại.");

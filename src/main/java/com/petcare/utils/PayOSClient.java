@@ -77,6 +77,13 @@ public final class PayOSClient implements PayOSGateway {
         return new PayOS(clientId, apiKey, checksumKey);
     }
 
+    static void verifyPaid(BigDecimal expected, Long amount, Long received, Long remaining) throws IOException {
+        if (expected == null || expected.signum() <= 0 || amount == null || received == null
+                || expected.compareTo(BigDecimal.valueOf(amount)) != 0 || !amount.equals(received)
+                || !Long.valueOf(0).equals(remaining))
+            throw new IOException("Số tiền PayOS không khớp. Vui lòng đối soát.");
+    }
+
     private static boolean isMissing(String value) {
         return value.isEmpty() || "CHANGE_ME".equalsIgnoreCase(value);
     }
@@ -111,9 +118,14 @@ public final class PayOSClient implements PayOSGateway {
     }
 
     @Override
-    public String getPaymentStatus(long orderCode) throws IOException {
+    public String getPaymentStatus(long orderCode, BigDecimal expectedAmount) throws IOException {
         try {
-            PaymentLink info = client().paymentRequests().get(PublicIds.gatewayOrder(orderCode));
+            long expectedOrder = PublicIds.gatewayOrder(orderCode);
+            PaymentLink info = client().paymentRequests().get(expectedOrder);
+            if (!Long.valueOf(expectedOrder).equals(info.getOrderCode()))
+                throw new IOException("Sai mã đơn PayOS.");
+            if ("PAID".equals(info.getStatus().getValue()))
+                verifyPaid(expectedAmount, info.getAmount(), info.getAmountPaid(), info.getAmountRemaining());
             return info.getStatus().getValue();
         } catch (Exception e) {
             LOGGER.warn("PayOS getPaymentStatus thất bại orderCode={}: {}", orderCode, e.getMessage());

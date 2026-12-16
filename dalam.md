@@ -1,6 +1,24 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Xử lý 4 mục trong 1.docx mới ngày 16/12/2026
+
+Người dùng gửi `1.docx` với 4 yêu cầu. Mục 1, 3, 4 đã có sẵn thay đổi chưa commit từ trước trong working tree (đối chiếu qua `git status`/`git diff` đầu phiên); phiên này xác minh lại và làm nốt mục 2.
+
+1. **"Thanh toán online phải duyệt thẳng luôn"** — đã có sẵn: `PaymentDAOImpl.setStatus` khi đóng giao dịch `ONLINE` thành `PAID` sẽ tự kiểm tra tổng đã thu đủ rồi gọi `dbo.SetAppointmentStatus` chuyển lịch hẹn từ `PENDING` sang `CONFIRMED` ngay trong cùng transaction (không cần nhân viên duyệt tay). `PayOSClient.getPaymentStatus` cũng đối soát số tiền PayOS trả về (`amount`/`amountPaid`/`amountRemaining`) trước khi coi là `PAID`, tránh lệch số tiền.
+2. **"Tạo thông báo làm việc khi có dịch vụ hay lịch làm"** — làm mới trong phiên này:
+   - `AdminCatalogServlet.doPost` (module `SHIFTS`): sau khi lưu ca làm việc thành công, đẩy realtime tới đúng nhân viên được xếp ca qua `NotificationEndpoint.notifyUser(...)` (nội dung: ngày + giờ ca). Best-effort, bọc try/catch riêng để không ảnh hưởng việc lưu ca đã thành công.
+   - `ServiceStaffServlet.doPost`: khi ADMIN (không phải nhân viên tự nhận) bấm "Phân công" ở `/admin/phan-cong`, đẩy realtime tới đúng nhân viên được phân công, kèm tên dịch vụ (tra qua `ServiceDAOImpl.findById`).
+   - Thêm `assets/js/notifications.js` (script toast WebSocket có sẵn, trước đây chỉ gắn ở các trang khách hàng) vào 6 trang nhân viên: `quanLyLichHen.jsp`, `lichLamViec.jsp`, `luuTru.jsp`, `thuTienMat.jsp`, `datLichTaiQuay.jsp`, `serviceStaff.jsp` (dùng chung `/staff/dich-vu` và `/admin/phan-cong`) — trước đó các trang này không có `data-authenticated`/`data-ctx` nên không kết nối WebSocket, nhân viên không nhận được bất kỳ toast nào kể cả các loại `new_booking`/`new_payment` broadcast sẵn có.
+   - **Không** persist vào `dbo.ThongBao` và **không** mở `/customer/thong-bao` cho vai trò STAFF: trang đó dùng giao diện/điều hướng dành riêng cho khách hàng (`customerNav.jspf`, badge "Khách hàng"), tái dùng nguyên trạng cho nhân viên sẽ sai giao diện khu vực nhân viên (đã cố tình làm khác biệt trước đây — xem mục "Đổi giao diện khu vực nhân viên..." bên dưới). Đây là thông báo realtime tức thời (giống hệt cách `new_booking`/`new_payment` đã hoạt động từ trước), không có hộp thư lưu lại nếu nhân viên đang đóng trình duyệt lúc được phân công.
+   - **Đã kiểm thử qua trình duyệt thật + HTTP song song**: mở tab trình duyệt đăng nhập `staff.demo@petcare.vn` tại `/staff/lich-lam-viec` (giữ WebSocket mở), dùng `curl` một phiên khác đăng nhập `admin.web@petcare.vn` rồi gọi thật `POST /admin/ca-lam-viec` (xếp ca 25/12/2026 14:00-15:00) và `POST /admin/phan-cong` (phân công dịch vụ "test2") cho `staff.demo` — toast "Ca làm việc mới" và "Dịch vụ mới được phân công" xuất hiện đúng ngay trên tab trình duyệt của nhân viên. Đã dọn sạch: xóa ca thử (`action=delete`) và gỡ phân công thử (`action=remove`) ngay sau khi xác minh, không để lại dữ liệu test trên DB dùng chung.
+3. **"Thêm tra cứu thanh toán online"** — đã có sẵn: `/staff/thu-tien` có form lọc theo ngày đối soát, tên/SĐT khách, mã lịch (mọi ngày) và trạng thái (Đang chờ/Đã nhận/Thất bại-đã hủy); `StaffWorkspaceDAO.charges(...)` nhận thêm `term`/`state` để lọc.
+4. **"Tạo xuất hóa đơn"** — đã có sẵn: `StaffInvoiceServlet` mới (`/staff/hoa-don`) tái dùng `customer/hoaDon.jsp` (thêm cờ `staffInvoice` để ẩn nav khách hàng, đổi link quay lại/tải PDF) và `InvoicePdf` có sẵn; đã gắn link "Xem / In hóa đơn" ở `quanLyLichHen.jsp` và `thuTienMat.jsp` (cả 3 bảng: chờ thu, lịch sử tiền mặt, chuyển khoản PayOS).
+
+**Kiểm chứng toàn bộ**: `mvn compile`/`test-compile` sạch; `mvn test` **163 test: 160 đạt, 3 tích hợp opt-in bỏ qua, 0 lỗi**; `mvn package` đóng gói WAR thành công. Chưa commit các thay đổi.
+
 ## Lịch làm việc, quầy và phòng lưu trú (16/12/2026)
+
+- Đã khôi phục tên hiển thị của một khách hàng bị đổi khi tra cứu tại quầy và xác minh lại trong PetCare. Chỉ cập nhật trường ho_ten.
 
 - Khách gửi yêu cầu sẽ thấy trạng thái chờ xác nhận. Nhân viên phụ trách riêng lịch có thể xác nhận, check-in, bắt đầu và hoàn thành. Ba bước cuối kiểm tra ngày hẹn theo giờ Việt Nam. Lịch nhiều nhân viên do quản trị viên cập nhật. Mở chi tiết ca để xem từng dịch vụ và đi tới lịch trong ngày.
 - Tra số điện thoại chỉ đọc hồ sơ. Chọn tạo mới yêu cầu mật khẩu của khách từ 8 ký tự và tối đa 72 byte, lưu bằng BCrypt. Không đổi tên hoặc đặt lại mật khẩu của người dùng cũ.

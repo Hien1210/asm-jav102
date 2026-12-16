@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/service-slots.css">
 </head>
-<body data-skeleton-variant="workspace" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="workspace" data-skeleton-entry>
     <c:set var="staffPage" value="counter"/>
     <%@ include file="/WEB-INF/includes/staffHeader.jspf" %>
     <main id="staff-main">
@@ -149,5 +149,6 @@
 <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/service-slots.js" data-url="${pageContext.request.contextPath}/staff/gio-trong"></script>
 <script src="${pageContext.request.contextPath}/assets/js/booking-availability.js" data-base="${pageContext.request.contextPath}/staff/"></script>
+<script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
 </body>
 </html>

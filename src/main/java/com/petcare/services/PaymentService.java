@@ -150,7 +150,7 @@ public class PaymentService {
         if (payment == null) {
             throw new IllegalArgumentException("Không tìm thấy thanh toán này.");
         }
-        if (Payments.METHOD_CASH.equals(payment.getMethod())) {
+        if (!Payments.METHOD_ONLINE.equals(payment.getMethod()) || "REFUND".equals(payment.getPaymentType())) {
             throw new IllegalArgumentException("Thanh toán tiền mặt phải được nhân viên xác nhận tại quầy.");
         }
         return payment;
@@ -158,7 +158,7 @@ public class PaymentService {
 
     private OnlineStatusCheck checkAndSyncPayOSStatus(Payments payment) throws SQLException, IOException {
         int paymentId = payment.getPaymentId();
-        String payosStatus = payOSGateway.getPaymentStatus(paymentId);
+        String payosStatus = payOSGateway.getPaymentStatus(paymentId, payment.getAmount());
         if (Payments.STATUS_PAID.equals(payosStatus)) {
             try {
                 paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
