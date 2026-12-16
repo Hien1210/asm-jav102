@@ -25,7 +25,8 @@ class AppointmentSearchTest {
 
     @Test void combinesFiltersWithInclusiveBounds() {
         assertTrue(matches("DAU do", "DUE"));
-        assertTrue(matches("#123", "ALL"));
+        assertFalse(matches("#123", "ALL"));
+        assertTrue(matches("#" + com.petcare.utils.PublicIds.code("appointment",123), "ALL"));
         assertFalse(matches("#12", "ALL"));
         assertFalse(matches("mèo", "ALL"));
         assertFalse(AppointmentSearch.parse("ALL","BOARDING","","ALL","","","","").matches(a));

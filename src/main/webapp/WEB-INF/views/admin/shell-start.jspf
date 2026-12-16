@@ -20,6 +20,7 @@
             <a href="${pageContext.request.contextPath}/admin/bao-cao" ${adminPage == 'bao-cao' ? 'aria-current="page"' : ''}><svg><use href="#i-grid"/></svg>Báo cáo hệ thống</a>
             <a href="${pageContext.request.contextPath}/admin/tai-khoan" ${adminPage == 'tai-khoan' ? 'aria-current="page"' : ''}><svg><use href="#i-users"/></svg>Tài khoản</a>
             <a href="${pageContext.request.contextPath}/admin/dich-vu" ${adminPage == 'dich-vu' ? 'aria-current="page"' : ''}><svg><use href="#i-spark"/></svg>Dịch vụ</a>
+            <a href="${pageContext.request.contextPath}/admin/phan-cong" ${adminPage == 'phan-cong' ? 'aria-current="page"' : ''}><svg><use href="#i-users"/></svg>Phân công dịch vụ</a>
             <a href="${pageContext.request.contextPath}/admin/combo" ${adminPage == 'combo' ? 'aria-current="page"' : ''}><svg><use href="#i-box"/></svg>Combo dịch vụ</a>
             <a href="${pageContext.request.contextPath}/admin/phong" ${adminPage == 'phong' ? 'aria-current="page"' : ''}><svg><use href="#i-room"/></svg>Phòng lưu trú</a>
             <a href="${pageContext.request.contextPath}/admin/ca-lam-viec" ${adminPage == 'ca-lam-viec' ? 'aria-current="page"' : ''}><svg><use href="#i-calendar"/></svg>Ca làm việc</a>

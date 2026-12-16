@@ -1,5 +1,7 @@
 package com.petcare.services;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.AccountDAO;
 import com.petcare.daos.AccountDAOImpl;
 import com.petcare.daos.AppointmentDAO;
@@ -13,13 +15,14 @@ import com.petcare.utils.ValidationUtil;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
+
 
 /**
  * Nhân viên tạo lịch hẹn và thu tiền ngay tại quầy cho khách không tự đặt lịch trên website
- * (khách vãng lai). Khách được tra/tạo theo số điện thoại, không cần mật khẩu hay đăng nhập.
+ * (khách vãng lai). Khách được tra/tạo theo số điện thoại, khách mới nhập mật khẩu riêng.
  */
 public class WalkInBookingService {
 
@@ -30,20 +33,18 @@ public class WalkInBookingService {
     private final PaymentService paymentService;
 
     public WalkInBookingService() {
-        this.accountDAO = new AccountDAOImpl();
+        this(new AccountDAOImpl());
+    }
+
+    WalkInBookingService(AccountDAO accounts) {
+        this.accountDAO = accounts;
         this.petDAO = new PetDAOImpl();
         this.appointmentDAO = new AppointmentDAOImpl();
         this.bookingService = new BookingService();
         this.paymentService = new PaymentService();
     }
 
-    /**
-     * Tìm khách theo số điện thoại; nếu đã có thì tái sử dụng (và sửa lại tên nếu nhân viên nhập
-     * tên khác tên đã lưu), nếu chưa có thì tạo mới một tài khoản CUSTOMER không cần mật khẩu thật
-     * (email sinh tự động từ số điện thoại, giống cách AuthService.registerCustomer đã làm khi
-     * người dùng tự đăng ký không nhập email).
-     */
-    public Users findOrCreateCustomer(String fullName, String phone) throws SQLException {
+    public Users findOrCreateCustomer(String fullName, String phone, String password) throws SQLException {
         String cleanPhone = ValidationUtil.normalizePhone(phone);
         if (!ValidationUtil.isValidPhone(cleanPhone)) {
             throw new IllegalArgumentException("Số điện thoại không hợp lệ (ví dụ: 0912345678).");
@@ -59,13 +60,13 @@ public class WalkInBookingService {
             if (!existing.isActive()) {
                 throw new IllegalArgumentException("Tài khoản của khách này hiện đang bị khóa.");
             }
-            if (!cleanName.isEmpty() && !cleanName.equalsIgnoreCase(existing.getFullName())) {
-                existing.setFullName(cleanName);
-                accountDAO.updateProfile(existing);
-            }
+            if (password != null) throw new IllegalArgumentException("Số điện thoại đã có tài khoản. Hãy bấm Tìm khách.");
             return existing;
         }
 
+        if (password == null) throw new IllegalArgumentException("Chưa tìm thấy số điện thoại. Hãy chọn Tạo khách mới.");
+        if (password.isBlank() || password.length() < 8 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+            throw new IllegalArgumentException("Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte.");
         if (cleanName.isEmpty() || cleanName.length() > 100) {
             throw new IllegalArgumentException("Vui lòng nhập tên khách hàng.");
         }
@@ -74,7 +75,7 @@ public class WalkInBookingService {
         newUser.setFullName(cleanName);
         newUser.setPhone(cleanPhone);
         newUser.setEmail(cleanPhone + "@petcare.vn");
-        newUser.setPasswordHash(AuthService.hashPassword(UUID.randomUUID().toString()));
+        newUser.setPasswordHash(AuthService.hashPassword(password));
         newUser.setRole(Users.ROLE_CUSTOMER);
         newUser.setActive(true);
         try {
@@ -113,39 +114,52 @@ public class WalkInBookingService {
 
     /**
      * Đặt lịch, xác nhận ngay (CONFIRMED, vì nhân viên đã xác nhận trực tiếp trước mặt khách) rồi
-     * thu đủ tiền tại quầy. Trả về appointment_id vừa tạo.
+     * trả về mã lịch trước khi thu tiền.
      */
-    public int bookAndSettleAtCounter(int customerId, int petId, int serviceId, int staffId,
-                                       LocalDateTime start, String method, String transactionRef)
+    public int bookAtCounter(int customerId, int petId, int serviceId, int staffId,
+                                       LocalDateTime start)
             throws SQLException {
         int appointmentId = bookingService.bookService(customerId, petId, serviceId, staffId, start);
 
         try {
             appointmentDAO.setStatus(appointmentId, "CONFIRMED", null);
         } catch (SQLException e) {
-            throw new SQLException("Đặt lịch thành công (#" + appointmentId
+            throw new SQLException("Đặt lịch thành công (#" + PublicIds.code("appointment", appointmentId)
                     + ") nhưng xác nhận lịch hẹn thất bại. Vui lòng xác nhận lại thủ công.",
                     e.getSQLState(), e);
         }
 
-        BigDecimal amount = findRemaining(customerId, appointmentId);
-        try {
-            paymentService.settleAtCounter(customerId, appointmentId, amount, method, transactionRef);
-        } catch (IllegalArgumentException e) {
-            throw new SQLException("Đặt lịch #" + appointmentId
-                    + " thành công nhưng chưa thu được tiền (" + e.getMessage()
-                    + "). Vào lại trang này, chọn đúng phương thức và thử thu tiền lại cho lịch hẹn #"
-                    + appointmentId + ".");
-        }
         return appointmentId;
     }
 
-    private BigDecimal findRemaining(int customerId, int appointmentId) throws SQLException {
+    /**
+     * Đặt phòng lưu trú tại quầy, xác nhận ngay (CONFIRMED) rồi trả về mã lịch trước khi thu tiền.
+     */
+    public int bookBoardingAtCounter(int customerId, int petId, int roomId, LocalDate checkIn, LocalDate checkOut)
+            throws SQLException {
+        int appointmentId = bookingService.bookBoarding(customerId, petId, roomId, checkIn, checkOut);
+
+        try {
+            appointmentDAO.setStatus(appointmentId, "CONFIRMED", null);
+        } catch (SQLException e) {
+            throw new SQLException("Đặt phòng thành công (#" + PublicIds.code("appointment", appointmentId)
+                    + ") nhưng xác nhận lịch hẹn thất bại. Vui lòng xác nhận lại thủ công.",
+                    e.getSQLState(), e);
+        }
+
+        return appointmentId;
+    }
+
+    public void collectCash(int customerId, int appointmentId) throws SQLException {
+        paymentService.settleCashAtCounter(customerId, appointmentId, findRemaining(customerId, appointmentId));
+    }
+
+    public BigDecimal findRemaining(int customerId, int appointmentId) throws SQLException {
         for (AppointmentBalance balance : paymentService.getPayableAppointments(customerId)) {
             if (balance.getAppointmentId() == appointmentId) {
                 return balance.getRemainingAmount();
             }
         }
-        throw new SQLException("Không xác định được số tiền cần thu cho lịch hẹn #" + appointmentId + ".");
+        throw new SQLException("Không xác định được số tiền cần thu cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
     }
 }

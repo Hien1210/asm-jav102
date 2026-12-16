@@ -12,14 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PayOSClientTest {
 
     @Test
-    void defaultLinkTimeoutIsSixtySeconds() {
-        assertEquals(60L, PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS);
+    void defaultLinkTimeoutIsTenMinutes() {
+        assertEquals(600L, PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS);
         assertTrue(PayOSClient.resolveLinkTimeoutSeconds() > 0L);
     }
 
     @Test
     void buildCreatePaymentLinkRequestIncludesExpiredAtTimestamp() {
-        long expiredAt = Instant.now().getEpochSecond() + 60L;
+        long expiredAt = Instant.now().getEpochSecond() + PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS;
         CreatePaymentLinkRequest req = PayOSClient.buildCreatePaymentLinkRequest(
                 77L,
                 new BigDecimal("150000"),

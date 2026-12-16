@@ -72,15 +72,11 @@
                                                 </span>
                                                 <div class="dropdown-user-meta">
                                                     <strong>${sessionScope.loggedInUser}</strong>
-                                                    <span>Mã TV #${sessionScope.loggedInUserId} &bull; ${sessionScope.loggedInRole}</span>
+                                                    <span>${sessionScope.loggedInRole == 'ADMIN' ? 'Quản trị viên' : sessionScope.loggedInRole == 'STAFF' ? 'Nhân viên' : 'Khách hàng'}</span>
                                                 </div>
                                             </div>
 
                                             <div class="dropdown-meta-list">
-                                                <div class="dropdown-meta-row">
-                                                    <span>Mã tài khoản</span>
-                                                    <strong>#${sessionScope.loggedInUserId}</strong>
-                                                </div>
                                                 <div class="dropdown-meta-row">
                                                     <span>Điện thoại</span>
                                                     <strong>${sessionScope.loggedInPhone}</strong>

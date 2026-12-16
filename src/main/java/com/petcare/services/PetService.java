@@ -76,6 +76,18 @@ public class PetService {
         }
     }
 
+    public List<Pets> trash(int customerId) throws SQLException {
+        return petDAO.trash(customerId);
+    }
+
+    public void restore(int customerId, int petId) throws SQLException {
+        try {
+            petDAO.restore(petId, customerId);
+        } catch (SQLException e) {
+            throw translate(e, "Không thể khôi phục hồ sơ. Hãy kiểm tra lại thùng rác.");
+        }
+    }
+
     public void deletePet(int customerId, int petId) throws SQLException {
         Pets existing = petDAO.findById(petId);
         if (existing == null || existing.getOwnerId() == null || existing.getOwnerId() != customerId) {

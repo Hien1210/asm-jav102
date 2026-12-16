@@ -1,6 +1,7 @@
 package com.petcare.controllers;
 
 import com.petcare.models.Users;
+import com.petcare.filter.StaffHomeRedirectFilter;
 import com.petcare.services.AuthService;
 import jakarta.servlet.http.*;
 import java.lang.reflect.Proxy;
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LoginServletTest {
     @Test void staffLandsOnAssignedAppointments() throws Exception { check("STAFF", "/staff/lich-hen"); }
     @Test void adminKeepsAccountManagementLanding() throws Exception { check("ADMIN", "/admin/tai-khoan"); }
-    @Test void customerKeepsHomeLanding() throws Exception { check("CUSTOMER", "/home"); }
+    @Test void customerLandsOnBooking() throws Exception { check("CUSTOMER", "/customer/dat-lich"); }
 
     private void check(String role, String destination) throws Exception {
         Users user = new Users(2,"QA","qa@example.test","0901111222",null,role,true,null);
@@ -21,6 +22,7 @@ class LoginServletTest {
         HttpSession session = (HttpSession) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class[]{HttpSession.class}, (p,m,a) -> {
                     if(m.getName().equals("setAttribute")) attributes.put((String)a[0],a[1]);
+                    if(m.getName().equals("getAttribute")) return attributes.get(a[0]);
                     return null;
                 });
         HttpServletRequest request = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -30,7 +32,7 @@ class LoginServletTest {
                         case "password" -> "test-password";
                         default -> null;
                     };
-                    case "getSession" -> Boolean.TRUE.equals(a[0]) ? session : null;
+                    case "getSession" -> Boolean.TRUE.equals(a[0]) || !attributes.isEmpty() ? session : null;
                     case "getContextPath" -> "/petcare";
                     default -> null;
                 });
@@ -43,8 +45,14 @@ class LoginServletTest {
         AuthService auth = new AuthService(null) {
             @Override public Users authenticate(String identifier,String password) { return user; }
         };
+        var home = new StaffHomeRedirectFilter();
+        home.doFilter(request,response,(req,res) -> redirect.set("guest"));
+        assertEquals("guest", redirect.getAndSet(null));
         new LoginServlet(auth).doPost(request,response);
         assertSame(user,attributes.get("currentUser"));
         assertEquals("/petcare"+destination,redirect.get());
+        redirect.set(null);
+        home.doFilter(request,response,(req,res) -> redirect.set("public"));
+        assertEquals(user.isAdmin() ? "public" : "/petcare"+destination, redirect.get());
     }
 }

@@ -95,6 +95,14 @@ public class ProfileServlet extends HttpServlet {
     }
 
     private void loadCustomerSummary(HttpServletRequest request, int customerId) {
+        if (request.getSession().getAttribute("customerCsrfToken") == null) {
+            request.getSession().setAttribute("customerCsrfToken", java.util.UUID.randomUUID().toString());
+        }
+        try {
+            request.setAttribute("trashPets", petService.trash(customerId));
+        } catch (SQLException e) {
+            request.setAttribute("trashUnavailable", true);
+        }
         try {
             List<Pets> pets = petService.listMyPets(customerId);
             request.setAttribute("profilePets", pets);

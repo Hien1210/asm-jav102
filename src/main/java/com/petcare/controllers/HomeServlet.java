@@ -1,6 +1,15 @@
 package com.petcare.controllers;
 
+import com.petcare.daos.ComboDAO;
+import com.petcare.daos.ComboDAOImpl;
+import com.petcare.daos.RoomDAO;
+import com.petcare.daos.RoomDAOImpl;
+import com.petcare.daos.ServiceDAO;
+import com.petcare.daos.ServiceDAOImpl;
 import com.petcare.model.ReviewItem;
+import com.petcare.models.Combos;
+import com.petcare.models.Rooms;
+import com.petcare.models.Services;
 import com.petcare.model.ServiceCard;
 import com.petcare.models.Reviews;
 import com.petcare.services.ReviewService;
@@ -13,82 +22,41 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.sql.SQLException;
 import java.util.List;
 
 @WebServlet(name = "HomeServlet", urlPatterns = {"/home", "/trang-chu", "/dat-lich"})
 public class HomeServlet extends HttpServlet {
 
-    public static List<ServiceCard> buildDefaultServices() {
-        List<ServiceCard> list = new ArrayList<>();
+    private final ServiceDAO serviceDAO = new ServiceDAOImpl();
+    private final ComboDAO comboDAO = new ComboDAOImpl();
+    private final RoomDAO roomDAO = new RoomDAOImpl();
 
-        list.add(new ServiceCard(
-                "tam-spa",
-                "tam-spa",
-                "Grooming & Tắm sấy", "badge-mint",
-                "4.9 (840+)",
-                "Grooming & Tắm Sấy Thảo Mộc Toàn Diện",
-                "Làm sạch sâu với sữa tắm thảo mộc hữu cơ, ngâm bồn sục thư giãn, sấy phồng tơi mượt và xịt dưỡng tinh dầu thơm mát dài lâu.",
-                Arrays.asList("Sữa tắm Organic", "Thời lượng: 45 phút", "Khử mùi & Dưỡng ẩm"),
-                "Giá dịch vụ từ", "150.000 đ", "/lần"
-        ));
-
-        list.add(new ServiceCard(
-                "grooming-cat-tia",
-                "grooming",
-                "Cắt tỉa tạo kiểu", "badge-sky",
-                "5.0 (1.200+)",
-                "Cắt Tỉa Tạo Kiểu Chuẩn Salon",
-                "Tạo form dáng chuẩn quốc tế (Teddy Bear, Gấu tròn, Bichon, Sư tử...) bởi chuyên viên Master Groomer giàu kinh nghiệm.",
-                Arrays.asList("Tạo kiểu theo yêu cầu", "Thời lượng: 90 phút", "Kéo cắt chuyên sâu"),
-                "Giá dịch vụ từ", "280.000 đ", "/lần"
-        ));
-
-        list.add(new ServiceCard(
-                "spa-cham-soc-da",
-                "tam-spa",
-                "Spa & Chăm sóc da", "badge-peach",
-                "4.9 (650+)",
-                "Spa Thảo Dược & Phục Hồi Da Lông",
-                "Liệu trình ủ bùn khoáng và tinh chất Collagen giúp làm dịu làn da nhạy cảm, giảm rụng lông và phục hồi độ bóng mượt tự nhiên.",
-                Arrays.asList("Ủ Collagen & Argan", "Thời lượng: 60 phút", "Da nhạy cảm"),
-                "Giá dịch vụ từ", "350.000 đ", "/lần"
-        ));
-
-        list.add(new ServiceCard(
-                "ve-sinh-tai-mong",
-                "tam-spa",
-                "Vệ sinh tai / móng", "badge-mint",
-                "4.9 (520+)",
-                "Vệ Sinh Tai, Móng & Tuyến Hôi Chuyên Sâu",
-                "Nhổ lông tai êm ái, làm sạch ống tai bằng dung dịch thảo dược, cắt và mài nhẵn móng, cạo vệ sinh bàn chân và vắt tuyến hôi.",
-                Arrays.asList("Dụng cụ tiệt trùng UV", "Thời lượng: 30 phút", "Êm ái không đau"),
-                "Giá dịch vụ từ", "120.000 đ", "/lần"
-        ));
-
-        list.add(new ServiceCard(
-                "cham-soc-suc-khoe",
-                "grooming",
-                "Chăm sóc sức khỏe cơ bản", "badge-sky",
-                "4.8 (430+)",
-                "Kiểm Tra Sức Khỏe Cơ Bản & Gỡ Rối Lông",
-                "Tầm soát da lông, kiểm tra răng miệng, gỡ rối lông bết bằng xịt dưỡng Keratin và massage thư giãn giảm căng thẳng cho bé.",
-                Arrays.asList("Tầm soát da & tai", "Gỡ rối không đau", "Massage tinh dầu"),
-                "Giá dịch vụ từ", "180.000 đ", "/lần"
-        ));
-
-        list.add(new ServiceCard(
-                "combo-cham-soc",
-                "khach-san",
-                "Combo tiết kiệm -20%", "badge-peach",
-                "5.0 (910+)",
-                "Combo Chăm Sóc Toàn Diện & Lưu Trú VIP",
-                "Trọn gói Tắm sấy thảo mộc, Cắt tỉa tạo kiểu, Vệ sinh 7 bước kết hợp ủ dưỡng Collagen hoặc nghỉ dưỡng phòng VIP có camera 24/7.",
-                Arrays.asList("Trọn gói 9 bước", "Ưu đãi thành viên", "Tặng phụ kiện xinh"),
-                "Trọn gói ưu đãi", "390.000 đ", "/combo"
-        ));
-
-        return list;
+    private List<ServiceCard> loadCatalog() throws SQLException {
+        List<ServiceCard> cards = new ArrayList<>();
+        for (Services service : serviceDAO.findActiveBookable()) {
+            boolean grooming = "GROOMING".equals(service.getCategory());
+            cards.add(new ServiceCard(grooming ? "grooming" : "other",
+                    grooming ? "service-grooming.jpg" : "service-petshop.jpg",
+                    service.getCategoryLabel(), service.getName(), service.getDescription(),
+                    List.of("Thời lượng: " + service.getDurationMinutes() + " phút"),
+                    service.getFormattedPrice(), "/lần", ""));
+        }
+        for (Combos combo : comboDAO.findActiveWithServices()) {
+            List<Services> items = combo.getServices();
+            if (items.stream().anyMatch(service -> !service.isActive() || "BOARDING".equals(service.getCategory()))) {
+                continue;
+            }
+            cards.add(new ServiceCard("boarding", "service-bath.jpg", "Combo",
+                    combo.getName(), combo.getDescription(), items.stream().map(Services::getName).toList(),
+                    combo.getFormattedPrice(), "/combo", "?tab=combo"));
+        }
+        for (Rooms room : roomDAO.findBookableRooms()) {
+            cards.add(new ServiceCard("boarding", "service-boarding.jpg", "Lưu trú",
+                    "Phòng " + room.getRoomCode(), room.getRoomType(), List.of(),
+                    room.getFormattedDailyRate(), "/ngày", "?tab=boarding"));
+        }
+        return cards;
     }
 
     public static List<ReviewItem> buildDefaultReviews() {
@@ -124,7 +92,13 @@ public class HomeServlet extends HttpServlet {
     private final ReviewService reviewService = new ReviewService();
 
     private void loadHomePageData(HttpServletRequest req) {
-        req.setAttribute("services", buildDefaultServices());
+        try {
+            req.setAttribute("services", loadCatalog());
+        } catch (SQLException | IllegalStateException e) {
+            getServletContext().log("Không tải được danh mục dịch vụ trang chủ", e);
+            req.setAttribute("services", List.of());
+            req.setAttribute("catalogUnavailable", true);
+        }
         List<ReviewItem> reviews = new ArrayList<>();
         try {
             List<Reviews> dbReviews = reviewService.getRecentPublicReviews(3);

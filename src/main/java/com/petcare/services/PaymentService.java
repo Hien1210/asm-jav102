@@ -1,5 +1,7 @@
 package com.petcare.services;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.PaymentDAO;
 import com.petcare.daos.PaymentDAOImpl;
 import com.petcare.models.AppointmentBalance;
@@ -101,7 +103,7 @@ public class PaymentService {
         }
 
         String ref = Payments.METHOD_ONLINE.equals(method)
-                ? "PC-ONL-" + appointmentId + "-" + System.currentTimeMillis()
+                ? "PC-ONL-" + PublicIds.code("appointment", appointmentId) + "-" + System.currentTimeMillis()
                 : null;
         return recordPaymentFriendly(appointmentId, amount, method, paymentKey, ref);
     }
@@ -134,11 +136,11 @@ public class PaymentService {
         String currentStatus = payment.getStatus();
         if (Payments.STATUS_PAID.equals(currentStatus)) {
             return new OnlineStatusCheck(Payments.STATUS_PAID,
-                    "Thanh toán trực tuyến thành công! Giao dịch #" + paymentId + " đã hoàn tất.", payment);
+                    "Thanh toán trực tuyến thành công! Giao dịch #" + PublicIds.code("payment", paymentId) + " đã hoàn tất.", payment);
         }
         if (Payments.STATUS_FAILED.equals(currentStatus)) {
             return new OnlineStatusCheck(Payments.STATUS_FAILED,
-                    "Giao dịch #" + paymentId + " đã được đóng hoặc hết hạn.", payment);
+                    "Giao dịch #" + PublicIds.code("payment", paymentId) + " đã được đóng hoặc hết hạn.", payment);
         }
         return checkAndSyncPayOSStatus(payment);
     }
@@ -148,7 +150,7 @@ public class PaymentService {
         if (payment == null) {
             throw new IllegalArgumentException("Không tìm thấy thanh toán này.");
         }
-        if (Payments.METHOD_CASH.equals(payment.getMethod())) {
+        if (!Payments.METHOD_ONLINE.equals(payment.getMethod()) || "REFUND".equals(payment.getPaymentType())) {
             throw new IllegalArgumentException("Thanh toán tiền mặt phải được nhân viên xác nhận tại quầy.");
         }
         return payment;
@@ -156,13 +158,13 @@ public class PaymentService {
 
     private OnlineStatusCheck checkAndSyncPayOSStatus(Payments payment) throws SQLException, IOException {
         int paymentId = payment.getPaymentId();
-        String payosStatus = payOSGateway.getPaymentStatus(paymentId);
+        String payosStatus = payOSGateway.getPaymentStatus(paymentId, payment.getAmount());
         if (Payments.STATUS_PAID.equals(payosStatus)) {
             try {
                 paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
                 payment.setStatus(Payments.STATUS_PAID);
                 return new OnlineStatusCheck(Payments.STATUS_PAID,
-                        "Thanh toán trực tuyến thành công! Giao dịch #" + paymentId
+                        "Thanh toán trực tuyến thành công! Giao dịch #" + PublicIds.code("payment", paymentId)
                                 + " (" + payment.getFormattedAmount() + ") đã hoàn tất.",
                         payment);
             } catch (SQLException e) {
@@ -259,7 +261,7 @@ public class PaymentService {
         }
 
         BigDecimal roundedAmount = payment.getAmount().setScale(0, RoundingMode.HALF_UP);
-        String description = truncate("PetCare LH" + payment.getAppointmentId(), 25);
+        String description = truncate("PetCare LH" + PublicIds.code("appointment", payment.getAppointmentId()), 25);
 
         try {
             return payOSGateway.createPaymentLink(
@@ -278,16 +280,9 @@ public class PaymentService {
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
-    /**
-     * Nhân viên thu tiền và xác nhận thanh toán ngay tại quầy (CASH hoặc ONLINE) cho lịch hẹn của
-     * một khách bất kỳ — khác với {@link #confirmOnlinePayment}, đây là nhân viên xác nhận trực
-     * tiếp trước mặt khách nên không bị chặn bởi luật "khách không tự xác nhận tiền mặt".
-     *
-     * @return the new payment_id
-     */
-    public int settleAtCounter(int customerId, int appointmentId, BigDecimal amount, String method,
-                                String transactionRef) throws SQLException {
-        validateAmountAndMethod(amount, method);
+    /** Only cash can be settled manually. Online charges require PayOS verification. */
+    public int settleCashAtCounter(int customerId, int appointmentId, BigDecimal amount) throws SQLException {
+        validateAmountAndMethod(amount, Payments.METHOD_CASH);
         AppointmentBalance target = findOwned(customerId, appointmentId);
         if (target == null) {
             throw new IllegalArgumentException("Lịch hẹn không hợp lệ hoặc không thuộc tài khoản của bạn.");
@@ -297,19 +292,7 @@ public class PaymentService {
                     + target.getRemainingAmount() + " đ).");
         }
 
-        String ref = transactionRef == null ? null : transactionRef.trim();
-        if (ref != null && ref.isEmpty()) {
-            ref = null;
-        }
-        if (Payments.METHOD_ONLINE.equals(method) && ref == null) {
-            throw new IllegalArgumentException("Vui lòng nhập mã giao dịch thanh toán online.");
-        }
-        if (ref != null && ref.length() > 100) {
-            throw new IllegalArgumentException("Mã giao dịch quá dài.");
-        }
-
-        int paymentId = recordPaymentFriendly(appointmentId, amount, method, UUID.randomUUID(),
-                Payments.METHOD_ONLINE.equals(method) ? ref : null);
+        int paymentId = recordPaymentFriendly(appointmentId, amount, Payments.METHOD_CASH, UUID.randomUUID(), null);
         try {
             paymentDAO.setStatus(paymentId, Payments.STATUS_PAID);
         } catch (SQLException e) {

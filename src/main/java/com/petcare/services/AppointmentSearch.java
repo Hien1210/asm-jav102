@@ -1,5 +1,7 @@
 package com.petcare.services;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.Appointments;
 import java.math.BigDecimal;
 import java.text.Normalizer;
@@ -65,8 +67,7 @@ public record AppointmentSearch(String status, String type, String query, String
     }
 
     private boolean matchesText(Appointments a) {
-        if (query.isEmpty() || query.equals(a.getAppointmentId().toString())
-                || query.equals("#" + a.getAppointmentId())) return true;
+        if (query.isEmpty() || a.getAppointmentId().toString().equals(PublicIds.lookup("appointment",query.replaceFirst("^#","")))) return true;
         if (normalize(a.getPetName()).contains(query) || normalize(a.getComboName()).contains(query)) return true;
         var room = a.getBoardingDetail();
         if (room != null && (normalize(room.getRoomCode()).contains(query)

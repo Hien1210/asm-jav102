@@ -1,3 +1,4 @@
+<%@ page import="com.petcare.utils.PublicIds" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -18,12 +19,12 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css?v=2" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/profile.css?v=workspace-20261128" />
     <c:if test="${sessionScope.currentUser.role == 'STAFF'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff.css?v=workspace-20261128"></c:if>
-    <c:if test="${sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=workspace-20261128"></c:if>
+    <c:if test="${sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=20261216"></c:if>
     <c:if test="${sessionScope.currentUser.role == 'STAFF' or sessionScope.currentUser.role == 'ADMIN'}"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"></c:if>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
 </head>
 
-<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-user-id="${sessionScope.loggedInUserId}" data-csrf-token="${fn:escapeXml(sessionScope.profileCsrfToken)}" data-skeleton-variant="profile" data-skeleton-entry>
+<body class="${sessionScope.currentUser.role == 'STAFF' || sessionScope.currentUser.role == 'ADMIN' ? 'workspace-profile' : ''}" data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-csrf-token="${fn:escapeXml(sessionScope.profileCsrfToken)}" data-skeleton-variant="profile" data-skeleton-entry>
 
     <c:choose>
         <c:when test="${sessionScope.currentUser.role == 'STAFF'}">
@@ -88,15 +89,11 @@
                                 </span>
                                 <div class="dropdown-user-meta">
                                     <strong>${fn:escapeXml(sessionScope.loggedInUser)}</strong>
-                                    <span>Mã TV #${sessionScope.loggedInUserId} &bull; ${sessionScope.loggedInRole}</span>
+                                    <span>${sessionScope.loggedInRole == 'ADMIN' ? 'Quản trị viên' : sessionScope.loggedInRole == 'STAFF' ? 'Nhân viên' : 'Khách hàng'}</span>
                                 </div>
                             </div>
 
                             <div class="dropdown-meta-list">
-                                <div class="dropdown-meta-row">
-                                    <span>Mã tài khoản</span>
-                                    <strong>#${sessionScope.loggedInUserId}</strong>
-                                </div>
                                 <div class="dropdown-meta-row">
                                     <span>Điện thoại</span>
                                     <strong>${fn:escapeXml(sessionScope.loggedInPhone)}</strong>
@@ -223,16 +220,6 @@
                         </c:choose>
                     </span>
 
-                    <div class="pf-cover-top-right">
-                        <span class="pf-cover-id-chip" title="Mã tài khoản">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                                <line x1="7" y1="10" x2="17" y2="10"></line>
-                                <line x1="7" y1="14" x2="13" y2="14"></line>
-                            </svg>
-                            <span>ID #${sessionScope.currentUser.userId}</span>
-                        </span>
-                    </div>
 
                     <button type="button" class="pf-cover-edit-btn" data-open-media-editor="banner"
                             title="Thay đổi hoặc canh chỉnh ảnh bìa">
@@ -530,6 +517,20 @@
                                     </a>
                                 </div>
 
+                                <details style="margin:16px 0;padding:14px;border:1px solid #dce8e3;border-radius:14px">
+                                    <summary style="cursor:pointer;font-weight:700">Thùng rác thú cưng (${fn:length(trashPets)})</summary>
+                                    <c:if test="${trashUnavailable}"><p>Chưa tải được thùng rác.</p></c:if>
+                                    <c:if test="${empty trashPets && !trashUnavailable}"><p>Thùng rác đang trống.</p></c:if>
+                                    <c:forEach var="removed" items="${trashPets}">
+                                        <form method="post" action="${pageContext.request.contextPath}/customer/thu-cung" style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px;flex-wrap:wrap">
+                                            <input type="hidden" name="csrfToken" value="${sessionScope.customerCsrfToken}">
+                                            <input type="hidden" name="action" value="restore">
+                                            <input type="hidden" name="petId" value="${PublicIds.code('pet',removed.petId)}">
+                                            <span><c:out value="${removed.name}"/> · <c:out value="${removed.species}"/></span>
+                                            <button class="pf-btn pf-btn-primary" type="submit">Khôi phục</button>
+                                        </form>
+                                    </c:forEach>
+                                </details>
                                 <c:choose>
                                     <c:when test="${empty profilePets}">
                                         <div class="pf-pets-empty">
@@ -550,7 +551,7 @@
                                     <c:otherwise>
                                         <div class="pf-pet-list">
                                             <c:forEach var="pet" items="${profilePets}" end="4">
-                                                <a href="${pageContext.request.contextPath}/customer/dat-lich?petId=${pet.petId}"
+                                                <a href="${pageContext.request.contextPath}/customer/dat-lich?petId=${PublicIds.code('pet',pet.petId)}"
                                                    class="pf-pet-row" title="Đặt lịch cho ${fn:escapeXml(pet.name)}">
                                                     <span class="pf-pet-avatar" aria-hidden="true">
                                                         ${fn:toUpperCase(fn:substring(fn:trim(pet.name), 0, 1))}
@@ -819,6 +820,7 @@
                         <form action="${pageContext.request.contextPath}/profile" method="post" class="pf-form" id="profileInfoForm">
                             <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.profileCsrfToken)}" />
                             <input type="hidden" name="action" value="updateProfile" />
+                            <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.profileCsrfToken)}" />
 
                             <div class="pf-field">
                                 <div class="pf-field-head">
@@ -1627,7 +1629,7 @@
 
     <script src="${pageContext.request.contextPath}/assets/js/profile-media-editor.js?v=2"></script>
     <script src="${pageContext.request.contextPath}/assets/js/pw-toggle.js?v=1"></script>
-    <script src="${pageContext.request.contextPath}/assets/js/notifications.js"></script>
+    <script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
     <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
 </body>
 

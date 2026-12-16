@@ -116,7 +116,7 @@ public class ProfileMediaServlet extends HttpServlet {
             }
 
             String folder = isAvatar ? "petcare/avatars" : "petcare/banners";
-            String filenameBase = normalizedType + "_u" + activeUser.getUserId() + "_" + System.currentTimeMillis();
+            String filenameBase = normalizedType + "_" + java.util.UUID.randomUUID();
             String uploadedUrl = CloudinaryUtil.uploadImage(bytes, folder, filenameBase);
 
             try {
