@@ -1,5 +1,25 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Quyền petcare_backend trên PetCare dùng chung ngày 16/12/2026
+
+Đăng nhập qua `bunnny.tail1f20d2.ts.net,1433` trả về `DESKTOP-VO3JCGJ\SQLEXPRESS`, trùng tên instance local. Tài khoản thuộc petcare_admin_app, có EXECUTE trên cả 10 thủ tục AdminSave/AdminDelete và AdminSetComboServices. AdminSaveCaLamViec không trả về object_id. Có SELECT trên CaLamViec và TaiKhoan, không có INSERT/UPDATE/DELETE trực tiếp trên hai bảng, không có CREATE PROCEDURE hay db_owner. Chỉ đọc metadata, không thực thi ghi hoặc đổi quyền.
+
+## Sửa lỗi 2812 khi thêm ca ngày 16/12/2026
+
+AdminCatalogDAO dùng AdminModule.getProcedureSuffix() cho AdminSave và AdminDelete ở cả 5 màn hình. Bảng CaLamViec dùng thủ tục AdminSaveShifts và AdminDeleteShifts. Đã xác nhận đủ 10 thủ tục trên PetCare local. 11 kiểm thử module và servlet đạt, 1 kiểm thử tích hợp bị bỏ qua. Bộ test đầy đủ gặp 3 lỗi PaymentServiceTest do thiếu cấu hình PayOS. Cần nạp lại ứng dụng Tomcat để dùng mã mới.
+
+## Dọn database local ngày 16/12/2026
+
+Đã kiểm tra số bảng, số dòng và xác nhận không có phiên kết nối trên 10 bản tạm liệt kê bên dưới. Đã xóa đúng 10 bản theo tên trên SQLEXPRESS. Kiểm tra sau khi xóa chỉ còn `PetCare` trong nhóm này, ONLINE với 17 bảng.
+
+## Đối chiếu database local ngày 16/12/2026
+
+Ngoài `PetCare`, SQLEXPRESS có 5 bản `PetCare_ViQa_*` tạo tối 15/12, 2 bản Verify tạo 10/12 và 3 bản Test, TestLite, SchemaCheck tạo 06–07/11. Tên và thời điểm phù hợp với hoạt động kiểm thử. Chưa xác định người tạo hay kiểm tra dữ liệu bên trong. Không xóa database nào.
+
+## Kiểm tra lỗi kết nối SQL Server 26 — 16/12/2026
+
+- Kết nối thành công tới PetCare trên `localhost\SQLEXPRESS` bằng Windows Authentication. Máy chủ dùng chung `bunnny.tail1f20d2.ts.net,1433` phản hồi TCP. Ảnh lỗi không hiển thị tên máy chủ đã nhập.
+
 ## Thử chạy migration `petcare_customer_enhancements.sql` lên DB dùng chung — 16/12/2026
 
 Theo yêu cầu người dùng: "Có, chạy migration lên DB dùng chung đi".
@@ -1302,3 +1322,5 @@ Bổ sung 56 lịch vào `database/petcare_sample_data.sql`, nâng tổng khi c�
 - Tài khoản ứng dụng `petcare_backend` không có quyền `ALTER TABLE` (đúng thiết kế phân quyền) nên người dùng tự chạy migration bằng SSMS trên DB dùng chung `bunnny.tail1f20d2.ts.net`. Sau khi chạy: gọi lại đúng 2 lệnh đã tái hiện lỗi trước đó qua `sqlcmd`, xác nhận hết lỗi 207; người dùng tự xác thực email thật qua web cho tài khoản bị kẹt trước đó, thành công.
 - Lưu ý khi test đăng ký lại: tài khoản dùng email/SĐT cũ **đã tồn tại** (đăng ký thành công từ trước, chỉ chưa xác thực) — đăng ký lại cùng email/SĐT sẽ báo "đã được sử dụng"; cần vào thẳng `/xac-thuc-email` xác thực hoặc dùng "Gửi lại mã" cho đúng tài khoản đó, không đăng ký mới.
 - Chưa chạy lại toàn bộ Maven test suite sau thay đổi này vì không đụng code Java, chỉ sửa schema DB dùng chung.
+
+- Thay ba cụm ảnh bị mờ hoặc thiếu nội dung ở mục 3.8.10 báo cáo PetCare. Chụp lại trang chủ, cơ sở Quận 3 và các màn hình xác thực từ bản chạy cục bộ; dùng bản xem trước JSP cho bước tạo mật khẩu mới. Xác nhận ba ảnh mới đúng vị trí trong Google Docs.
