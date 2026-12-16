@@ -1,5 +1,27 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Xử lý 4 mục trong 2.docx ngày 17/12/2026
+
+Người dùng gửi `2.docx` với 4 yêu cầu (văn bản rút gọn, không dấu đầy đủ):
+```
+1 role staff đặt lịch tại quầy chỉ có dịch vụ ko có lưu chú
+2 dư 1 nút xóa
+3 set up lại thời hết hạn qr lên 10p
+4 sai dữ liệu ngày 16 với 17 báo cáo thống kê phần thống dịch vụ ko hiện phòng lưu chú và các combo
+```
+
+1. **"Đặt lịch tại quầy (staff) chỉ có dịch vụ, không có lưu trú"** — xác nhận đúng và đã sửa. `DatLichTaiQuayServlet`/`WalkInBookingService` trước đây chỉ hỗ trợ `bookAtCounter` (một dịch vụ). Đã thêm:
+   - `WalkInBookingService.bookBoardingAtCounter(customerId, petId, roomId, checkIn, checkOut)` — gọi `BookingService.bookBoarding` rồi tự xác nhận `CONFIRMED` ngay (giống `bookAtCounter`).
+   - `DatLichTaiQuayServlet`: thêm `RoomDAO`, nạp `rooms` (danh sách phòng khả dụng) ở `loadServiceOptions`; tách `handleBookAndPay` thành `bookServiceAtCounter` (luồng cũ) và `bookBoardingAtCounter` (luồng mới), chọn theo tham số `bookingMode` (`service` mặc định hoặc `boarding`).
+   - `staff/datLichTaiQuay.jsp`: bước 3 ("Dịch vụ & thu tiền") thêm 2 nút chuyển chế độ "Dịch vụ" / "Lưu trú (phòng)", mỗi chế độ là một `<form>` riêng (giống mẫu "Tìm khách"/"Thêm thú cưng" đã có), form lưu trú có chọn phòng (`roomId`), ngày nhận/trả phòng, phương thức thu tiền (CASH/ONLINE) y hệt luồng dịch vụ.
+   - `assets/js/staff.js`: thêm JS thuần toggle hiển thị 2 panel (`#counter-panel-service` / `#counter-panel-boarding`) khi bấm nút chuyển chế độ.
+   - Xác minh sống: đăng nhập `staff.demo@petcare.vn`, tạo khách test, đặt phòng lưu trú `STD-02` 20–22/12/2026, thu tiền mặt → tạo lịch #923532416 thành công, hiện đúng ở `/staff/luu-tru?date=2026-12-20`. Dọn dẹp: hủy lịch qua `/admin/lich-hen` (lý do "Đối soát dữ liệu test boarding tại quầy"), khóa tài khoản khách test qua `/admin/tai-khoan` (không có nút xóa tài khoản, chỉ có khóa).
+2. **"Dư 1 nút xóa"** — **chưa xác định được vị trí**. Đã rà soát kỹ nhưng không tìm thấy nút "Xóa" trùng lặp ở: `admin/catalog.jsp` (mỗi dòng danh sách chỉ có đúng 1 nút Xóa), `serviceStaff.jsp` (phân công dịch vụ), `customer/quanLyThuCung.jsp` (nút xóa thú cưng dùng pattern progressive-enhancement `hidden` + JS unhide, không trùng), `customer/danhGia.jsp` (nút sửa có 2 cơ chế edit — modal + `<details>` fallback — nhưng JS đã ẩn fallback khi có JS, không phải nút xóa), các trang staff (`thuTienMat.jsp`, `quanLyLichHen.jsp`, `lichLamViec.jsp`, `luuTru.jsp`, `datLichTaiQuay.jsp`). Cần người dùng chỉ rõ trang/màn hình cụ thể để sửa tiếp.
+3. **"Set up lại thời hết hạn QR lên 10 phút"** — **đã đúng sẵn, không cần sửa**. `application.properties` có `payos.link.timeout.seconds=600` và `PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS=600` (fallback), `application-local.properties` không override giá trị này. Đã xác minh sống: tạo lịch ONLINE qua `/staff/dat-lich-tai-quay`, trang QR (`/staff/qr-tai-quay`) hiện "Mã còn hiệu lực 597 giây" (~10 phút) ngay sau khi tạo — khớp cả `customer/thanhToan.jsp` (đã hiện "10 phút" khi `timeoutSeconds==600`) lẫn `staff/counterQr.jsp`/`counter-qr.js` (đếm ngược từ header `X-Expires` do server trả, không hard-code). Các ghi chú "60 giây" trong lịch sử dalam.md (15/12/2026) là bản cũ đã được thay bằng 600 giây ở lần cập nhật sau đó (16/12/2026); không còn tồn tại trong code nữa. Dọn dẹp: hủy lịch test #455986799 qua `/admin/lich-hen`, khóa tài khoản khách test.
+4. **"Sai dữ liệu ngày 16/17, báo cáo không hiện phòng lưu trú và combo"** — xác nhận đúng và đã sửa phần gốc. `AdminOperationsDAO.report()` — truy vấn `services` (mục "Dịch vụ được đặt nhiều") trước đây chỉ `JOIN dbo.ChiTietLichHen` nên **bỏ sót hoàn toàn** lịch lưu trú (loại `BOARDING` không có dòng `ChiTietLichHen`) và không tách riêng combo (dịch vụ trong combo vẫn được đếm nhưng gộp chung vào từng dịch vụ thành phần, không có dòng tổng riêng cho combo). Đã sửa: query dùng `UNION ALL` 3 nguồn — dịch vụ lẻ (như cũ), lịch `BOARDING` (đếm số lịch, nhãn "Lưu trú (phòng)"), và từng combo theo `ma_goi_dich_vu` (nhãn "Combo: <tên>") — rồi lấy `TOP(10)` theo `uses` giảm dần. `AdminReport`/`reports.jsp` không đổi (vẫn dùng `name`/`uses`). Xác minh sống: `/admin/bao-cao?from=2026-12-14&to=2026-12-17` trước khi sửa mục "Dịch vụ được đặt nhiều" không có dòng lưu trú nào dù `/staff/luu-tru` có nhiều lịch lưu trú ngày 16–17/12; sau khi sửa, mục này hiện "Lưu trú (phòng): 6" đứng đầu danh sách. Về "sai dữ liệu ngày 16/17": không có cơ sở độc lập để xác nhận số liệu tổng theo ngày (`ngay_tao`, `thanh_toan_luc`) bị sai — khả năng cao người dùng thấy bất thường chính là do thiếu lưu trú/combo ở mục thống kê dịch vụ nói trên (nhiều lịch lưu trú rơi vào đúng 16–17/12), nay đã khắc phục cùng gốc. Nếu sau khi dùng bản sửa vẫn thấy số liệu theo ngày sai, cần người dùng cung cấp ví dụ cụ thể (số liệu kỳ vọng vs. số liệu hiện tại) để điều tra tiếp.
+
+Build + test: `mvn compile`/`test-compile` sạch, `mvn test` → 163 test: 160 đạt, 3 tích hợp opt-in bỏ qua (cần DB QA sống), 0 lỗi/thất bại. `mvn package -DskipTests` build WAR thành công. Đã test sống qua Tomcat đang chạy (reload qua chạm `web.xml`), dọn sạch toàn bộ dữ liệu test (hủy lịch hẹn, khóa tài khoản khách thử).
+
 ## Xử lý 4 mục trong 1.docx mới ngày 16/12/2026
 
 Người dùng gửi `1.docx` với 4 yêu cầu. Mục 1, 3, 4 đã có sẵn thay đổi chưa commit từ trước trong working tree (đối chiếu qua `git status`/`git diff` đầu phiên); phiên này xác minh lại và làm nốt mục 2.
