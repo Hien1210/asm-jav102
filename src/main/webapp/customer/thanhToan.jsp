@@ -294,7 +294,7 @@
             </div>
         </div>
 
-        <!-- ACTIVE PAYOS QR WITH LIVE 10 MINUTE COUNTDOWN -->
+        <!-- ACTIVE PAYOS QR WITH LIVE COUNTDOWN (duration from payos.link.timeout.seconds) -->
         <c:if test="${not empty activePayOSQr}">
             <section class="pc-card payos-qr-card" id="payosQrCard"
                      data-payment-id="${PublicIds.code('payment',activePayOSQr.paymentId)}"

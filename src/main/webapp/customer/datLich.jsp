@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=6" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/customer.css?v=7" />
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1" />
     <style>
         .bk-schedule-hint {
@@ -761,7 +761,7 @@
 
                                             <div class="bk-form-footer">
                                                 <span class="bk-form-note">Phòng được vệ sinh khử khuẩn và theo dõi 24/7.</span>
-                                                <button type="submit" class="pc-btn pc-btn-primary">Xác nhận đặt phòng lưu trú</button>
+                                                <button type="submit" class="pc-btn pc-btn-primary" id="boardingSubmitBtn">Xác nhận đặt phòng lưu trú</button>
                                             </div>
                                         </form>
                                     </c:otherwise>
@@ -1383,26 +1383,45 @@
             var roomSel = document.getElementById("boardingRoomSelect");
             var inEl = document.getElementById("checkInDate");
             var outEl = document.getElementById("checkOutDate");
+            var estBox = document.getElementById("boardingEstimateBox");
             var estText = document.getElementById("boardingEstimateText");
+            var boardingSubmitBtn = document.getElementById("boardingSubmitBtn");
+
+            function updateCheckOutMin() {
+                if (!inEl || !outEl) return;
+                var d = new Date(inEl.value);
+                if (isNaN(d.getTime())) return;
+                d.setDate(d.getDate() + 1);
+                outEl.min = d.toISOString().slice(0, 10);
+            }
+
             function updateBoardingEstimate() {
-                if (!roomSel || !inEl || !outEl || !estText) return;
+                if (!roomSel || !inEl || !outEl || !estBox || !estText) return;
                 var opt = roomSel.options[roomSel.selectedIndex];
                 if (!opt || !opt.value) { estText.textContent = "Chọn phòng để xem giá"; return; }
                 var rate = opt ? parseFloat(opt.getAttribute("data-rate") || "0") : 0;
                 var d1 = new Date(inEl.value);
                 var d2 = new Date(outEl.value);
                 var nights = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
-                if (isNaN(nights) || nights <= 0) {
+                var invalid = isNaN(nights) || nights <= 0;
+                if (invalid) {
                     estText.textContent = "Ngày trả phòng phải sau ngày nhận phòng";
                 } else {
                     var total = nights * rate;
                     estText.textContent = nights + " đêm × " + rate.toLocaleString("vi-VN") + " đ = " + total.toLocaleString("vi-VN") + " đ";
                 }
+                estBox.classList.toggle("is-error", invalid);
+                estText.classList.toggle("is-error", invalid);
+                if (boardingSubmitBtn) boardingSubmitBtn.disabled = invalid;
             }
             if (roomSel && inEl && outEl) {
                 roomSel.addEventListener("change", updateBoardingEstimate);
-                inEl.addEventListener("change", updateBoardingEstimate);
+                inEl.addEventListener("change", function () {
+                    updateCheckOutMin();
+                    updateBoardingEstimate();
+                });
                 outEl.addEventListener("change", updateBoardingEstimate);
+                updateCheckOutMin();
                 updateBoardingEstimate();
             }
         })();

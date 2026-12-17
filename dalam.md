@@ -217,6 +217,26 @@ Thêm tooltip, dialog chi tiết, thao tác lọc lát donut và liên kết t�
 - Xác minh lại qua trình duyệt: sửa/xóa thú cưng và xác nhận tiền mặt thành công; dữ liệu test được dọn sạch.
 - Vấn đề dữ liệu ca trực hết hạn vẫn chưa xử lý.
 
+## Sửa UX cảnh báo ngày Check-in/Check-out sai ở form đặt phòng lưu trú — 17/12/2026
+
+- Người dùng phát hiện: khi chọn ngày nhận phòng (Check-in) sau ngày trả phòng (Check-out) ở `customer/dat-lich` (tab Phòng lưu trú), khung "Ước tính chi phí lưu trú" vẫn hiển thị nền xanh lá "thành công" như bình thường dù nội dung đã đổi thành câu cảnh báo — không rõ là đang có lỗi.
+- Xác nhận 3 lỗ hổng UX, thuần client-side (server vẫn chặn đúng nhờ `BookingService.bookBoarding` đã validate `checkOut.isAfter(checkIn)` từ trước, không phải bug dữ liệu):
+  1. `boardingEstimateBox`/`boardingEstimateText` không có trạng thái lỗi riêng trong CSS — luôn render cùng màu xanh "thành công" dù hợp lệ hay không.
+  2. Nút "Xác nhận đặt phòng lưu trú" không bị khóa khi ngày sai, vẫn bấm submit được (dù server sẽ từ chối và trả banner lỗi đỏ ở đầu trang).
+  3. Thuộc tính `min` của ô Check-out bị hard-code tĩnh = "ngày mai", không tự chạy theo ngày Check-in đã chọn, nên trình duyệt cũng không tự chặn native được.
+- Đã sửa (chỉ CSS/JSP/JS, không đổi Java/DB):
+  - `customer.css`: thêm `.bk-estimate-box.is-error` (nền/viền dùng token `--pc-danger-soft`/`#fecaca`) và `.bk-estimate-val.is-error` (chữ `--pc-danger`) — tái dùng đúng tông màu "rose/danger" đã có sẵn trong design system, không tạo màu mới.
+  - `datLich.jsp`: thêm `id="boardingSubmitBtn"` cho nút submit; JS `updateBoardingEstimate()` toggle class `is-error` lên khung + chữ ước tính và khóa/mở nút submit (`disabled`) theo cùng điều kiện `nights <= 0`; thêm hàm `updateCheckOutMin()` cập nhật `outEl.min = checkIn + 1 ngày` mỗi khi đổi Check-in. Bump cache-bust `customer.css?v=6` → `v=7` trên `datLich.jsp` để trình duyệt lấy CSS mới.
+- Kiểm chứng: trích script inline chạy `node --check` qua cú pháp sạch; `mvn compile` build thành công (đổi JSP/CSS/JS thuần, không đụng Java nên không cần test đơn vị mới).
+
+## Tăng thời gian hết hạn mã QR PayOS từ 60 giây lên 10 phút — 17/12/2026
+
+- Người dùng xác nhận mã QR PayOS phía Customer (trang `customer/thanhToan.jsp`) đang hết hạn sau 60 giây và yêu cầu đổi thành 10 phút (600 giây).
+- Giá trị này chỉ xuất phát từ một nguồn cấu hình duy nhất, `PayOSClient.resolveLinkTimeoutSeconds()`, đọc key `payos.link.timeout.seconds` (hoặc env `PAYOS_LINK_TIMEOUT_SECONDS`), được dùng để: (1) tính `expiredAt` thật sự gửi cho PayOS khi tạo link thanh toán, và (2) truyền ra JSP làm đồng hồ đếm ngược trên UI — nên sửa đúng một chỗ là đồng bộ cả server lẫn UI.
+- Đã sửa: `application.properties` (`payos.link.timeout.seconds=60` → `600`), hằng số fallback `PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS` (`60L` → `600L`), các giá trị fallback hard-code `60` còn sót trong `customer/thanhToan.jsp` (2 chỗ ternary EL hiển thị hint + 1 chỗ fallback JS `data-timeout-seconds`), và comment lỗi thời "LIVE 60S COUNTDOWN". Đổi tên + cập nhật test `PayOSClientTest.defaultLinkTimeoutIsSixtySeconds` → `defaultLinkTimeoutIsTenMinutes` (assert `600L`).
+- Không cần đổi `application-local.properties` (không override key này) và không cần đổi logic JS định dạng đồng hồ đếm ngược (`formatMmSs` đã tự hiển thị dạng `mm:ss`, 600 giây hiển thị đúng `10:00`).
+- Kiểm chứng: chạy `PayOSClientTest` riêng (3/3 pass) rồi chạy toàn bộ `mvn test` bằng Maven IntelliJ-bundled: **152 test, 0 lỗi, 3 bỏ qua (integration opt-in)**.
+
 ## Hoàn tất chỉnh sửa giao diện nhỏ — 16/12/2026
 
 - Người dùng xác nhận hoàn tất các thay đổi UI: giới hạn selector CSS của nút chọn kiểu đặt lịch và mô tả bước trên trang chủ, tăng version URL của hai CSS và đổi chữ "Tiệt Trùng Tia UV-C" thành "Diệt Trùng Tia UV-C".
