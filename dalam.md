@@ -1,5 +1,13 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Tăng thời gian hết hạn mã QR PayOS từ 60 giây lên 10 phút — 17/12/2026
+
+- Người dùng xác nhận mã QR PayOS phía Customer (trang `customer/thanhToan.jsp`) đang hết hạn sau 60 giây và yêu cầu đổi thành 10 phút (600 giây).
+- Giá trị này chỉ xuất phát từ một nguồn cấu hình duy nhất, `PayOSClient.resolveLinkTimeoutSeconds()`, đọc key `payos.link.timeout.seconds` (hoặc env `PAYOS_LINK_TIMEOUT_SECONDS`), được dùng để: (1) tính `expiredAt` thật sự gửi cho PayOS khi tạo link thanh toán, và (2) truyền ra JSP làm đồng hồ đếm ngược trên UI — nên sửa đúng một chỗ là đồng bộ cả server lẫn UI.
+- Đã sửa: `application.properties` (`payos.link.timeout.seconds=60` → `600`), hằng số fallback `PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS` (`60L` → `600L`), các giá trị fallback hard-code `60` còn sót trong `customer/thanhToan.jsp` (2 chỗ ternary EL hiển thị hint + 1 chỗ fallback JS `data-timeout-seconds`), và comment lỗi thời "LIVE 60S COUNTDOWN". Đổi tên + cập nhật test `PayOSClientTest.defaultLinkTimeoutIsSixtySeconds` → `defaultLinkTimeoutIsTenMinutes` (assert `600L`).
+- Không cần đổi `application-local.properties` (không override key này) và không cần đổi logic JS định dạng đồng hồ đếm ngược (`formatMmSs` đã tự hiển thị dạng `mm:ss`, 600 giây hiển thị đúng `10:00`).
+- Kiểm chứng: chạy `PayOSClientTest` riêng (3/3 pass) rồi chạy toàn bộ `mvn test` bằng Maven IntelliJ-bundled: **152 test, 0 lỗi, 3 bỏ qua (integration opt-in)**.
+
 ## Hoàn tất chỉnh sửa giao diện nhỏ — 16/12/2026
 
 - Người dùng xác nhận đã hoàn tất 5 thay đổi UI: giới hạn selector CSS của nút chọn kiểu đặt lịch để không áp dụng lên icon, giới hạn selector mô tả bước trên trang chủ, tăng version URL của hai CSS để trình duyệt lấy bản mới, và đổi chữ "Tiệt Trùng Tia UV-C" thành "Diệt Trùng Tia UV-C" trên trang dịch vụ.

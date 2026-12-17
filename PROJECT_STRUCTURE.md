@@ -125,7 +125,7 @@
 - DBUtil.java — kết nối SQL Server JDBC kèm fallback SQL Server local (`localhost\SQLEXPRESS`) hỗ trợ tham số `INT`/`BIT`/`DECIMAL`/`GUID`/`STRING`.
 - EmailTemplateUtil.java — tạo email HTML chứa OTP xác thực email/đặt lại mật khẩu và các mẫu link cũ chưa dùng.
 - MailUtil.java — gửi email qua Gmail SMTP (Jakarta Mail), cấu hình qua `mail.smtp.*` trong `ConfigUtil`.
-- PayOSClient.java — triển khai `PayOSGateway` dùng SDK `vn.payos:payos-java:2.0.1`, thiết lập `expiredAt` cho link/QR PayOS theo `payos.link.timeout.seconds` (mặc định 60 giây), trả về payload `qrCode`/thông tin chuyển khoản, và `cancel` gọi `payOS.paymentRequests().cancel` (best-effort, nuốt lỗi + log, không throw).
+- PayOSClient.java — triển khai `PayOSGateway` dùng SDK `vn.payos:payos-java:2.0.1`, thiết lập `expiredAt` cho link/QR PayOS theo `payos.link.timeout.seconds` (mặc định 600 giây = 10 phút, cấu hình trong `application.properties`/env `PAYOS_LINK_TIMEOUT_SECONDS`), trả về payload `qrCode`/thông tin chuyển khoản, và `cancel` gọi `payOS.paymentRequests().cancel` (best-effort, nuốt lỗi + log, không throw).
 - QrCodeUtil.java — tạo ảnh PNG dạng `data:image/png;base64,...` từ chuỗi `qrCode` VietQR bằng ZXing `core` (offline, không phụ thuộc CDN ngoài).
 - SessionUtil.java
 - ValidationUtil.java
@@ -148,7 +148,7 @@
 - `customer/quanLyThuCung.jsp` — quản lý thú cưng (thêm/sửa/xóa, cân nặng, ngày sinh, ghi chú sức khỏe).
 - `customer/datLich.jsp` — trung tâm đặt lịch 4 chế độ (Dịch vụ lẻ, Nhiều dịch vụ, Gói Combo, Phòng lưu trú) với hero banner + thanh tiến trình 2 bước, thẻ chọn nhanh bé cưng, gợi ý loài nhanh, thẻ xem trước 4 chế độ khi chưa có thú cưng, 4 thẻ chọn chế độ đặt lịch, giờ mở cửa & ca trực nhân viên (hỗ trợ bấm chọn nhanh ca trực, gợi ý kiểm tra giờ tương lai/giờ mở cửa/ca trực theo thời gian thực và giữ nguyên dữ liệu đã nhập khi báo lỗi).
 - `customer/lichHenDanhSach.jsp` — danh sách lịch hẹn của tôi, tìm kiếm & lọc nâng cao (`AppointmentSearch`), chi tiết hóa đơn/tải PDF (`WEB-INF/views/customer/hoaDon.jsp`, `WEB-INF/includes/appointmentItems.jspf`) và hủy lịch kèm lý do.
-- `customer/thanhToan.jsp` — thanh toán hóa đơn `ONLINE` (hiển thị mã QR PayOS + thông tin chuyển khoản + đồng hồ đếm ngược 60 giây & tự động kiểm tra/hết hạn ngay trên trang) / `CASH`, kiểm tra trạng thái/hủy giao dịch đang chờ và lịch sử thanh toán.
+- `customer/thanhToan.jsp` — thanh toán hóa đơn `ONLINE` (hiển thị mã QR PayOS + thông tin chuyển khoản + đồng hồ đếm ngược 10 phút (`payos.link.timeout.seconds`) & tự động kiểm tra/hết hạn ngay trên trang) / `CASH`, kiểm tra trạng thái/hủy giao dịch đang chờ và lịch sử thanh toán.
 - `customer/danhGia.jsp` — gửi đánh giá 1-5 sao cho lịch hẹn `COMPLETED`, chỉnh sửa/xóa đánh giá đã gửi và xem lại lịch sử đánh giá.
 - `customer/thongBao.jsp` — trung tâm thông báo tương tác lọc theo loại/trạng thái, đánh dấu đọc/chưa đọc, ghim, xóa và cài đặt thông báo.
 

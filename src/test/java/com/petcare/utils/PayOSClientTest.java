@@ -24,8 +24,8 @@ class PayOSClientTest {
     }
 
     @Test
-    void defaultLinkTimeoutIsSixtySeconds() {
-        assertEquals(60L, PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS);
+    void defaultLinkTimeoutIsTenMinutes() {
+        assertEquals(600L, PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS);
         assertTrue(PayOSClient.resolveLinkTimeoutSeconds() > 0L);
     }
 
