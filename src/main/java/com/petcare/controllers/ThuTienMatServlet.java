@@ -1,5 +1,9 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+import com.petcare.services.PaymentService;
+import com.petcare.services.StaffViewPolicy;
+
 import com.petcare.daos.PaymentDAOImpl;
 import com.petcare.daos.StaffWorkspaceDAO;
 import com.petcare.utils.DateUtil;
@@ -43,18 +47,36 @@ public class ThuTienMatServlet extends HttpServlet {
         if (session != null) {
             request.setAttribute("cashReceipt", session.getAttribute("cashReceipt"));
             session.removeAttribute("cashReceipt");
+            request.setAttribute("onlineResult",session.getAttribute("onlineResult"));
+            session.removeAttribute("onlineResult");
         }
         response.setHeader("Cache-Control", "no-store");
         try {
             StaffWorkspaceDAO workspace=new StaffWorkspaceDAO();
             Integer selected=(Integer)request.getAttribute("appointmentId");
-            var rows=workspace.pendingCash(selected);
-            var history=workspace.cashHistory(DateUtil.todayVn());
+            var day=StaffViewPolicy.date(request.getParameter("date"),DateUtil.todayVn());
+            request.setAttribute("cashDay",day);
+            var rows=workspace.charges(selected,day,"CASH");
+            String term=java.util.Objects.toString(request.getParameter("q"),"").trim();
+            String state=java.util.Objects.toString(request.getParameter("state"),"");
+            if (term.length()>100 || !java.util.Set.of("","PAID","FAILED","PENDING").contains(state))
+                throw new IllegalArgumentException();
+            String code=java.util.Objects.toString(request.getParameter("booking"),"").trim().replaceFirst("^#","");
+            Integer onlineId=selected;
+            if (!code.isEmpty()) {
+                String resolved=PublicIds.lookup("appointment",code);
+                onlineId=resolved==null ? -1 : Integer.valueOf(resolved);
+            }
+            request.setAttribute("onlineRows",workspace.charges(onlineId,day,"ONLINE",term,state));
+            var history=workspace.cashHistory(day);
             request.setAttribute("pendingCashRows",rows);
             request.setAttribute("cashHistory",history);
             request.setAttribute("cashPendingTotal",rows.stream().map(r->(BigDecimal)r.get("amount")).reduce(BigDecimal.ZERO,BigDecimal::add));
             request.setAttribute("cashPaidTotal",history.stream().map(r->(BigDecimal)r.get("amount")).reduce(BigDecimal.ZERO,BigDecimal::add));
             request.setAttribute("cashLoaded",true);
+        } catch(IllegalArgumentException e) {
+            response.setStatus(400);
+            request.setAttribute("error","Kiểm tra lại ngày, từ khóa và trạng thái thanh toán.");
         } catch(SQLException e) {
             log("Could not load cash workspace",e);
             request.setAttribute("cashWorkspaceError","Không tải được tổng quan thu tiền. Vui lòng thử lại.");
@@ -67,9 +89,24 @@ public class ThuTienMatServlet extends HttpServlet {
         try {
             int paymentId = positiveId(request.getParameter("paymentId"));
             int appointmentId = positiveId(request.getParameter("appointmentId"));
-            payments.confirmCounterCash(paymentId, SessionUtil.getCurrentUser(request).getUserId(), appointmentId);
-            request.getSession(false).setAttribute("cashReceipt", paymentId);
-            response.sendRedirect(request.getContextPath() + "/staff/thu-tien?appointmentId=" + appointmentId);
+            var day=StaffViewPolicy.date(request.getParameter("date"),DateUtil.todayVn());
+            if ("checkOnline".equals(request.getParameter("action"))) {
+                int owner=new StaffWorkspaceDAO().onlineOwner(paymentId,appointmentId);
+                String result;
+                try {
+                    var check=new PaymentService().pollOnlinePaymentStatus(owner,paymentId);
+                    result=check.message();
+                } catch (IOException | SQLException | IllegalArgumentException ex) {
+                    result="Chưa xác minh được với PayOS. Kiểm tra lại trước khi thu tiền.";
+                }
+                request.getSession(false).setAttribute("onlineResult",result);
+            } else if ("cash".equals(request.getParameter("action"))) {
+                payments.confirmCounterCash(paymentId, SessionUtil.getCurrentUser(request).getUserId(), appointmentId);
+                request.getSession(false).setAttribute("cashReceipt", paymentId);
+            } else {
+                throw new IllegalArgumentException();
+            }
+            response.sendRedirect(request.getContextPath() + "/staff/thu-tien?date=" + day + "&appointmentId=" + PublicIds.code("appointment", appointmentId));
         } catch (IllegalArgumentException e) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Mã giao dịch hoặc lịch hẹn không hợp lệ.");
         } catch (SQLException e) {

@@ -5,6 +5,15 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AdminModuleTest {
+    @Test void distinguishesVietnameseTablesFromSqlProcedureSuffixes() {
+        assertEquals("CaLamViec", AdminModule.SHIFTS.getTable());
+        assertEquals("Shifts", AdminModule.SHIFTS.getProcedureSuffix());
+        assertEquals("Services", AdminModule.SERVICES.getProcedureSuffix());
+        assertEquals("Combos", AdminModule.COMBOS.getProcedureSuffix());
+        assertEquals("Rooms", AdminModule.ROOMS.getProcedureSuffix());
+        assertEquals("Pets", AdminModule.PETS.getProcedureSuffix());
+    }
+
     private Map<String,String> service() {
         return new HashMap<>(Map.of("ten","Tắm sấy","nhom_dich_vu","GROOMING","thoi_luong_phut","30","gia","120000","dang_hoat_dong","1"));
     }

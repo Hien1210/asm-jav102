@@ -27,8 +27,12 @@ public class StaffScheduleService {
     private final AppointmentDAO appointmentDAO;
 
     public StaffScheduleService() {
-        this.staffDAO = new StaffDAOImpl();
-        this.appointmentDAO = new AppointmentDAOImpl();
+        this(new StaffDAOImpl(), new AppointmentDAOImpl());
+    }
+
+    StaffScheduleService(StaffDAO staff, AppointmentDAO appointments) {
+        this.staffDAO = staff;
+        this.appointmentDAO = appointments;
     }
 
     /** The staff member's own shifts within [fromDate, toDate]. */
@@ -43,13 +47,14 @@ public class StaffScheduleService {
     }
 
     /**
-     * Staff tự chuyển trạng thái lịch hẹn (check-in / bắt đầu / hoàn thành) khi mình là nhân viên
+     * Staff xác nhận lịch và cập nhật tiến độ trong ngày hẹn khi mình là nhân viên
      * duy nhất thực hiện lịch hẹn đó. Nếu lịch hẹn có nhiều nhân viên khác cùng tham gia (gói
      * combo), yêu cầu đổi trạng thái ở nơi khác (ví dụ quản trị viên) để tránh một nhân viên tự ý
      * đổi trạng thái ảnh hưởng tới phần việc của người khác.
      */
     public void advanceStatus(int staffId, int appointmentId, String newStatus) throws SQLException {
-        if (!Appointments.STATUS_CHECKED_IN.equals(newStatus)
+        if (!Appointments.STATUS_CONFIRMED.equals(newStatus)
+                && !Appointments.STATUS_CHECKED_IN.equals(newStatus)
                 && !Appointments.STATUS_IN_PROGRESS.equals(newStatus)
                 && !Appointments.STATUS_COMPLETED.equals(newStatus)) {
             throw new IllegalArgumentException("Hành động không hợp lệ.");
@@ -59,6 +64,12 @@ public class StaffScheduleService {
                     "Lịch hẹn này không thuộc riêng bạn hoặc có nhân viên khác cùng thực hiện.");
         }
         try {
+            if (!Appointments.STATUS_CONFIRMED.equals(newStatus)) {
+                var today = com.petcare.utils.DateUtil.todayVn();
+                if (getMyAppointments(staffId, today, today).stream().noneMatch(line -> line.getAppointmentId() == appointmentId)) {
+                    throw new IllegalArgumentException("Chỉ được nhận khách và thực hiện dịch vụ đúng ngày hẹn.");
+                }
+            }
             appointmentDAO.setStatus(appointmentId, newStatus, null);
         } catch (SQLException e) {
             throw new SQLException(FRIENDLY_ERRORS.getOrDefault(e.getErrorCode(),

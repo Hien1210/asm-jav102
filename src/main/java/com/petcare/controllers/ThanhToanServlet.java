@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.AppointmentBalance;
 import com.petcare.models.Notifications;
 import com.petcare.models.Payments;
@@ -60,7 +62,7 @@ public class ThanhToanServlet extends HttpServlet {
         if (!orderCodeParam.isEmpty() && !cancelParam.isEmpty()) {
             HttpSession returnSession = request.getSession(true);
             try {
-                int paymentId = Integer.parseInt(orderCodeParam); // orderCode == our payment_id
+                int paymentId = Integer.parseInt(PublicIds.resolve("payos",orderCodeParam));
                 clearActiveQrIfMatches(returnSession, paymentId);
                 if ("true".equalsIgnoreCase(cancelParam)) {
                     paymentService.cancelPendingPayment(customerId, paymentId);
@@ -74,7 +76,7 @@ public class ThanhToanServlet extends HttpServlet {
                 } else {
                     Payments settled = paymentService.confirmOnlinePayment(customerId, paymentId);
                     returnSession.setAttribute("paySuccess", "Thanh toán trực tuyến thành công! Giao dịch #"
-                            + paymentId + " (" + settled.getFormattedAmount() + ") đã hoàn tất.");
+                            + PublicIds.code("payment", paymentId) + " (" + settled.getFormattedAmount() + ") đã hoàn tất.");
                     notifyPaid(customerId, SessionUtil.getCurrentUser(request).getFullName(),
                             settled.getAppointmentId(), paymentId, settled.getFormattedAmount());
                 }
@@ -129,8 +131,8 @@ public class ThanhToanServlet extends HttpServlet {
                     Payments settled = paymentService.confirmOnlinePayment(customerId, paymentId);
                     clearActiveQrIfMatches(session, paymentId);
                     session.setAttribute("paySuccess",
-                            "Xác nhận thanh toán trực tuyến #" + paymentId + " (" + settled.getFormattedAmount()
-                                    + ") cho lịch hẹn #" + settled.getAppointmentId() + " thành công!");
+                            "Xác nhận thanh toán trực tuyến #" + PublicIds.code("payment", paymentId) + " (" + settled.getFormattedAmount()
+                                    + ") cho lịch hẹn #" + PublicIds.code("appointment", settled.getAppointmentId()) + " thành công!");
                     notifyPaid(customerId, customerName, settled.getAppointmentId(), paymentId, settled.getFormattedAmount());
                 } catch (IllegalArgumentException ex) {
                     if (ex.getMessage() != null && (ex.getMessage().contains("hết hạn") || ex.getMessage().contains("đã bị hủy"))) {
@@ -143,8 +145,8 @@ public class ThanhToanServlet extends HttpServlet {
                 Payments cancelled = paymentService.cancelPendingPayment(customerId, paymentId);
                 clearActiveQrIfMatches(session, paymentId);
                 session.setAttribute("paySuccess",
-                        "Đã hủy yêu cầu thanh toán đang chờ #" + paymentId + " (lịch hẹn #"
-                                + cancelled.getAppointmentId() + "). Số dư thanh toán đã được hoàn lại hạn mức.");
+                        "Đã hủy yêu cầu thanh toán đang chờ #" + PublicIds.code("payment", paymentId) + " (lịch hẹn #"
+                                + PublicIds.code("appointment", cancelled.getAppointmentId()) + "). Số dư thanh toán đã được hoàn lại hạn mức.");
             } else {
                 throw new IllegalArgumentException("Hành động thanh toán không hợp lệ.");
             }
@@ -155,7 +157,7 @@ public class ThanhToanServlet extends HttpServlet {
         String redirect = request.getContextPath() + "/customer/thanh-toan";
         String apptParam = trim(request.getParameter("appointmentId"));
         if (!apptParam.isEmpty() && session.getAttribute("payError") != null) {
-            redirect += "?appointmentId=" + apptParam;
+            redirect += "?appointmentId=" + PublicIds.code("appointment",apptParam);
         }
         response.sendRedirect(redirect);
     }
@@ -171,6 +173,10 @@ public class ThanhToanServlet extends HttpServlet {
                 "Vui lòng chọn lịch hẹn cần thanh toán.");
         BigDecimal amount = parseDecimalRequired(request.getParameter("amount"));
         String method = trim(request.getParameter("method")).toUpperCase();
+        if (Payments.METHOD_ONLINE.equals(method) && !PayOSClient.isConfigured()) {
+            throw new IllegalArgumentException("PayOS chưa được cấu hình. Chưa tạo giao dịch mới. "
+                    + "Bạn có thể chọn tiền mặt tại quầy hoặc liên hệ nhân viên.");
+        }
         UUID paymentKey = resolvePaymentKey(request, session);
 
         int paymentId = paymentService.initiatePayment(customerId, appointmentId, amount, method, paymentKey);
@@ -214,19 +220,19 @@ public class ThanhToanServlet extends HttpServlet {
             }
         } else {
             session.setAttribute("paySuccess",
-                    "Đã đăng ký thanh toán tiền mặt tại quầy (#" + paymentId + " — " + DateUtil.formatVnd(amount)
-                            + ") cho lịch hẹn #" + appointmentId + ". Nhân viên sẽ xác nhận khi bạn thanh toán trực tiếp.");
+                    "Đã đăng ký thanh toán tiền mặt tại quầy (#" + PublicIds.code("payment", paymentId) + " — " + DateUtil.formatVnd(amount)
+                            + ") cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ". Nhân viên sẽ xác nhận khi bạn thanh toán trực tiếp.");
             notificationService.notifyCustomer(
                     customerId,
                     appointmentId,
                     Notifications.TYPE_OTHER,
                     "payment_pending",
                     "Đăng ký thanh toán tại quầy",
-                    "Yêu cầu thanh toán tiền mặt #" + paymentId + " (" + DateUtil.formatVnd(amount)
-                            + ") cho lịch hẹn #" + appointmentId + " đang chờ nhân viên xác nhận tại quầy.");
+                    "Yêu cầu thanh toán tiền mặt #" + PublicIds.code("payment", paymentId) + " (" + DateUtil.formatVnd(amount)
+                            + ") cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " đang chờ nhân viên xác nhận tại quầy.");
             NotificationEndpoint.notifyRoles(new String[]{Users.ROLE_ADMIN, Users.ROLE_STAFF}, "new_payment",
                     "Khách đăng ký trả tiền mặt tại quầy",
-                    customerName + " vừa đăng ký trả tiền mặt #" + paymentId + " cho lịch hẹn #" + appointmentId + ".");
+                    customerName + " vừa đăng ký trả tiền mặt #" + PublicIds.code("payment", paymentId) + " cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
             return null;
         }
     }
@@ -238,13 +244,13 @@ public class ThanhToanServlet extends HttpServlet {
                 Notifications.TYPE_OTHER,
                 "payment_paid",
                 "Thanh toán thành công",
-                "Giao dịch #" + paymentId + " (" + formattedAmt + ") cho lịch hẹn #"
-                        + appointmentId + " đã được xác nhận thành công.");
+                "Giao dịch #" + PublicIds.code("payment", paymentId) + " (" + formattedAmt + ") cho lịch hẹn #"
+                        + PublicIds.code("appointment", appointmentId) + " đã được xác nhận thành công.");
         NotificationEndpoint.notifyRoles(
                 new String[]{Users.ROLE_ADMIN, Users.ROLE_STAFF},
                 "payment_paid",
                 "Khách hàng đã thanh toán Online",
-                customerName + " vừa hoàn tất thanh toán " + formattedAmt + " cho lịch hẹn #" + appointmentId + ".");
+                customerName + " vừa hoàn tất thanh toán " + formattedAmt + " cho lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
     }
 
     private void loadPaymentData(HttpServletRequest request, int customerId) {

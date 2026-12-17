@@ -6,20 +6,32 @@ import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PayOSClientTest {
 
     @Test
-    void defaultLinkTimeoutIsSixtySeconds() {
-        assertEquals(60L, PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS);
+    void verifyPaidAcceptsExactAmountAndRejectsUnderpaidOrMismatch() {
+        assertDoesNotThrow(() -> PayOSClient.verifyPaid(
+                new BigDecimal("150000"), 150000L, 150000L, 0L));
+        assertThrows(java.io.IOException.class, () -> PayOSClient.verifyPaid(
+                new BigDecimal("150000"), 100000L, 100000L, 0L));
+        assertThrows(java.io.IOException.class, () -> PayOSClient.verifyPaid(
+                new BigDecimal("150000"), 150000L, 100000L, 50000L));
+    }
+
+    @Test
+    void defaultLinkTimeoutIsTenMinutes() {
+        assertEquals(600L, PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS);
         assertTrue(PayOSClient.resolveLinkTimeoutSeconds() > 0L);
     }
 
     @Test
     void buildCreatePaymentLinkRequestIncludesExpiredAtTimestamp() {
-        long expiredAt = Instant.now().getEpochSecond() + 60L;
+        long expiredAt = Instant.now().getEpochSecond() + PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS;
         CreatePaymentLinkRequest req = PayOSClient.buildCreatePaymentLinkRequest(
                 77L,
                 new BigDecimal("150000"),

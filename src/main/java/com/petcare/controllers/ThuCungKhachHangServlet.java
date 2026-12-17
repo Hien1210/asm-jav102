@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.Pets;
 import com.petcare.models.Users;
 import com.petcare.services.PetService;
@@ -129,10 +131,10 @@ public class ThuCungKhachHangServlet extends HttpServlet {
                 String medicalNotes = request.getParameter("medicalNotes");
 
                 int petId = petService.createPet(customerId, name, species, breed, weightKg, birthDate, medicalNotes);
-                session.setAttribute("petSuccess", "Đã thêm hồ sơ bé cưng \"" + name.trim() + "\" (#" + petId + ") thành công.");
+                session.setAttribute("petSuccess", "Đã thêm hồ sơ bé cưng \"" + name.trim() + "\" thành công.");
             } else if ("update".equals(action)) {
                 int petId = parseIntRequired(request.getParameter("petId"), "Mã thú cưng không hợp lệ.");
-                redirectUrl = request.getContextPath() + "/customer/thu-cung?editId=" + petId;
+                redirectUrl = request.getContextPath() + "/customer/thu-cung?editId=" + PublicIds.code("pet",petId);
 
                 String name = request.getParameter("name");
                 String species = request.getParameter("species");
@@ -147,7 +149,10 @@ public class ThuCungKhachHangServlet extends HttpServlet {
             } else if ("delete".equals(action)) {
                 int petId = parseIntRequired(request.getParameter("petId"), "Mã thú cưng không hợp lệ.");
                 petService.deletePet(customerId, petId);
-                session.setAttribute("petSuccess", "Đã xóa hồ sơ thú cưng khỏi danh sách.");
+                session.setAttribute("petSuccess", "Đã chuyển hồ sơ vào Thùng rác trong Hồ sơ & Mật khẩu.");
+            } else if ("restore".equals(action)) {
+                petService.restore(customerId, parseIntRequired(request.getParameter("petId"), "Mã thú cưng không hợp lệ."));
+                session.setAttribute("petSuccess", "Đã khôi phục hồ sơ thú cưng.");
             } else {
                 throw new IllegalArgumentException("Hành động không hợp lệ.");
             }

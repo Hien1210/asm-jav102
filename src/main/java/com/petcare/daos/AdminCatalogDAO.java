@@ -10,12 +10,12 @@ import java.util.stream.Collectors;
 public class AdminCatalogDAO {
     public List<Map<String,Object>> list(AdminModule module) throws SQLException {
         try (Connection c=DBUtil.getConnection()) {
-            return query(c,"SELECT * FROM dbo."+module.getTable()+" ORDER BY "+module.getId()+" DESC");
+            return query(c,"SELECT * FROM dbo."+module.getTable()+(module==AdminModule.PETS ? " WHERE xoa_luc IS NULL" : "")+" ORDER BY "+module.getId()+" DESC");
         }
     }
     public Map<String,Object> find(AdminModule module, int id) throws SQLException {
         try (Connection c=DBUtil.getConnection()) {
-            List<Map<String,Object>> rows=query(c,"SELECT * FROM dbo."+module.getTable()+" WHERE "+module.getId()+"=?",id);
+            List<Map<String,Object>> rows=query(c,"SELECT * FROM dbo."+module.getTable()+" WHERE "+module.getId()+"=?"+(module==AdminModule.PETS ? " AND xoa_luc IS NULL" : ""),id);
             return rows.isEmpty()?null:rows.get(0);
         }
     }
@@ -45,7 +45,7 @@ public class AdminCatalogDAO {
                     }
                 }
                 String placeholders=java.util.stream.IntStream.range(0,values.size()+2).mapToObj(i->"?").collect(Collectors.joining(","));
-                try (CallableStatement ps=c.prepareCall("{call dbo.AdminSave"+m.getTable()+"("+placeholders+")}")) {
+                try (CallableStatement ps=c.prepareCall("{call dbo.AdminSave"+m.getProcedureSuffix()+"("+placeholders+")}")) {
                     if(id==null) ps.setNull(1,Types.INTEGER); else ps.setInt(1,id);
                     int index=2;
                     for(Object value:values.values()) ps.setObject(index++,value);
@@ -68,7 +68,7 @@ public class AdminCatalogDAO {
         try (Connection c=DBUtil.getConnection()) {
             c.setAutoCommit(false);
             try {
-                try(CallableStatement ps=c.prepareCall("{call dbo.AdminDelete"+m.getTable()+"(?)}")) {
+                try(CallableStatement ps=c.prepareCall("{call dbo.AdminDelete"+m.getProcedureSuffix()+"(?)}")) {
                     ps.setInt(1,id); ps.execute();
                 }
                 c.commit();

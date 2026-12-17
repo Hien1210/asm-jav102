@@ -3,7 +3,7 @@
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <header class="pc-header">
     <div class="pc-header-top">
-        <a href="${pageContext.request.contextPath}/home" class="pc-brand">
+        <a href="${pageContext.request.contextPath}/customer/dat-lich" class="pc-brand">
             <span class="pc-brand-logo-wrap">
                 <img src="${pageContext.request.contextPath}/assets/images/logo.png?v=4" alt="PetCare" />
             </span>
@@ -24,7 +24,7 @@
                 <span class="pc-user-greeting">Xin chào, <strong>${fn:escapeXml(sessionScope.loggedInUser)}</strong></span>
             </a>
 
-            <a href="${pageContext.request.contextPath}/home" class="pc-nav-action" title="Về trang chủ">
+            <a href="${pageContext.request.contextPath}/customer/dat-lich" class="pc-nav-action" title="Về trang chủ">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                     <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                     <polyline points="9 22 9 12 15 12 15 22"></polyline>

@@ -96,7 +96,7 @@ public class LoginServlet extends HttpServlet {
             } else if (Users.ROLE_STAFF.equalsIgnoreCase(user.getRole())) {
                 response.sendRedirect(request.getContextPath() + "/staff/lich-hen");
             } else {
-                response.sendRedirect(request.getContextPath() + "/home");
+                response.sendRedirect(request.getContextPath() + "/customer/dat-lich");
             }
         } catch (IllegalArgumentException e) {
             request.setAttribute("errorMessage", e.getMessage());

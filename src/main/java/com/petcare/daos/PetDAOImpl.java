@@ -61,7 +61,7 @@ public class PetDAOImpl implements PetDAO {
     @Override
     public List<Pets> findByOwner(int ownerId) throws SQLException {
         List<Pets> pets = new ArrayList<>();
-        String sql = SELECT_WITH_COUNT + "WHERE p.ma_chu_so_huu = ? ORDER BY p.ngay_tao DESC, p.ten";
+        String sql = SELECT_WITH_COUNT + "WHERE p.xoa_luc IS NULL AND p.ma_chu_so_huu = ? ORDER BY p.ngay_tao DESC, p.ten";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, ownerId);
@@ -73,7 +73,7 @@ public class PetDAOImpl implements PetDAO {
             return pets;
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = SELECT_WITH_COUNT + "WHERE p.ma_chu_so_huu = @p0 ORDER BY p.ngay_tao DESC, p.ten";
+                String localSql = SELECT_WITH_COUNT + "WHERE p.xoa_luc IS NULL AND p.ma_chu_so_huu = @p0 ORDER BY p.ngay_tao DESC, p.ten";
                 for (String[] cols : DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(ownerId))) {
                     pets.add(mapLocalRow(cols));
                 }
@@ -85,7 +85,7 @@ public class PetDAOImpl implements PetDAO {
 
     @Override
     public Pets findById(int petId) throws SQLException {
-        String sql = SELECT_WITH_COUNT + "WHERE p.ma_thu_cung = ?";
+        String sql = SELECT_WITH_COUNT + "WHERE p.xoa_luc IS NULL AND p.ma_thu_cung = ?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, petId);
@@ -94,7 +94,7 @@ public class PetDAOImpl implements PetDAO {
             }
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
-                String localSql = SELECT_WITH_COUNT + "WHERE p.ma_thu_cung = @p0";
+                String localSql = SELECT_WITH_COUNT + "WHERE p.xoa_luc IS NULL AND p.ma_thu_cung = @p0";
                 List<String[]> rows = DBUtil.queryLocalSql(localSql, DBUtil.localIntParam(petId));
                 return rows.isEmpty() ? null : mapLocalRow(rows.get(0));
             }
@@ -212,33 +212,36 @@ public class PetDAOImpl implements PetDAO {
 
     @Override
     public boolean delete(int petId, int ownerId) throws SQLException {
-        try (Connection conn = DBUtil.getConnection()) {
-            try (CallableStatement stmt = conn.prepareCall("{call dbo.DeletePet(?,?)}")) {
-                stmt.setInt(1, petId);
-                stmt.setInt(2, ownerId);
-                stmt.execute();
-                return true;
-            } catch (SQLException procErr) {
-                if (procErr.getErrorCode() == 2812 || procErr.getErrorCode() == 229) {
-                    String sql = "DELETE FROM dbo.ThuCung WHERE ma_thu_cung = ? AND ma_chu_so_huu = ?";
-                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                        ps.setInt(1, petId);
-                        ps.setInt(2, ownerId);
-                        return ps.executeUpdate() > 0;
-                    }
-                }
-                throw procErr;
-            }
-        } catch (SQLException e) {
-            if (DBUtil.isConnectionFailure(e)) {
-                DBUtil.executeLocalNonQuery(
-                        "EXEC dbo.DeletePet @pet_id = @p0, @owner_id = @p1;",
-                        DBUtil.localIntParam(petId),
-                        DBUtil.localIntParam(ownerId));
-                return true;
-            }
-            throw e;
+        return setTrash(petId, ownerId, true);
+    }
+
+    @Override
+    public boolean restore(int petId, int ownerId) throws SQLException {
+        return setTrash(petId, ownerId, false);
+    }
+
+    private boolean setTrash(int petId, int ownerId, boolean deleted) throws SQLException {
+        try (Connection conn = DBUtil.getConnection();
+             CallableStatement stmt = conn.prepareCall("{call dbo.SetPetTrash(?,?,?)}")) {
+            stmt.setInt(1, petId);
+            stmt.setInt(2, ownerId);
+            stmt.setBoolean(3, deleted);
+            stmt.execute();
+            return true;
         }
+    }
+
+    @Override
+    public List<Pets> trash(int ownerId) throws SQLException {
+        List<Pets> pets = new ArrayList<>();
+        String sql = SELECT_WITH_COUNT + "WHERE p.ma_chu_so_huu=? AND p.xoa_luc IS NOT NULL ORDER BY p.xoa_luc DESC";
+        try (Connection c=DBUtil.getConnection(); PreparedStatement s=c.prepareStatement(sql)) {
+            s.setInt(1, ownerId);
+            try (ResultSet r=s.executeQuery()) {
+                while (r.next()) pets.add(mapRow(r));
+            }
+        }
+        return pets;
     }
 
     private int insertDirect(Connection conn, Pets pet) throws SQLException {

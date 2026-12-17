@@ -1,5 +1,7 @@
 package com.petcare.services;
 
+import com.petcare.utils.PublicIds;
+
 import com.itextpdf.text.*;
 import com.itextpdf.text.pdf.*;
 import com.petcare.models.Appointments;
@@ -68,14 +70,14 @@ public final class InvoicePdf {
         PdfWriter.getInstance(doc, out);
         doc.open();
         try {
-            doc.addTitle("PetCare - Hóa đơn #" + a.getAppointmentId());
+            doc.addTitle("PetCare - Hóa đơn #" + PublicIds.code("appointment", a.getAppointmentId()));
             if (logo != null) {
                 Image image = Image.getInstance(logo);
                 image.scaleToFit(52, 52);
                 image.setAbsolutePosition(doc.right() - 52, doc.top() - 52);
                 doc.add(image);
             }
-            doc.add(new Paragraph(text("PetCare   /   HÓA ĐƠN #" + a.getAppointmentId(), 20, GREEN)));
+            doc.add(new Paragraph(text("PetCare   /   HÓA ĐƠN #" + PublicIds.code("appointment", a.getAppointmentId()), 20, GREEN)));
             doc.add(new Paragraph(text(a.getFormattedCreatedAt() + "   •   " + a.getStatusLabel(), 11, GREEN)));
             var info = table(new float[]{2, 3}, "Khách hàng", "Thú cưng");
             row(info, customer, a.getPetName());
@@ -106,7 +108,7 @@ public final class InvoicePdf {
             doc.add(totals);
             var history = table(new float[]{2, 2, 2, 2, 2}, "Giao dịch", "Xác nhận", "Phương thức", "Trạng thái", "Số tiền");
             for (Payments p : payments)
-                row(history, "#" + p.getPaymentId() + " " + p.getPaymentTypeLabel(), p.getFormattedPaidAt(),
+                row(history, "#" + PublicIds.code("payment", p.getPaymentId()) + " " + p.getPaymentTypeLabel(), p.getFormattedPaidAt(),
                         p.getMethodLabel(), p.getStatusLabel(), p.getFormattedAmount());
             if (payments.isEmpty()) doc.add(new Paragraph(text("Chưa có giao dịch.", 11, GREEN)));
             else doc.add(history);

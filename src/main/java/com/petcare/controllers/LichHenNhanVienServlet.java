@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.Appointments;
 import com.petcare.models.Users;
 import com.petcare.services.StaffScheduleService;
@@ -33,6 +35,7 @@ public class LichHenNhanVienServlet extends HttpServlet {
         if (!requireStaff(request, response)) {
             return;
         }
+        response.setHeader("Cache-Control", "no-store");
         loadAppointments(request);
         request.getRequestDispatcher("/WEB-INF/views/staff/quanLyLichHen.jsp").forward(request, response);
     }
@@ -75,6 +78,7 @@ public class LichHenNhanVienServlet extends HttpServlet {
         try {
             LocalDate today = StaffViewPolicy.date(request.getParameter("date"),DateUtil.todayVn());
             request.setAttribute("appointmentDate",today);
+            request.setAttribute("isToday", today.equals(DateUtil.todayVn()));
             request.setAttribute("appointments",
                     staffScheduleService.getMyAppointments(staffId, today, today));
         } catch(IllegalArgumentException e) {
@@ -101,11 +105,12 @@ public class LichHenNhanVienServlet extends HttpServlet {
         staffScheduleService.advanceStatus(staffId, appointmentId, newStatus);
 
         String label = switch (newStatus) {
+            case Appointments.STATUS_CONFIRMED -> "xác nhận";
             case Appointments.STATUS_CHECKED_IN -> "check-in";
             case Appointments.STATUS_IN_PROGRESS -> "bắt đầu thực hiện";
             case Appointments.STATUS_COMPLETED -> "hoàn thành";
             default -> "cập nhật";
         };
-        request.setAttribute("successMessage", "Đã " + label + " lịch hẹn #" + appointmentId + ".");
+        request.setAttribute("successMessage", "Đã " + label + " lịch hẹn #" + PublicIds.code("appointment", appointmentId) + ".");
     }
 }

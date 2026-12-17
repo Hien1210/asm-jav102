@@ -247,15 +247,41 @@ public class PaymentDAOImpl implements PaymentDAO {
 
     @Override
     public void setStatus(int paymentId, String status) throws SQLException {
+        // The nested procedures share this transaction and PetCare's transaction-scoped lock.
+        String sql = """
+                SET NOCOUNT ON;
+                SET XACT_ABORT ON;
+                BEGIN TRY
+                    BEGIN TRANSACTION;
+                    DECLARE @pid int=?, @outcome varchar(10)=?, @appointment int;
+                    EXEC dbo.SetPaymentStatus @payment_id=@pid,@status=@outcome;
+                    IF @outcome='PAID'
+                    BEGIN
+                        SELECT @appointment=a.ma_lich_hen
+                        FROM dbo.ThanhToan p JOIN dbo.LichHen a ON a.ma_lich_hen=p.ma_lich_hen
+                        WHERE p.ma_thanh_toan=@pid AND p.phuong_thuc='ONLINE' AND p.loai_thanh_toan='CHARGE'
+                          AND p.trang_thai='PAID' AND a.trang_thai='PENDING'
+                          AND a.tong_tien <= (SELECT SUM(CASE WHEN t.loai_thanh_toan='CHARGE' THEN t.so_tien ELSE -t.so_tien END)
+                              FROM dbo.ThanhToan t WHERE t.ma_lich_hen=a.ma_lich_hen AND t.trang_thai='PAID');
+                        IF @appointment IS NOT NULL
+                            EXEC dbo.SetAppointmentStatus @appointment_id=@appointment,@status='CONFIRMED';
+                    END;
+                    COMMIT;
+                END TRY
+                BEGIN CATCH
+                    IF XACT_STATE()<>0 ROLLBACK;
+                    THROW;
+                END CATCH;
+                """;
         try (Connection conn = DBUtil.getConnection();
-             CallableStatement stmt = conn.prepareCall("{call dbo.SetPaymentStatus(?,?)}")) {
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, paymentId);
             stmt.setString(2, status);
             stmt.execute();
         } catch (SQLException e) {
             if (DBUtil.isConnectionFailure(e)) {
                 DBUtil.executeLocalNonQuery(
-                        "EXEC dbo.SetPaymentStatus @payment_id = @p0, @status = @p1;",
+                        sql.replace("@pid int=?, @outcome varchar(10)=?", "@pid int=@p0, @outcome varchar(10)=@p1"),
                         DBUtil.localIntParam(paymentId),
                         DBUtil.localStringParam(status));
                 return;

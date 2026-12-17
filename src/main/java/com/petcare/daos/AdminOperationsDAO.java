@@ -1,5 +1,7 @@
 package com.petcare.daos;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.models.AdminReport;
 import com.petcare.models.ReportInvoice;
 import com.petcare.models.ReportInvoice.Item;
@@ -21,9 +23,9 @@ public class AdminOperationsDAO {
             +"u.ho_ten customer_name,u.so_dien_thoai,u.thu_dien_tu,p.ten pet_name,p.loai_thu_cung,d.starts,d.ends"+APPOINTMENTS_FROM;
     public Page appointments(Range range,String status,String type,String search,int requestedPage) throws SQLException {
         String where=" WHERE d.starts>=? AND d.starts<? AND (?='ALL' OR a.trang_thai=?) AND (?='ALL' OR a.loai_lich_hen=?) "
-                +"AND (?='' OR u.ho_ten LIKE ? ESCAPE '!' OR u.so_dien_thoai LIKE ? ESCAPE '!' OR p.ten LIKE ? ESCAPE '!' OR CAST(a.ma_lich_hen AS VARCHAR(20)) LIKE ? ESCAPE '!')";
+                +"AND (?='' OR u.ho_ten LIKE ? ESCAPE '!' OR u.so_dien_thoai LIKE ? ESCAPE '!' OR p.ten LIKE ? ESCAPE '!' OR a.ma_lich_hen=?)";
         String like="%"+search.replace("!","!!").replace("%","!%").replace("_","!_").replace("[","![")+"%";
-        List<Object> args=new ArrayList<>(List.of(range.getStart(),range.getUntil(),status,status,type,type,search,like,like,like,like));
+        List<Object> args=new ArrayList<>(List.of(range.getStart(),range.getUntil(),status,status,type,type,search,like,like,like,java.util.Objects.requireNonNullElse(PublicIds.lookup("appointment",search.replaceFirst("^#","")), "-1")));
         try(Connection c=DBUtil.getConnection()) {
             long total=((Number)query(c,"SELECT COUNT_BIG(*) total"+APPOINTMENTS_FROM+where,args.toArray()).get(0).get("total")).longValue();
             int pages=(int)Math.max(1,Math.min(Integer.MAX_VALUE,(total+PAGE_SIZE-1)/PAGE_SIZE));
@@ -131,7 +133,14 @@ public class AdminOperationsDAO {
             Object[] bounds={range.getStart(),range.getUntil()};
             var bookings=query(c,"SELECT CONVERT(date,ngay_tao) day,trang_thai,COUNT_BIG(*) total FROM dbo.LichHen WHERE ngay_tao>=? AND ngay_tao<? GROUP BY CONVERT(date,ngay_tao),trang_thai",bounds);
             var payments=query(c,"SELECT CONVERT(date,thanh_toan_luc) day,SUM(CASE WHEN loai_thanh_toan='CHARGE' THEN so_tien ELSE 0 END) charges,SUM(CASE WHEN loai_thanh_toan='REFUND' THEN so_tien ELSE 0 END) refunds FROM dbo.ThanhToan WHERE trang_thai='PAID' AND thanh_toan_luc>=? AND thanh_toan_luc<? GROUP BY CONVERT(date,thanh_toan_luc)",bounds);
-            var services=query(c,"SELECT TOP(10) s.ma_dich_vu AS service_id,s.ten AS name,COUNT_BIG(*) uses FROM dbo.ChiTietLichHen l JOIN dbo.DichVu s ON s.ma_dich_vu=l.ma_dich_vu JOIN dbo.LichHen a ON a.ma_lich_hen=l.ma_lich_hen WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') AND l.trang_thai_chi_tiet<>'CANCELLED' GROUP BY s.ma_dich_vu,s.ten ORDER BY uses DESC,s.ma_dich_vu",bounds);
+            Object[] serviceBounds={bounds[0],bounds[1],bounds[0],bounds[1],bounds[0],bounds[1]};
+            var services=query(c,"SELECT TOP(10) name,uses FROM (" +
+                    "SELECT s.ten AS name,COUNT_BIG(*) uses FROM dbo.ChiTietLichHen l JOIN dbo.DichVu s ON s.ma_dich_vu=l.ma_dich_vu JOIN dbo.LichHen a ON a.ma_lich_hen=l.ma_lich_hen WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') AND l.trang_thai_chi_tiet<>'CANCELLED' GROUP BY s.ma_dich_vu,s.ten " +
+                    "UNION ALL " +
+                    "SELECT N'Lưu trú (phòng)' AS name,COUNT_BIG(*) uses FROM dbo.LichHen a WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.loai_lich_hen='BOARDING' AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') HAVING COUNT_BIG(*)>0 " +
+                    "UNION ALL " +
+                    "SELECT N'Combo: '+co.ten AS name,COUNT_BIG(*) uses FROM dbo.LichHen a JOIN dbo.GoiDichVu co ON co.ma_goi_dich_vu=a.ma_goi_dich_vu WHERE a.ngay_tao>=? AND a.ngay_tao<? AND a.trang_thai NOT IN ('DRAFT','CANCELLED','NO_SHOW') GROUP BY co.ma_goi_dich_vu,co.ten" +
+                    ") combined ORDER BY uses DESC,name",serviceBounds);
             var counts=query(c,"SELECT (SELECT COUNT_BIG(*) FROM dbo.TaiKhoan WHERE vai_tro='CUSTOMER' AND ngay_tao>=? AND ngay_tao<?) customers,(SELECT COUNT_BIG(*) FROM dbo.ThuCung WHERE ngay_tao>=? AND ngay_tao<?) pets",range.getStart(),range.getUntil(),range.getStart(),range.getUntil()).get(0);
             Map<String,Long> statuses=new LinkedHashMap<>();
             Map<LocalDate,Long> dailyBookings=new HashMap<>();

@@ -1,5 +1,7 @@
 package com.petcare.controllers;
 
+import com.petcare.utils.PublicIds;
+
 import com.petcare.daos.BusinessHoursDAO;
 import com.petcare.daos.BusinessHoursDAOImpl;
 import com.petcare.daos.ComboDAO;
@@ -237,7 +239,7 @@ public class DatLichServlet extends HttpServlet {
 
         int appointmentId = bookingService.bookService(customerId, petId, serviceId, staffId, start);
         recordBookingSuccess(request, customerId, appointmentId,
-                "Đặt lịch thành công! Mã lịch hẹn của bạn là #" + appointmentId + ".");
+                "Đã gửi yêu cầu. Lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " đang chờ xác nhận.");
     }
 
     private void handleMultiServiceBooking(HttpServletRequest request, int customerId) throws SQLException {
@@ -284,7 +286,7 @@ public class DatLichServlet extends HttpServlet {
 
         int appointmentId = bookingService.bookMultipleServices(customerId, petId, items);
         recordBookingSuccess(request, customerId, appointmentId,
-                "Đặt lịch nhiều dịch vụ thành công! Mã lịch hẹn của bạn là #" + appointmentId + ".");
+                "Đã gửi yêu cầu. Lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " đang chờ xác nhận.");
     }
 
     private void handleComboBooking(HttpServletRequest request, int customerId) throws SQLException {
@@ -332,7 +334,7 @@ public class DatLichServlet extends HttpServlet {
 
         int appointmentId = bookingService.bookCombo(customerId, petId, comboId, start, staffByServiceId);
         recordBookingSuccess(request, customerId, appointmentId,
-                "Đặt gói combo thành công! Mã lịch hẹn của bạn là #" + appointmentId + ".");
+                "Đã gửi yêu cầu. Lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " đang chờ xác nhận.");
     }
 
     private void handleBoardingBooking(HttpServletRequest request, int customerId) throws SQLException {
@@ -361,7 +363,7 @@ public class DatLichServlet extends HttpServlet {
 
         int appointmentId = bookingService.bookBoarding(customerId, petId, roomId, checkIn, checkOut);
         recordBookingSuccess(request, customerId, appointmentId,
-                "Đặt phòng lưu trú thành công! Mã lịch hẹn của bạn là #" + appointmentId + ".");
+                "Đã gửi yêu cầu. Lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " đang chờ xác nhận.");
     }
 
     private void recordBookingSuccess(HttpServletRequest request, int customerId, int appointmentId, String bannerMessage) {
@@ -374,11 +376,11 @@ public class DatLichServlet extends HttpServlet {
                 appointmentId,
                 Notifications.TYPE_CONFIRMATION,
                 "booking_success",
-                "Đặt lịch thành công",
-                "Lịch hẹn #" + appointmentId + " của bạn đã được ghi nhận, vui lòng chờ xác nhận.");
+                "Đã nhận yêu cầu đặt lịch",
+                "Lịch hẹn #" + PublicIds.code("appointment", appointmentId) + " của bạn đã được ghi nhận, vui lòng chờ xác nhận.");
         NotificationEndpoint.notifyRoles(new String[]{Users.ROLE_ADMIN, Users.ROLE_STAFF}, "new_booking",
                 "Lịch hẹn mới",
-                customerName + " vừa đặt lịch hẹn mới #" + appointmentId + ".");
+                customerName + " vừa đặt lịch hẹn mới #" + PublicIds.code("appointment", appointmentId) + ".");
     }
 
     private String trim(String value) {

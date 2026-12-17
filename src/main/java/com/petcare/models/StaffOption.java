@@ -16,5 +16,5 @@ public class StaffOption {
 
     public String getFullName() {
         return fullName;
-    }
+    }   
 }

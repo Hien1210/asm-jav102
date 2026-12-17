@@ -12,7 +12,7 @@ public interface PayOSGateway {
     PaymentLinkResult createPaymentLink(long orderCode, BigDecimal amount, String description,
                                          String returnUrl, String cancelUrl) throws IOException;
 
-    String getPaymentStatus(long orderCode) throws IOException;
+    String getPaymentStatus(long orderCode, BigDecimal expectedAmount) throws IOException;
 
     /**
      * Best-effort: cancels the PayOS checkout link itself so it can no longer be paid. Never

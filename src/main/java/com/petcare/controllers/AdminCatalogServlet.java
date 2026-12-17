@@ -56,7 +56,9 @@ public abstract class AdminCatalogServlet extends HttpServlet {
                 LinkedHashSet<Integer> services=new LinkedHashSet<>();
                 String[] selected=req.getParameterValues("serviceIds");
                 if(selected!=null) for(String item:selected) services.add(positiveId(item));
-                dao.save(module,id,module.validate(input),new ArrayList<>(services));
+                Map<String,Object> values=module.validate(input);
+                dao.save(module,id,values,new ArrayList<>(services));
+                if(module==AdminModule.SHIFTS) notifyShiftAssigned(values);
             } else throw new IllegalArgumentException("Hành động không hợp lệ.");
             req.getSession().setAttribute("adminFlash","Đã lưu thay đổi.");
             resp.sendRedirect(req.getContextPath()+"/admin/"+module.getPath());
@@ -89,6 +91,19 @@ public abstract class AdminCatalogServlet extends HttpServlet {
         } catch(SQLException e) { req.setAttribute("errorMessage",sqlMessage(e)); resp.setStatus(503); }
         req.getRequestDispatcher("/WEB-INF/views/admin/catalog.jsp").forward(req,resp);
     }
+    /** Best-effort realtime ping; never blocks or fails the shift save that already succeeded. */
+    private void notifyShiftAssigned(Map<String,Object> values) {
+        try {
+            int staff=(int)values.get("ma_nhan_vien");
+            var day=((java.sql.Date)values.get("ngay_lam_viec")).toLocalDate();
+            var start=((java.sql.Time)values.get("gio_bat_dau")).toLocalTime();
+            var end=((java.sql.Time)values.get("gio_ket_thuc")).toLocalTime();
+            com.petcare.websocket.NotificationEndpoint.notifyUser(staff,"staff_shift_assigned","Ca làm việc mới",
+                    "Bạn được xếp ca làm việc ngày "+com.petcare.utils.DateUtil.formatDate(day)+", "
+                            +com.petcare.utils.DateUtil.formatTime(start)+" - "+com.petcare.utils.DateUtil.formatTime(end)+".");
+        } catch (Exception ignored) {
+        }
+    }
     static int positiveId(String raw) {
         try { int id=Integer.parseInt(raw); if(id>0) return id; } catch(NumberFormatException ignored) { }
         throw new IllegalArgumentException("Mã dữ liệu không hợp lệ.");
@@ -103,7 +118,7 @@ public abstract class AdminCatalogServlet extends HttpServlet {
             case 51002 -> "Chủ thú cưng phải có vai trò khách hàng.";
             case 51003 -> "Ca làm việc phải thuộc nhân viên.";
             case 229 -> "Ứng dụng chưa được cấp quyền quản lý dữ liệu này. Liên hệ quản trị cơ sở dữ liệu.";
-            case 2812 -> "Chưa cài đặt chức năng quản trị trong cơ sở dữ liệu. Cần áp dụng migration admin_catalog.sql.";
+            case 2812 -> "Chưa cài đặt chức năng quản trị trong cơ sở dữ liệu. Vui lòng kiểm tra các thủ tục quản trị trong cấu hình SQL Server.";
             case 51101 -> "Dữ liệu không tồn tại hoặc đã bị xóa.";
             case 51102 -> "Combo cần ít nhất một dịch vụ đang hoạt động và không thuộc lưu trú.";
             default -> "Không thể lưu hoặc tải dữ liệu. Vui lòng thử lại.";

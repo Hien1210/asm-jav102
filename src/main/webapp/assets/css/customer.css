@@ -1432,7 +1432,7 @@ a:hover {
     margin-bottom: 2px;
 }
 
-.bk-preview-item span {
+.bk-preview-item > div span {
     display: block;
     font-size: 0.75rem;
     color: var(--pc-muted);
@@ -1468,6 +1468,15 @@ a:hover {
     font-weight: 800;
     color: var(--pc-primary);
     font-variant-numeric: tabular-nums;
+}
+
+.bk-estimate-box.is-error {
+    background: var(--pc-danger-soft);
+    border-color: #fecaca;
+}
+
+.bk-estimate-val.is-error {
+    color: var(--pc-danger);
 }
 
 /* Sidebar: Business Hours & Shifts */

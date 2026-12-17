@@ -2,8 +2,7 @@
     "use strict";
 
     var body = document.body;
-    var userId = body.getAttribute("data-user-id");
-    if (!userId) {
+    if (body.dataset.authenticated !== "true") {
         return; // Chua dang nhap -> khong ket noi WebSocket.
     }
     var contextPath = body.getAttribute("data-ctx") || "";
