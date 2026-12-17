@@ -24,12 +24,18 @@ public final class PayOSClient implements PayOSGateway {
 
     private PayOS payOS;
 
-    // Counter bookings and cash payments do not require online credentials.
+    // Defer SDK validation/creation so cash and counter flows work even if PayOS keys are absent.
     private synchronized PayOS client() {
         if (payOS == null) {
             payOS = buildFromConfig();
         }
         return payOS;
+    }
+
+    public static boolean isConfigured() {
+        return !isMissing(ConfigUtil.get("payos.client.id", "PAYOS_CLIENT_ID", "").trim())
+                && !isMissing(ConfigUtil.get("payos.api.key", "PAYOS_API_KEY", "").trim())
+                && !isMissing(ConfigUtil.get("payos.checksum.key", "PAYOS_CHECKSUM_KEY", "").trim());
     }
 
     public static long resolveLinkTimeoutSeconds() {
@@ -114,6 +120,14 @@ public final class PayOSClient implements PayOSGateway {
         } catch (Exception e) {
             LOGGER.warn("PayOS createPaymentLink thất bại orderCode={}: {}", orderCode, e.getMessage());
             throw new IOException("Không thể tạo liên kết thanh toán PayOS. Vui lòng thử lại.", e);
+        }
+    }
+
+    static void verifyPaid(BigDecimal expected, Long amount, Long received, Long remaining) throws IOException {
+        if (expected == null || expected.signum() <= 0 || amount == null || received == null
+                || expected.compareTo(BigDecimal.valueOf(amount)) != 0 || !amount.equals(received)
+                || !Long.valueOf(0).equals(remaining)) {
+            throw new IOException("Số tiền PayOS không khớp. Vui lòng đối soát.");
         }
     }
 

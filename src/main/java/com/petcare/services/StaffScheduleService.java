@@ -27,7 +27,7 @@ public class StaffScheduleService {
     private final AppointmentDAO appointmentDAO;
 
     public StaffScheduleService() {
-        this(new StaffDAOImpl(),new AppointmentDAOImpl());
+        this(new StaffDAOImpl(), new AppointmentDAOImpl());
     }
 
     StaffScheduleService(StaffDAO staff, AppointmentDAO appointments) {
@@ -66,8 +66,9 @@ public class StaffScheduleService {
         try {
             if (!Appointments.STATUS_CONFIRMED.equals(newStatus)) {
                 var today = com.petcare.utils.DateUtil.todayVn();
-                if (getMyAppointments(staffId, today, today).stream().noneMatch(line -> line.getAppointmentId() == appointmentId))
+                if (getMyAppointments(staffId, today, today).stream().noneMatch(line -> line.getAppointmentId() == appointmentId)) {
                     throw new IllegalArgumentException("Chỉ được nhận khách và thực hiện dịch vụ đúng ngày hẹn.");
+                }
             }
             appointmentDAO.setStatus(appointmentId, newStatus, null);
         } catch (SQLException e) {

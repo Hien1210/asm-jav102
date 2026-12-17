@@ -150,7 +150,7 @@ public class PaymentService {
         if (payment == null) {
             throw new IllegalArgumentException("Không tìm thấy thanh toán này.");
         }
-        if (!Payments.METHOD_ONLINE.equals(payment.getMethod()) || "REFUND".equals(payment.getPaymentType())) {
+        if (!Payments.METHOD_ONLINE.equals(payment.getMethod()) || Payments.TYPE_REFUND.equals(payment.getPaymentType())) {
             throw new IllegalArgumentException("Thanh toán tiền mặt phải được nhân viên xác nhận tại quầy.");
         }
         return payment;

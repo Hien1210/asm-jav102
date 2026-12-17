@@ -5,7 +5,7 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %><fmt:setLocale value="vi_VN"/>
 <!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Thanh toán tại quầy | PetCare</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff.css?v=figma-20261128"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="workspace" data-skeleton-entry><c:set var="staffPage" value="cash"/><%@ include file="/WEB-INF/includes/staffHeader.jspf" %><main id="staff-main">
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="workspace" data-skeleton-entry><c:set var="staffPage" value="cash"/><%@ include file="/WEB-INF/includes/staffHeader.jspf" %><main id="staff-main">
 <div class="page-heading"><div><p class="eyebrow">04 / THANH TOÁN TẠI QUẦY</p><h1>Thanh toán tại quầy</h1><p class="sub">Đối soát khoản chờ thu và xác nhận tiền đã nhận.</p></div></div>
 <form class="date-range" method="get">
 <div><label for="day">Ngày đối soát</label><input type="date" id="day" name="date" value="${cashDay}" required></div>
@@ -51,4 +51,4 @@
 <input type="hidden" name="action" value="checkOnline"><button class="btn btn-primary">Kiểm tra PayOS</button>
 </form></c:otherwise></c:choose></td>
 </tr></c:forEach></tbody></table></div></c:if></section>
-</main><script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script><script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script></body></html>
+</main><script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script><script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1" defer></script></body></html>

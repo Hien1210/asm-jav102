@@ -35,7 +35,7 @@ public class LichHenNhanVienServlet extends HttpServlet {
         if (!requireStaff(request, response)) {
             return;
         }
-        response.setHeader("Cache-Control","no-store");
+        response.setHeader("Cache-Control", "no-store");
         loadAppointments(request);
         request.getRequestDispatcher("/WEB-INF/views/staff/quanLyLichHen.jsp").forward(request, response);
     }
@@ -78,7 +78,7 @@ public class LichHenNhanVienServlet extends HttpServlet {
         try {
             LocalDate today = StaffViewPolicy.date(request.getParameter("date"),DateUtil.todayVn());
             request.setAttribute("appointmentDate",today);
-            request.setAttribute("isToday",today.equals(DateUtil.todayVn()));
+            request.setAttribute("isToday", today.equals(DateUtil.todayVn()));
             request.setAttribute("appointments",
                     staffScheduleService.getMyAppointments(staffId, today, today));
         } catch(IllegalArgumentException e) {

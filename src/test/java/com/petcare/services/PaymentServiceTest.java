@@ -428,4 +428,43 @@ class PaymentServiceTest {
 
         assertEquals(Payments.STATUS_FAILED, cancelled.getStatus());
     }
+
+    @Test
+    void confirmOnlineRejectsRefundAndForwardsExpectedAmountToGateway() throws Exception {
+        Payments refund = new Payments();
+        refund.setPaymentId(95);
+        refund.setMethod(Payments.METHOD_ONLINE);
+        refund.setPaymentType(Payments.TYPE_REFUND);
+        refund.setStatus(Payments.STATUS_PENDING);
+        refund.setAmount(new BigDecimal("100000"));
+
+        Payments charge = new Payments();
+        charge.setPaymentId(96);
+        charge.setMethod(Payments.METHOD_ONLINE);
+        charge.setPaymentType(Payments.TYPE_CHARGE);
+        charge.setStatus(Payments.STATUS_PENDING);
+        charge.setAmount(new BigDecimal("250000"));
+
+        PaymentDAO dao = (PaymentDAO) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PaymentDAO.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "findByIdForCustomer" -> ((int) a[0] == 95) ? refund : charge;
+                    case "setStatus" -> null;
+                    default -> null;
+                });
+        AtomicReference<BigDecimal> forwardedAmount = new AtomicReference<>();
+        PayOSGateway gateway = (PayOSGateway) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{PayOSGateway.class},
+                (p, m, a) -> {
+                    if ("getPaymentStatus".equals(m.getName())) {
+                        forwardedAmount.set((BigDecimal) a[1]);
+                        return "PAID";
+                    }
+                    return null;
+                });
+
+        PaymentService service = new PaymentService(dao, gateway);
+        assertThrows(IllegalArgumentException.class, () -> service.confirmOnlinePayment(1, 95));
+        Payments confirmed = service.confirmOnlinePayment(1, 96);
+        assertEquals(Payments.STATUS_PAID, confirmed.getStatus());
+        assertEquals(new BigDecimal("250000"), forwardedAmount.get());
+    }
 }

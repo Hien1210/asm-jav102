@@ -183,8 +183,8 @@ public class BookingService {
         } catch (SQLException e) {
             if (e.getErrorCode() == 51013) {
                 try {
-                    var conflict = roomDAO.overlappingService(customerId,petId,checkIn,checkOut);
-                    if (conflict != null) throw new IllegalArgumentException(conflict.message(),e);
+                    var conflict = roomDAO.overlappingService(customerId, petId, checkIn, checkOut);
+                    if (conflict != null) throw new IllegalArgumentException(conflict.message(), e);
                 } catch (SQLException lookupFailure) {
                     e.addSuppressed(lookupFailure);
                 }

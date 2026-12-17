@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/workspace.css?v=20261128-popup1">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/loading.css?v=1">
 </head>
-<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-skeleton-variant="workspace" data-skeleton-entry>
+<body data-ctx="${pageContext.request.contextPath}" data-authenticated="${not empty sessionScope.currentUser}" data-user-id="${sessionScope.loggedInUserId}" data-skeleton-variant="workspace" data-skeleton-entry>
     <c:set var="staffPage" value="appointments"/>
     <%@ include file="/WEB-INF/includes/staffHeader.jspf" %>
     <main id="staff-main">
@@ -70,8 +70,8 @@
                         <input type="hidden" name="date" value="${fn:escapeXml(appointmentDate)}">
                         <c:choose>
                             <c:when test="${line.appointmentStatus == 'PENDING'}">
-                                <input type="hidden" name="newStatus" value="CONFIRMED">
-                                <button class="btn btn-primary" type="submit">Xác nhận lịch</button>
+                                <input type="hidden" name="newStatus" value="CONFIRMED" />
+                                <button type="submit" class="btn btn-primary">Xác nhận lịch</button>
                             </c:when>
                             <c:when test="${line.appointmentStatus == 'CONFIRMED'}">
                                 <input type="hidden" name="newStatus" value="CHECKED_IN" />
@@ -101,6 +101,6 @@
     </main>
 <script src="${pageContext.request.contextPath}/assets/js/staff.js?v=figma-20261128" defer></script>
 <script src="${pageContext.request.contextPath}/assets/js/loading.js?v=1" defer></script>
-<script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1"></script>
+<script src="${pageContext.request.contextPath}/assets/js/notifications.js?v=auth1" defer></script>
 </body>
 </html>
