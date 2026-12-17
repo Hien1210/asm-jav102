@@ -1,6 +1,21 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
-## Xử lý 4 mục trong 2.docx ngày 17/12/2026
+## Xử lý 2.docx bản mới (có ảnh) ngày 17/12/2026
+
+Người dùng gửi lại `2.docx` nhưng nội dung đã thay đổi hoàn toàn (kèm 3 ảnh chụp màn hình), gồm 3 mục:
+```
+1 role nhân viên thêm xóa tiền mặt
+2 role khách hàng 2 nút xóa ở phần thú cưng
+3 role khách hàng chỉnh thời gian qr ảnh chuyển khoản
+```
+
+1. **"Nhân viên thêm/xóa tiền mặt"** (ảnh 1: trang `/staff/luu-tru`) — đã đọc `ThuTienMatServlet`/`StaffBoardingServlet`: hiện trang `/staff/thu-tien` CHỈ có hành động xác nhận khoản thu có sẵn (`action=cash`/`checkOnline`), KHÔNG có nút để nhân viên tự thêm một khoản thu tiền mặt mới hoặc xóa/hủy một khoản thu đang chờ xác nhận do tạo nhầm. Trang `/staff/luu-tru` chỉ có hành động đổi trạng thái phòng (Xác nhận lịch/Nhận phòng/Trả phòng), không liên quan tới tiền. Đã hỏi lại người dùng mục này vì có nhiều cách hiểu khác nhau (thêm khoản thu thủ công, xóa khoản thu đang chờ, hay cả hai) — người dùng chọn "Khác, để mô tả rõ hơn", **đang chờ người dùng mô tả cụ thể hơn**, chưa code.
+
+2. **"2 nút Xóa ở phần thú cưng (khách hàng)"** — đã dùng ảnh 2 (trang `/customer/thu-cung`, tài khoản "ThanhHien", bé "Longli" 0 lịch hẹn) xác nhận ảnh cho thấy 2 nút "Xóa" đỏ cạnh nhau. Đã kiểm tra `quanLyThuCung.jsp`: source hiện tại chỉ có **1** nút `data-open-delete-pet` mỗi thẻ thú cưng (dòng 356-372), không có nút trùng lặp nào khác trong file. Đã test sống: tạo thú cưng mới (0 lịch hẹn) trên chính tài khoản `hungpgty00316@gmail.com` ("Thanh Hien") ở cả desktop và mobile viewport — chỉ thấy **đúng 1** nút "Xóa", không tái hiện được lỗi. Kết luận: lỗi trong ảnh nhiều khả năng đã được sửa từ trước (ảnh có thể chụp từ bản cũ hơn) hoặc chỉ xảy ra trong điều kiện chưa xác định được; không sửa code vì không tái hiện được. Đã dọn bé test (chuyển vào Thùng rác).
+
+3. **"Khách hàng: chỉnh thời gian QR ảnh chuyển khoản"** — ảnh 3 cho thấy trang `/customer/thanh-toan#payosQrCard` hiển thị "Mã QR tự động hết hạn sau 60 giây" / "Còn lại: 00:40" / "Mã QR PayOS có hiệu lực 60 giây" — tức đúng là lỗi 60 giây (thay vì 600 giây/10 phút) mà người dùng từng báo. Đã xác nhận code hiện tại (`ThuTienToanServlet`/`ThanhToanServlet.handleInitiatePayment`) luôn tính `timeoutSec = PayOSClient.resolveLinkTimeoutSeconds()` (= 600, đọc từ `application.properties` mỗi lần tạo giao dịch mới) — không có đường nào trong code hiện tại trả về 60 nữa. Test sống lại hôm nay (tạo giao dịch QR mới cho lịch hẹn thật) vẫn ra ~600 giây đúng như mong đợi. Kết luận: ảnh trong docx nhiều khả năng chụp lại giao dịch QR cũ (giao dịch #4457/lịch hẹn #9177 — mã số rất thấp, khả năng cao là dữ liệu test từ trước khi default đổi từ 60→600) chứ không phải lỗi đang xảy ra ở hiện tại; không sửa code vì không tái hiện được trên giao dịch mới. Nếu người dùng vẫn thấy 60 giây khi tạo giao dịch QR MỚI hôm nay, cần báo lại mã giao dịch/lịch hẹn cụ thể để điều tra tiếp.
+
+## Xử lý 4 mục trong 2.docx ngày 17/12/2026 (bản đầu, đã xử lý xong)
 
 Người dùng gửi `2.docx` với 4 yêu cầu (văn bản rút gọn, không dấu đầy đủ):
 ```
