@@ -1,5 +1,17 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Sửa UX cảnh báo ngày Check-in/Check-out sai ở form đặt phòng lưu trú — 17/12/2026
+
+- Người dùng phát hiện: khi chọn ngày nhận phòng (Check-in) sau ngày trả phòng (Check-out) ở `customer/dat-lich` (tab Phòng lưu trú), khung "Ước tính chi phí lưu trú" vẫn hiển thị nền xanh lá "thành công" như bình thường dù nội dung đã đổi thành câu cảnh báo — không rõ là đang có lỗi.
+- Xác nhận 3 lỗ hổng UX, thuần client-side (server vẫn chặn đúng nhờ `BookingService.bookBoarding` đã validate `checkOut.isAfter(checkIn)` từ trước, không phải bug dữ liệu):
+  1. `boardingEstimateBox`/`boardingEstimateText` không có trạng thái lỗi riêng trong CSS — luôn render cùng màu xanh "thành công" dù hợp lệ hay không.
+  2. Nút "Xác nhận đặt phòng lưu trú" không bị khóa khi ngày sai, vẫn bấm submit được (dù server sẽ từ chối và trả banner lỗi đỏ ở đầu trang).
+  3. Thuộc tính `min` của ô Check-out bị hard-code tĩnh = "ngày mai", không tự chạy theo ngày Check-in đã chọn, nên trình duyệt cũng không tự chặn native được.
+- Đã sửa (chỉ CSS/JSP/JS, không đổi Java/DB):
+  - `customer.css`: thêm `.bk-estimate-box.is-error` (nền/viền dùng token `--pc-danger-soft`/`#fecaca`) và `.bk-estimate-val.is-error` (chữ `--pc-danger`) — tái dùng đúng tông màu "rose/danger" đã có sẵn trong design system, không tạo màu mới.
+  - `datLich.jsp`: thêm `id="boardingSubmitBtn"` cho nút submit; JS `updateBoardingEstimate()` toggle class `is-error` lên khung + chữ ước tính và khóa/mở nút submit (`disabled`) theo cùng điều kiện `nights <= 0`; thêm hàm `updateCheckOutMin()` cập nhật `outEl.min = checkIn + 1 ngày` mỗi khi đổi Check-in. Bump cache-bust `customer.css?v=6` → `v=7` trên `datLich.jsp` để trình duyệt lấy CSS mới.
+- Kiểm chứng: trích script inline chạy `node --check` qua cú pháp sạch; `mvn compile` build thành công (đổi JSP/CSS/JS thuần, không đụng Java nên không cần test đơn vị mới).
+
 ## Tăng thời gian hết hạn mã QR PayOS từ 60 giây lên 10 phút — 17/12/2026
 
 - Người dùng xác nhận mã QR PayOS phía Customer (trang `customer/thanhToan.jsp`) đang hết hạn sau 60 giây và yêu cầu đổi thành 10 phút (600 giây).
