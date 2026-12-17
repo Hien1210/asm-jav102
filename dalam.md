@@ -1,5 +1,13 @@
 # PetCare (asm-jav102) — Tổng hợp hiện trạng dự án
 
+## Merge nhánh origin/Thanhhien vào GiaHung ngày 17/12/2026
+
+Người dùng yêu cầu lấy code nhánh `Thanhhien` về. Phát hiện merge đã được bắt đầu từ trước (dở dang, 15 file xung đột/32 điểm conflict) chưa commit. So sánh 2 nhánh: `Thanhhien` chỉ có 3 commit riêng (chủ yếu sửa CSS/UI), còn `GiaHung` có 25 commit riêng với nhiều tính năng lớn mà `Thanhhien` không có (hệ mã hóa `PublicIds`, `StaffBoardingServlet`, `CounterQrServlet`, phân công nhân viên dịch vụ...). `Thanhhien` còn giữ `PayOSClient.DEFAULT_LINK_TIMEOUT_SECONDS = 60L` (bản cũ trước khi sửa thành 600s).
+
+Theo yêu cầu người dùng: **ưu tiên giữ toàn bộ logic/tính năng của GiaHung**, chỉ lấy thêm UI/CSS không mâu thuẫn từ Thanhhien. Đã resolve 15 file xung đột bằng `git checkout --ours` (giữ nguyên GiaHung) cho các file logic nghiệp vụ (`dalam.md`, `LichHenNhanVienServlet`, `AdminOperationsDAO`, `StaffWorkspaceDAO`, `BookingService`, `PaymentService`, `StaffScheduleService`, `PayOSClient`, `BookingServiceTest`, `PayOSClientTest`). `PetDAOImpl.java` và 4 JSP trang staff (`datLichTaiQuay`, `lichLamViec`, `quanLyLichHen`, `thuTienMat`) đã được resolve song song (có khả năng do người dùng tự thao tác ở terminal/IDE khác) và commit thành `3084c4a` trước khi tôi kịp hoàn tất — đã kiểm tra lại: các file JSP chỉ merge sạch các khác biệt nhỏ về CSS/script version (`diff --cc`, không phải xung đột thật), không có logic nào bị mất.
+
+**Phát hiện lỗi sau merge**: `PayOSClient.java`, `RoomDAO.java`, `RoomDAOImpl.java` bị nhân đôi nội dung (conflict markers bị xóa nhưng cả 2 phía đều được giữ lại thay vì chọn 1 bên) → lỗi biên dịch trùng method/record (`isConfigured()`, `verifyPaid()`, `overlappingStay()`, `overlappingService()`, record `Stay`/`ServiceConflict`). Đã sửa thủ công, xóa bản trùng (giữ bản GiaHung có `PublicIds` obfuscation + timeout 600s). Build lại sạch: `mvn compile`/`test-compile` không lỗi, `mvn test` → 165 test (160 đạt + 2 thêm từ nhánh test đã merge), 0 lỗi/thất bại, 3 skip (như thường lệ).
+
 ## Xử lý 2.docx bản mới (có ảnh) ngày 17/12/2026
 
 Người dùng gửi lại `2.docx` nhưng nội dung đã thay đổi hoàn toàn (kèm 3 ảnh chụp màn hình), gồm 3 mục:
